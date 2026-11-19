@@ -1,0 +1,92 @@
+{
+ "crystal": "infi2439_SC_1",
+ "mount": 1,
+ "mode": "lower",
+ "holder": null,
+ "run": "qcm_run_2026-11-13_200724",
+ "start_utc": "2026-11-13T20:07:24+00:00",
+ "end_utc": "2026-11-14T12:45:56+00:00",
+ "log_rows": 599126,
+ "complete": true,
+ "points": {
+  "count": 14,
+  "ids": [
+   62,
+   63,
+   64,
+   65,
+   66,
+   67,
+   68,
+   69,
+   70,
+   71,
+   72,
+   73,
+   74,
+   75
+  ],
+  "sources": [
+   "C:\\Users\\WARDEN~1\\AppData\\Local\\Temp\\claude\\37345932c6d126cd\\de675d8b-cb23-4c12-955a-3507e26873e1\\scratchpad\\lowcal\\points.json"
+  ]
+ },
+ "events": [
+  {
+   "time": "2026-11-13T20:07:24+00:00",
+   "event": "RUN_START",
+   "detail": "T=30.0156 mat_dens=12020.0 z_ratio=1.0 mode=compensated T_source=pt100"
+  },
+  {
+   "time": "2026-11-14T00:33:44+00:00",
+   "event": "PART_END",
+   "detail": "64 MB reached; continues in qcm_run_2026-11-13_200724.p02.csv"
+  },
+  {
+   "time": "2026-11-14T00:33:44+00:00",
+   "event": "PART_START",
+   "detail": "part 2 of qcm_run_2026-11-13_200724.csv; continues qcm_run_2026-11-13_200724.csv"
+  },
+  {
+   "time": "2026-11-14T05:01:24+00:00",
+   "event": "PART_END",
+   "detail": "64 MB reached; continues in qcm_run_2026-11-13_200724.p03.csv"
+  },
+  {
+   "time": "2026-11-14T05:01:24+00:00",
+   "event": "PART_START",
+   "detail": "part 3 of qcm_run_2026-11-13_200724.csv; continues qcm_run_2026-11-13_200724.p02.csv"
+  },
+  {
+   "time": "2026-11-14T09:29:04+00:00",
+   "event": "PART_END",
+   "detail": "64 MB reached; continues in qcm_run_2026-11-13_200724.p04.csv"
+  },
+  {
+   "time": "2026-11-14T09:29:04+00:00",
+   "event": "PART_START",
+   "detail": "part 4 of qcm_run_2026-11-13_200724.csv; continues qcm_run_2026-11-13_200724.p03.csv"
+  },
+  {
+   "time": "2026-11-14T12:45:56+00:00",
+   "event": "RUN_STOP",
+   "detail": ""
+  }
+ ],
+ "profile": "infi2439_SC_1_20261116_low_B_mode",
+ "config": "not captured: archived 3.3 days after the run, when the Pitaya's config may no longer be the run's; settings_at_start.json is the log's own",
+ "notes": [
+  "Mount number assumed: not recorded at the time.",
+  "Sequence 25, 15, 25 ... 65, 60 ... 20, 25 degC, points 62-74, ended 23:54 UTC; point 75 (22.3 degC) after the TEC went off; the log then runs on overnight at room temperature (4 parts on the Pitaya, merged here).",
+  "TEC source fused (PT100 + crystal), fuse_tau 900 s: 30-47 min creep after hot steps.",
+  "Points have no board_c (not recorded yet); cal_summary takes it from the log.",
+  "profile.json (infi2439_SC_1_20261116_low_B_mode) is exactly the cubic through points 62-75."
+ ],
+ "archived_utc": "2026-11-17T19:35:18+00:00",
+ "archive_tool": "v1.0.0-43-g7684b63-dirty",
+ "files": {
+  "points.json": "459610e3492d9934dc2cb8abdd30c4bea98580c7cbcd644fcd86080e044940bd",
+  "profile.json": "97188cbf673190cd693ee2cefc791f30c94ddb18b6d0266352a852918c493371",
+  "run.csv.gz": "20bb6a4533c37f5c06b4c050b59621cb6082b5551f24f2b5f3bf79dd25a7777b",
+  "settings_at_start.json": "44099c7a7496c42f640578f7a8b4a7d5418e659356ff14352ef770b1ab5e4ba2"
+ }
+}

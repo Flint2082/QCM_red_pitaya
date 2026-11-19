@@ -1,0 +1,62 @@
+{
+ "crystal": "infi2439_SC_1",
+ "mount": 1,
+ "mode": "upper",
+ "holder": null,
+ "run": "qcm_run_2026-11-13_173452",
+ "start_utc": "2026-11-13T17:34:52+00:00",
+ "end_utc": "2026-11-13T19:41:29+00:00",
+ "log_rows": 75964,
+ "complete": true,
+ "points": {
+  "count": 14,
+  "ids": [
+   48,
+   49,
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56,
+   57,
+   58,
+   59,
+   60,
+   61
+  ],
+  "sources": [
+   "C:\\Users\\WARDEN~1\\AppData\\Local\\Temp\\claude\\37345932c6d126cd\\de675d8b-cb23-4c12-955a-3507e26873e1\\scratchpad\\bmode\\points_hb.json"
+  ]
+ },
+ "events": [
+  {
+   "time": "2026-11-13T17:34:52+00:00",
+   "event": "RUN_START",
+   "detail": "T=30.0156 mat_dens=12020.0 z_ratio=1.0 mode=compensated T_source=pt100"
+  },
+  {
+   "time": "2026-11-13T19:41:29+00:00",
+   "event": "RUN_STOP",
+   "detail": ""
+  }
+ ],
+ "profile": "infi2439_SC_1_20261113_high_B_mode",
+ "config": "not captured: archived 4.0 days after the run, when the Pitaya's config may no longer be the run's; settings_at_start.json is the log's own",
+ "notes": [
+  "Mount number assumed: not recorded at the time.",
+  "The upper B-mode was locked by accident (half_cal's freq_temp 6568335 Hz at 30.8 degC).",
+  "TEC source PT100 + crystal, but the crystal never joined, so it ran on the PT100 alone.",
+  "Points 48-60 in the log; point 61 (22.6 degC) was taken after the TEC went off, outside the log. Points have no board_c.",
+  "profile.json (infi2439_SC_1_20261113_high_B_mode) is exactly the cubic through points 48-61."
+ ],
+ "archived_utc": "2026-11-17T19:35:21+00:00",
+ "archive_tool": "v1.0.0-43-g7684b63-dirty",
+ "files": {
+  "points.json": "755dde0e64f5336788d1678bbb7955bee913de232e237a6ea50286a0544db8fb",
+  "profile.json": "5733606333dd47b324402ff603acd2d4667906e05a10a246ab9ed9cde3ab07c6",
+  "run.csv.gz": "7de645ab42f8cce3e2515ffad34217badb9f615be04a493e640412623239ea84",
+  "settings_at_start.json": "44099c7a7496c42f640578f7a8b4a7d5418e659356ff14352ef770b1ab5e4ba2"
+ }
+}

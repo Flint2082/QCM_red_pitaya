@@ -1,0 +1,63 @@
+{
+ "crystal": "infi2439_SC_2",
+ "mount": 1,
+ "mode": "upper",
+ "holder": null,
+ "run": "qcm_run_2026-11-16_101927",
+ "start_utc": "2026-11-16T10:19:27+00:00",
+ "end_utc": "2026-11-16T14:11:53+00:00",
+ "log_rows": 139462,
+ "complete": true,
+ "points": {
+  "count": 10,
+  "ids": [
+   79,
+   80,
+   81,
+   82,
+   83,
+   84,
+   85,
+   86,
+   87,
+   88
+  ],
+  "sources": [
+   "C:\\Users\\WARDEN~1\\AppData\\Local\\Temp\\claude\\37345932c6d126cd\\de675d8b-cb23-4c12-955a-3507e26873e1\\scratchpad\\drift\\points.json"
+  ]
+ },
+ "events": [
+  {
+   "time": "2026-11-16T10:19:27+00:00",
+   "event": "RUN_START",
+   "detail": "T=23.0801 mat_dens=12020.0 z_ratio=1.0 mode=compensated T_source=pt100"
+  },
+  {
+   "time": "2026-11-16T10:36:52+00:00",
+   "event": "CLOCK_CORRECTION",
+   "detail": "tempco=0.25 ppm/C lag=480 s (compensated output steps by the change; ZERO to rebase)"
+  },
+  {
+   "time": "2026-11-16T14:11:53+00:00",
+   "event": "RUN_STOP",
+   "detail": ""
+  }
+ ],
+ "profile": "infi2439_SC_2_20261113_high_B_mode",
+ "notes": [
+  "New crystal, mounted the morning of 16 Nov; 50 degC anneal for 30 min first.",
+  "Sequence 25, 15, 25 ... 65, 60 ... 20, 25 degC; recorder max_ft_drift 5 Hz/min.",
+  "Points 79-88 kept; the last two (20 and 25 degC) were not kept in any copy. cal_summary derives them from the log.",
+  "The active profile during the run was still SC_1's (infi2439_SC_1_20261113_high_B_mode). sequence.json is a copy taken during the run.",
+  "profile.json (saved 14:26, after the run) is 0.7 Hz off a refit of points 79-88: it probably also used the two points that were not kept."
+ ],
+ "archived_utc": "2026-11-17T19:35:04+00:00",
+ "archive_tool": "v1.0.0-43-g7684b63-dirty",
+ "files": {
+  "points.json": "973a8ce34293882fcf0470325e3f75f811d2dbe20210d504187128154d41148d",
+  "profile.json": "46540b620ce2e85d42db614ffeda9792dc4d2bffb67d73060f5b412a23f31262",
+  "run.csv.gz": "b2bd3338663b76be0cd2f2d0c8ad4b45cf7cd7ae3d09dcbcfce59fec84828354",
+  "sequence.json": "eb62f4d0ed96144c553e23ce2871d7de4fbbed0f7c47ff2c390d3b2e0a5d1a88",
+  "settings_at_start.json": "952943b6977571f39817e8d3b45fa6201d0b45f7b68f304059130ee9fb77d1e9"
+ }
+}

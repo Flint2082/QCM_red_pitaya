@@ -800,3 +800,152 @@ by tick from `src/domain/tec_controller.py` and `src/workers/tec_worker.py`.
   wrong at the next by the change in the crystal's calibration error: most
   likely half_cal's, −0.4 °C to +1.1 °C against the PT100 across 15-65 °C. The
   replays of those runs used that controller.
+
+---
+
+## 10. Archiving and comparing calibrations
+
+Two tools keep calibration runs comparable across crystals:
+[`cal_archive.py`](cal_archive.py) stores each calibration session in a fixed
+layout, and [`cal_summary.py`](cal_summary.py) analyses every session the same
+way and tabulates them.
+
+### Archive a session the day it is taken
+
+A run CSV on the Pitaya is the only copy, and the logger deletes finished runs
+when the SD card fills (see "When the disk fills up"). The calibration points
+are cleared between crystals. Archive right after the sequence:
+
+```bash
+python tools/cal_archive.py list                         # runs, their points, what is archived
+python tools/cal_archive.py pull qcm_run_2026-11-17_151450 --crystal infi2439_SC_2 \
+    --mode upper --mount 1 --profile infi2439_SC_2_20261117_high_B_mode \
+    --note "anything the log does not say"
+```
+
+It uses only the HTTP API (no SSH key, standard library only) and changes
+nothing on the Pitaya. A session is one crystal, one seating in the holder, one
+B-mode and one run:
+
+```
+calibrations/
+  infi2439_SC_2/
+    crystal.json                    fill in: supplier, lot, label, notes
+    2026-11-17_1514_m1_upper/       start time _ mount number _ B-mode
+      run.csv.gz                    the run, all parts merged (not in git)
+      points.json                   this run's calibration points, raw
+      settings_at_start.json        the log's own SETTINGS row
+      sequence.json tec.json settings.json   only when archived within 12 h
+      profile.json                  the profile fitted from these points
+      session.json                  crystal, mount, mode, notes, file hashes
+      summary.json loop.png         written by cal_summary.py
+      run_refit.csv.gz refit.png    the run recompensated with its own fit (csv not in git)
+  summary.csv  curves.csv           one row per session; curves on a 5 °C grid
+```
+
+- **Mount** is the seating number. Reseating a crystal makes a new mount, so
+  crystal-to-crystal differences can be told from mount-to-mount ones.
+- **Mode** is the B-mode used as the thermometer, upper or lower. Never pool
+  the two.
+- **Config** (sequence, TEC, settings) is taken only while it can still be the
+  run's own, by default within 12 h of the run's end; `--config` /
+  `--no-config` override it.
+- **Files are never overwritten.** Running `pull` again only adds what is
+  missing, and it stops on a file whose content would change (`--force`).
+- **After the fact:** a session can be built from local files instead:
+  `--log` (CSV parts in order), `--points-from` (points.json copies),
+  `--point-ids` (points taken with no log open), `--sequence-file`,
+  `--tec-file`, `--profile-file`.
+- **Clock-dependent fields** (`fM_corr`, `fT_corr`, `clock_ppm`) are dropped from
+  the points; the summary recomputes them from the raw frequencies.
+
+### Summarise
+
+```bash
+python tools/cal_summary.py --plot                       # every session, plus loop.png each
+python tools/cal_summary.py calibrations/infi2439_SC_2/2026-11-17_1514_m1_upper
+python tools/cal_summary.py --points merged              # add plateaus that have no recorded point
+```
+
+It needs numpy (and matplotlib for `--plot`). Per session it:
+
+- keeps the samples with both modes locked, averages them to 1 s, and takes
+  the board clock out the way the instrument does (`--tempco`, `--lag`);
+- fits the profile's cubics through the points and solves the crystal's
+  temperature from fT − ρ·fM, as `absolute_temperature()` does;
+- reports the residual (fM minus the fit at that temperature) as rms over the
+  points, leave-one-out, and peak-to-peak over the continuous log;
+- measures hysteresis two ways:
+  - **points:** heating minus cooling points, using only points at least
+    10 °C inside the range and 10 °C past the last reversal. It is done once
+    through the B-mode and once with the PT100 alone, which involves no B-mode
+    at all;
+  - **continuous:** a cubic per leg plus a shared ramp-rate term, fitted to the
+    1 s data of the longest heating and cooling legs. This gives the branch
+    gap at 30/40/50 °C and the rate term;
+- derives a point from the end of every TEC plateau in the log. These stand in
+  when fewer than 4 points were recorded, and are checked against the recorded
+  ones otherwise: on 13–17 Nov they agree to 0.06 Hz in fM;
+- checks the stored profile against the refit, and the B-mode against the
+  amplitude trend (the upper mode fades with temperature, the lower grows);
+- recompensates the whole run with the session's own fit (below).
+
+**Recompensation.** The compensated columns a run logs were computed with
+whatever profile was active during the run, usually an older calibration. They
+say little about the calibration the run produced. `run_refit.csv.gz` is the run
+log row for row, with the six derived columns recomputed with the session's own
+fit: `comp_mass_freq_hz`, `thickness_comp_nm`, `thickness_uncomp_nm`, both
+rates and `temperature_c`. A `REFIT` event row comes first and says how they
+were recomputed. It opens like any run log (`tools/csv_plotter.py
+calibrations/.../run_refit.csv.gz`).
+
+It runs the instrument's own code (`TempCompAlgorithm`, `RateEstimator`) under
+the instrument's rules:
+- **Frequencies:** each row's frequencies are divided by its `clock_ppm`. A log
+  without that column takes the clock error from its die temperature instead.
+- **Reference:** the first calibration point. The recorder takes a point
+  only once the temperature has settled, so the PT100 there is the crystal's
+  temperature.
+  - The compensated thickness reads 0 at that point, and rows before it are
+    worked out against it too.
+  - `--ref log` takes the reference where the instrument does, at the log's
+    first locked row and again after every ZERO. On a run started while the
+    TEC is still moving this gives the wrong T start. On 18 Nov the PT100 read
+    25.56 °C while the crystal was at 24.46 °C, which turned 0.005 nm rms
+    into 0.027 nm.
+- **T start:** the PT100 at the reference. `--t-start crystal` takes the
+  crystal's own temperature from the fit instead, but that depends on the fit
+  being checked. Without a PT100 reading it falls back to the crystal, and
+  `summary.json` records which source was used.
+- **Temperature hold:** the temperature is held while the temp-mode lock flag
+  is down.
+- **Rate:** the rate is fitted over the run's rate window.
+
+Replayed with the run's own profile and T start, this reproduces the logged
+columns on 18 Nov:
+- compensated frequency to 0.05 Hz;
+- thickness to 0.0004 nm;
+- temperature to 0.01 °C;
+- rate to 1e-5 nm/s.
+
+The rate is fitted to the logged rows rather than every sample, so it is a
+little noisier than the logged one.
+
+The summary rates how well temperature is cancelled over the span of the points
+(`refit` in `summary.json`, and the columns in `summary.csv`):
+- `uncomp_p2p_nm`: what temperature alone does to the thickness;
+- `comp_rms_nm` and `comp_p2p_nm`: what is left after compensation (rms about
+  the mean);
+- `suppression`: the ratio of the two peak-to-peak values;
+- `live_comp_rms_nm`: the same rms for the columns as logged.
+
+With `--plot`, `refit.png` shows the crystal's temperature, the uncompensated
+and compensated thickness, and the compensated thickness on its own scale.
+`--no-refit` skips the whole step. The step takes ~5 s for a 2 h run and about
+a minute for a day.
+
+`summary.csv` has one row per session. `curves.csv` holds each mode's curve
+relative to 25 °C on a 5 °C grid. Compare crystals by these curves, not by
+their cubic coefficients, which are strongly correlated with each other. Rerun
+the summary whenever `cal_summary.py` changes: every session is then analysed by
+the same code, and `summary.json` records which version.

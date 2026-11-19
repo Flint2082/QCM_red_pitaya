@@ -1,0 +1,63 @@
+{
+ "crystal": "infi2439_SC_2",
+ "mount": 1,
+ "mode": "upper",
+ "holder": null,
+ "run": "qcm_run_2026-11-17_151450",
+ "start_utc": "2026-11-17T15:14:50+00:00",
+ "end_utc": "2026-11-17T18:19:56+00:00",
+ "log_rows": 111055,
+ "complete": true,
+ "points": {
+  "count": 13,
+  "ids": [
+   105,
+   106,
+   107,
+   108,
+   109,
+   110,
+   111,
+   112,
+   113,
+   114,
+   115,
+   116,
+   117
+  ],
+  "sources": [
+   "http://rp-f0ea58.local:8000/calibration"
+  ]
+ },
+ "events": [
+  {
+   "time": "2026-11-17T15:14:50+00:00",
+   "event": "RUN_START",
+   "detail": "T=22.9902 mat_dens=12020.0 z_ratio=1.0 mode=compensated T_source=pt100"
+  },
+  {
+   "time": "2026-11-17T18:19:56+00:00",
+   "event": "RUN_STOP",
+   "detail": ""
+  }
+ ],
+ "profile": "infi2439_SC_2_20261117_high_B_mode",
+ "config": "taken from the Pitaya 1.2 h after the run ended",
+ "notes": [
+  "Sequence 25, 15, 25 ... 65, 60 ... 20, 25 degC; all 13 points automatic (PT100 source, 60 s window, fT drift limit 2 Hz/min).",
+  "TEC source pt100_crystal_d (P and I on the PT100, D on the crystal), Kd 2000; steps overshoot 0.5-1.5 degC.",
+  "Compensated live with infi2439_SC_2_20261113_high_B_mode; profile.json is the profile fitted afterwards from these points.",
+  "Hysteresis loop about 11 Hz wide at 40 degC: Claude outputs/calibration_run_2026-11-17/calibration_check_2026-11-17.pdf."
+ ],
+ "archived_utc": "2026-11-17T19:34:43+00:00",
+ "archive_tool": "v1.0.0-43-g7684b63-dirty",
+ "files": {
+  "points.json": "8483033348e7f655ca4c58857d41ddd7f29bf1ab43496d0a8d5ff5e5bc85480b",
+  "profile.json": "b6fef321da05bb3cf14820ac9861f46c3617b6349e2406d900a1dc62cfae693d",
+  "run.csv.gz": "af44fc48d27a8309a43d5f3ccdf8d0a1646dc199320bab58ec6d1e46d8375d9c",
+  "sequence.json": "0b2ac884fa29cfa70e22b7652d9a34e6271faa1e6eac5fec23434cff64707f62",
+  "settings.json": "eb3f962b01dfc69606933ddf8ee7b2b8cb84b1c2050cf60bf7ba5061dcf2abc0",
+  "settings_at_start.json": "50373dcd0084898e3bdab91270fcf0fca98434185cb61a9ad629c7c51f07612e",
+  "tec.json": "53d38908b662b042d62560f17cbbf5b6405a957256cbf68745a83f280380bac1"
+ }
+}

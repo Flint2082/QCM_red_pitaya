@@ -1,0 +1,60 @@
+{
+ "crystal": "infi2439_SC_2",
+ "mount": 2,
+ "mode": "upper",
+ "holder": null,
+ "run": "qcm_run_2026-11-18_134625",
+ "start_utc": "2026-11-18T13:46:25+00:00",
+ "end_utc": "2026-11-18T15:51:20+00:00",
+ "log_rows": 74950,
+ "complete": true,
+ "points": {
+  "count": 13,
+  "ids": [
+   132,
+   133,
+   134,
+   135,
+   136,
+   137,
+   138,
+   139,
+   140,
+   141,
+   142,
+   143,
+   144
+  ],
+  "sources": [
+   "http://rp-f0ea58.local:8000/calibration"
+  ]
+ },
+ "events": [
+  {
+   "time": "2026-11-18T13:46:25+00:00",
+   "event": "RUN_START",
+   "detail": "T=25.5781 mat_dens=12020.0 z_ratio=1.0 mode=compensated T_source=pt100"
+  },
+  {
+   "time": "2026-11-18T15:51:20+00:00",
+   "event": "RUN_STOP",
+   "detail": ""
+  }
+ ],
+ "profile": "infi2439_SC_2_20261117_high_B_mode",
+ "config": "taken from the Pitaya 0.0 h after the run ended",
+ "notes": [
+  "remounted with reduced contact pressure on the electrodes (user, 18 Nov)"
+ ],
+ "archived_utc": "2026-11-18T15:53:17+00:00",
+ "archive_tool": "v1.0.0-43-g7684b63-dirty",
+ "files": {
+  "points.json": "095d9849bc67a65a3d8f9e783fc3cfd316cd9b4f0145cebaf9dd26efc0049e35",
+  "profile.json": "0999f29096c3a02e8e863446dbe1fa0b8596dcd2e24c1bc7569bcbac2ecf9320",
+  "run.csv.gz": "76471f530d32cc189b3b6f09c2417edfdb4d65e9b46bc13bd4907dbde9e8357d",
+  "sequence.json": "c2c7d5d3c45a1aeb59bb3e0224a381a6caa6310fa27b4ee3b712ed13aeb5c1dc",
+  "settings.json": "df732eb428c4f992ca64b7c111a622df9b0389e6fecec227cd3a490cdb6969f7",
+  "settings_at_start.json": "30d69c6c0d2a79c9122a7431e49336b5729e034ecc0e00e8699ec7dd044a78f8",
+  "tec.json": "d78d299e32ab904179829bbb1148eeb3d4a81d59ed4727cf26915a5d0605e91c"
+ }
+}

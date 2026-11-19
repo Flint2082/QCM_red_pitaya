@@ -41,3 +41,9 @@ Hardware/**/__Previews/
 # every loose Gerber/drill/report file next to it
 Hardware/**/Project Outputs for */*
 !Hardware/**/Project Outputs for */*.zip
+
+# Calibration archive (tools/cal_archive.py): the raw run logs are large and are
+# kept outside git; points, session notes and summaries are tracked
+calibrations/**/run.csv.gz
+calibrations/**/run_refit.csv.gz
+calibrations/**/*.tmp

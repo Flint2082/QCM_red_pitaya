@@ -1359,28 +1359,83 @@ const calibCharts = {
   fT: makeCalibChart('chart-cal-fT-fit', '#4a9eff', 'fT'),
 };
 
+// ---- Drag-to-zoom stays on the chart it started on ----
+// chartjs-plugin-zoom takes the end of a drag from a mouseup on the document,
+// and Chart.js turns that into a position with the event's offsetX/offsetY:
+// offsets from whatever element is under the cursor. A drag that ended over
+// another plot therefore used that plot's offset and zoomed into the wrong
+// span. Capturing the pointer at mousedown sends the moves and the release to
+// the starting canvas (so its rectangle also keeps following the cursor), and
+// the position is clamped to its plot area, so running past an edge zooms to
+// that edge.
+// A drag that starts or ends at the right edge of a live chart zooms to "from
+// here to now": the left end stays where it was put and the right end keeps
+// following new data (setupZoomGroup, trimToWindow). Any other zoom freezes
+// the charts as before. While the button is down the chart is not redrawn, so
+// the data does not scroll away under the rectangle being drawn.
+let _zoomDragCanvas = null;
+let _zoomDragToEdge = false;  // this drag started or ended past, or within 4 px of, the right edge
+function hasDragZoom(chart) {
+  const z = chart && chart.options.plugins && chart.options.plugins.zoom;
+  return !!(z && z.zoom && z.zoom.drag && z.zoom.drag.enabled);
+}
+document.addEventListener('pointerdown', (e) => {
+  const c = e.target;
+  if (e.button !== 0 || !(c instanceof HTMLCanvasElement) || !hasDragZoom(Chart.getChart(c))) return;
+  _zoomDragCanvas = c;
+  _zoomDragToEdge = false;
+  try { c.setPointerCapture(e.pointerId); } catch (err) { /* clamping below still applies */ }
+}, true);
+function clampToZoomDrag(e) {
+  if (!_zoomDragCanvas) return;
+  if (e.type === 'mousemove' && !(e.buttons & 1)) { _zoomDragCanvas = null; return; }  // release was missed
+  const chart = Chart.getChart(_zoomDragCanvas);
+  if (!chart || !chart.chartArea) return;
+  const r = _zoomDragCanvas.getBoundingClientRect(), a = chart.chartArea;
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  if (e.type !== 'mousemove' && x >= a.right - 4) _zoomDragToEdge = true;
+  Object.defineProperty(e, 'offsetX', { value: Math.min(Math.max(x, a.left), a.right) });
+  Object.defineProperty(e, 'offsetY', { value: Math.min(Math.max(y, a.top), a.bottom) });
+}
+// Capture phase on window runs before the plugin's listeners; the bubble-phase
+// mouseup on window runs after its document listener has finished the zoom.
+window.addEventListener('mousedown', clampToZoomDrag, true);
+window.addEventListener('mousemove', clampToZoomDrag, true);
+window.addEventListener('mouseup', clampToZoomDrag, true);
+window.addEventListener('mouseup', () => { _zoomDragCanvas = null; _zoomDragToEdge = false; });
+
 // ---- Synchronized zoom groups (one group per tab) ----
 function setupZoomGroup(chartList) {
   const group = chartList.filter(Boolean);
+  const live = group.length > 0 && group.every(c => c._pts);
   // `syncing` suppresses re-entrant onZoomComplete calls fired by zoomScale()
   // (sync) and resetZoom() — both of which trigger the callback in the plugin.
-  const state = { zoomed: false, syncing: false };
+  // `follow`: the zoom reached the right edge of live charts, which then keep
+  // only their left end and go on drawing new data (see drag-to-zoom above).
+  const state = { zoomed: false, syncing: false, follow: false };
   group.forEach(chart => {
     chart._zoomGroupState = state;
     chart.options.plugins.zoom.zoom.onZoomComplete = ({ chart: c }) => {
       if (state.syncing) return;
       state.zoomed = true;
+      state.follow = live && _zoomDragToEdge;
       const { min, max } = c.scales.x;
       state.syncing = true;
       group.forEach(other => { if (other !== c) other.zoomScale('x', { min, max }, 'none'); });
       state.syncing = false;
+      if (state.follow) group.forEach(other => { delete other.scales.x.options.max; drawLive(other); });
     };
     chart.update('none');
     chart.canvas.addEventListener('dblclick', () => {
       state.zoomed = false;
+      state.follow = false;
       state.syncing = true;
       group.forEach(c => {
         c.resetZoom('none');
+        // Following new data drops the right-hand limit behind the zoom plugin's
+        // back, so it took the zoom's left end for the chart's own limit and the
+        // reset put it back. A live time axis has no limits of its own.
+        if (live) { delete c.scales.x.options.min; delete c.scales.x.options.max; }
         // Trim data that accumulated while frozen, then resume live view
         if (c._maxPts != null) trimToWindow(c, c._maxPts);
         drawLive(c);
@@ -1718,6 +1773,7 @@ setInterval(() => {
   if (document.hidden) return;  // skip repaints in background tabs; data still accumulates
   for (const c of _dirtyCharts) {
     if (!chartOnVisibleTab(c)) continue;
+    if (c.canvas === _zoomDragCanvas) continue;  // held still under a drag-to-zoom
     drawLive(c);
     _dirtyCharts.delete(c);
   }
@@ -1754,12 +1810,23 @@ function push(chart, value, dsIdx = 0, max = MAX_PTS_MAIN, x = Date.now()) {
 // Drop a chart's oldest points beyond `max`, however many there are. Dropping
 // just one per new point, as push() used to, left a lowered window with no
 // effect: the chart stayed at its old length for good. A zoomed chart is frozen
-// and keeps everything; it is trimmed when the zoom is reset.
+// and keeps everything; it is trimmed when the zoom is reset. One following new
+// data (zoomed to the right edge) keeps drawing and keeps every point from its
+// left end on, besides the window's worth that a reset will show.
 function trimToWindow(chart, max) {
   if (!chart) return;
   chart._maxPts = max;
-  if (chart._zoomGroupState && chart._zoomGroupState.zoomed) return;
-  chart._pts.forEach(p => { if (p.length > max) p.splice(0, p.length - max); });
+  const zs = chart._zoomGroupState;
+  if (zs && zs.zoomed && !zs.follow) return;
+  chart._pts.forEach(p => {
+    let k = p.length - max;  // points beyond the window
+    if (zs && zs.follow) {   // ... of which only those before the zoom's left end go
+      let j = 0;
+      while (j < k && p[j].x < chart.scales.x.min) j++;
+      k = j;
+    }
+    if (k > 0) p.splice(0, k);
+  });
   _dirtyCharts.add(chart);
 }
 

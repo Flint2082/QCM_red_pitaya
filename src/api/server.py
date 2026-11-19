@@ -1899,7 +1899,8 @@ class RestServer:
         @app.post("/calibration/sequence")
         def set_calibration_sequence(config: dict = Body(...)):
             """Replace the sequence: steps [{kind: point|soak, setpoint, minutes,
-            max_fm_drift}], timeout_min, on_timeout, tolerance, at_end, reference."""
+            max_fm_drift}], timeout_min, on_timeout, tolerance, at_end, reference,
+            clear_points (START clears the calibration points first; default true)."""
             try:
                 return self._sequence.update_config(config)
             except ValueError as e:
@@ -1909,12 +1910,24 @@ class RestServer:
 
         @app.post("/calibration/sequence/start")
         def start_calibration_sequence():
-            """Switch the TEC on and work through the steps. Switches AUTO on."""
+            """Switch the TEC on and work through the steps. Switches AUTO on.
+            Clears the calibration points first if the sequence says so, then
+            zeroes the thickness and opens a run log, as the PLC's start does
+            (with a log already open it only zeroes). Needs something being
+            measured, so the log can open."""
+            if not self._last_measuring:
+                raise HTTPException(409, "nothing is being measured yet: GET LOCK first "
+                                         "(the sequence zeroes and starts a log as it starts)")
             try:
                 self._sequence.start(self._tec, self._calibration)
             except RuntimeError as e:
                 raise HTTPException(409, str(e))
-            self._queue_calibration_points()   # AUTO may have changed
+            params = self._reference_defaults()
+            if self._recording:
+                self.command_queue.put(ZeroCommand(**params))
+            else:
+                self.command_queue.put(StartMeasurementCommand(**params, zero=True))
+            self._queue_calibration_points()   # cleared, and AUTO may have changed
             return self._sequence.status()
 
         @app.post("/calibration/sequence/stop")

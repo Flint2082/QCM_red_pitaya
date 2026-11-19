@@ -574,9 +574,24 @@ after a soak with nothing in between. A step that times out is skipped, taken
 as it stands (marked not settled), or ends the sequence. At the end the TEC
 switches off, goes to the reference temperature, or holds the last setpoint.
 
-START needs a sensor as the TEMP source, switches AUTO on (and off again when
-the sequence ends, if it was off before) and the TEC on, and refuses setpoints
-outside the TEC's safety limits. The TEC switching off, by
+START needs something being measured (GET LOCK first) and a sensor as the
+TEMP source. It switches AUTO on (and off again when the sequence ends, if it
+was off before) and the TEC on, and refuses setpoints outside the TEC's safety
+limits. As it starts it also:
+- clears the CALIBRATE tab's points, so the sequence's points are its own.
+  **Clear Points At Start** (on by default, `clear_points` in the sequence)
+  turns that off, to add to the points there are, say to retake a few that
+  timed out. The cleared points are first copied, settings and all, to
+  `data/calibration/points_cleared_<date>_<time>.json`; if that copy cannot be
+  written, START refuses. Point ids keep counting up, so ids stay unique
+  across the copies;
+- zeroes the thickness and opens a run log, as the PLC's start does. With a
+  log already open it only zeroes, with a `ZERO` row in that log. The log is
+  left open when the sequence ends; STOP closes it.
+
+A start that zeroes (this one, the PLC's, `zero=true` on
+`/measurement/start`) zeroes only with the mass mode locked, as ZERO does, and
+otherwise logs on the reference there is. The TEC switching off, by
 hand or on a fault, ends the sequence, and so does a restart of the service
 (the TEC comes up off); the points taken so far stay. The same is available at
 `GET`/`POST /calibration/sequence` and `POST /calibration/sequence/start`,

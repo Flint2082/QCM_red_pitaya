@@ -450,11 +450,30 @@ class CalibrationRecorder:
             self._save()
             return True
 
-    def clear(self):
+    def clear(self, keep_copy: bool = False) -> str | None:
+        """Delete every point. keep_copy first writes them, settings and all, to
+        points_cleared_<date>_<time>.json beside the points file (the
+        calibration sequence clears without asking), and returns its path; None
+        when there was nothing to keep. Point ids go on counting up, so an id
+        stays unique across the copies. Raises RuntimeError, and clears nothing,
+        when the copy cannot be written."""
         with self._lock:
+            copy = None
+            if keep_copy and self.points:
+                copy = os.path.join(os.path.dirname(self.path),
+                                    time.strftime("points_cleared_%Y-%m-%d_%H%M%S.json"))
+                try:
+                    with open(copy, "w", encoding="utf-8") as f:
+                        json.dump({"version": 1, "settings": asdict(self.settings),
+                                   "next_id": self._next_id, "points": self.points}, f, indent=1)
+                        f.flush()
+                        os.fsync(f.fileno())
+                except OSError as e:
+                    raise RuntimeError(f"points not cleared: no copy could be kept ({e})")
             self.points = []
             self._remember(None)
             self._save()
+            return copy
 
     def rearm(self):
         """Forget the last point, so the next settled reading is taken even at

@@ -560,9 +560,14 @@ class QCMWorker(threading.Thread):
         return True
 
     def _start_logging(self, command: StartMeasurementCommand):
-        """Open the run log. With command.zero the thickness is zeroed first."""
-        if command.zero and not self._take_reference(command, auto=False):
-            print("[QCM] Logging without a new reference")
+        """Open the run log. With command.zero the thickness is zeroed first,
+        if the mass mode is locked (as ZERO needs): off resonance the reference
+        would be no frequency of the crystal's."""
+        if command.zero:
+            if not (self._loops_aimed and self.qcm.getLockDetect(1)):
+                print("[QCM] Not zeroed: the mass mode is not locked; logging on the reference there is")
+            elif not self._take_reference(command, auto=False):
+                print("[QCM] Logging without a new reference")
         if not self._ref_set:
             self.event_queue.put(ErrorEvent("nothing is being measured yet: GET LOCK first"))
             return

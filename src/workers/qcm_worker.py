@@ -125,6 +125,16 @@ class QCMWorker(threading.Thread):
         # until the server sends this instrument's coefficient.
         self.clock = ClockCorrection()
         self._t_start_from = "manual"  # where the current run's T start came from
+        # The temperature the compensation solves is one track from the
+        # reference that first set it: a ZERO re-bases the thickness and carries
+        # the temperature measured at that moment into the new reference, so the
+        # temperature does not jump to whatever the T start source reads then
+        # (a PT100 lagging a TEC step by a degree, the typed-in ambient). The
+        # track starts again from the source after anything that may have broken
+        # it: a GET LOCK by the operator (a new crystal, a sweep, a mode hop) or
+        # new coefficients. See _take_reference.
+        self._temp_carry = False       # the next compensated reference carries the temperature
+        self._t_anchor = "manual"      # the source the carried temperature first came from
         # Target thickness (nm of compensated thickness; 0 = no target). Checked
         # against every measurement; crossing it raises a flag for the operator,
         # the REST API and the PLC, but never stops the run on its own.
@@ -286,6 +296,8 @@ class QCMWorker(threading.Thread):
         In uncompensated mode only the mass mode is locked, and either mode is
         parked rather than locked when its start frequency is 0 Hz."""
         self._lock_freqs = (mass, temp)
+        if not auto:
+            self._temp_carry = False   # the next reference starts the temperature from its source
         resume = self._in_run()
         oscs = (1, 2) if self.compensated else (1,)
         self._lock = None
@@ -498,17 +510,28 @@ class QCMWorker(threading.Thread):
 
     def _take_reference(self, params, auto: bool) -> bool:
         """Zero the thickness here: the mass-mode frequency now becomes the
-        reference, with T start from params' source. Compensated when the mode
-        is compensated and the temp mode is locked and on resonance now;
-        otherwise the thickness is the uncompensated one until the next
-        reference. auto: taken by the worker after a lock, not by ZERO, so the
-        next lock retakes it. Returns whether it was taken."""
+        reference. Compensated when the mode is compensated and the temp mode
+        is locked and on resonance now; otherwise the thickness is the
+        uncompensated one until the next reference. auto: taken by the worker
+        after a lock, not by ZERO, so the next lock retakes it. Returns whether
+        it was taken.
+
+        T start is the temperature measured under the current reference when
+        both are compensated and nothing has broken the temperature's track
+        since (see _temp_carry): re-basing the thickness leaves the temperature
+        where it is. Otherwise it comes from params' T start source."""
         compensated = bool(self.compensated and not self.qcm.isParked(2)
                            and self.qcm.getLockDetect(2) and self.qcm.isPhaseTrusted(2))
-        T, source = start_temperature(
-            params.t_start_source, params.ambient_temp,
-            self._temperatures() if self._temperatures else None, time.time(),
-            self._crystal_temperature() if params.t_start_source == "crystal" else None)
+        carried = None
+        if compensated and self._temp_carry and self._ref_set and self._ref_compensated:
+            carried = self.qcm.measuredTemperature()
+        if carried is not None:
+            T, source = round(carried, 4), f"carried from {self._t_anchor}"
+        else:
+            T, source = start_temperature(
+                params.t_start_source, params.ambient_temp,
+                self._temperatures() if self._temperatures else None, time.time(),
+                self._crystal_temperature() if params.t_start_source == "crystal" else None)
         try:
             self.qcm.setMeasurementReference(T=T, mat_dens=params.mat_dens,
                                              z_ratio=params.z_ratio, compensated=compensated)
@@ -518,6 +541,9 @@ class QCMWorker(threading.Thread):
         self._ref_set, self._ref_auto, self._ref_compensated = True, auto, compensated
         self._ref_params = replace(params, ambient_temp=T)
         self._t_start_from = source
+        if carried is None:
+            self._t_anchor = source
+        self._temp_carry = compensated
         self._set_target_reached(False)  # the thickness starts again from 0
         self._temp_held = False
         self._comp_ok = True
@@ -525,7 +551,8 @@ class QCMWorker(threading.Thread):
         self._rate_uncomp.reset()
         mode = "compensated" if compensated else (
             "uncompensated, temp mode not locked" if self.compensated else "uncompensated")
-        print(f"[QCM] {'Automatic reference' if auto else 'ZERO'}: T start {T:g} degC from {source}, {mode}")
+        print(f"[QCM] {'Automatic reference' if auto else 'ZERO'}: T start {T:g} degC "
+              f"{source if carried is not None else 'from ' + source}, {mode}")
         if self.recording:
             self.logger.write_event("ZERO", f"T={T} T_source={source} mat_dens={params.mat_dens} "
                                             f"z_ratio={params.z_ratio} mode={mode} auto={auto}")
@@ -699,6 +726,7 @@ class QCMWorker(threading.Thread):
         elif isinstance(command, SetSensorParamsCommand):
             self.qcm.setSensorParams(command.mass_sensitivity, command.sens_area, command.freq_virgin, command.tooling_ratio)
         elif isinstance(command, SetCoefficientsCommand):
+            self._temp_carry = False  # possibly another crystal: the next reference starts afresh
             self.qcm.setCoefficients(
                 command.fM_0, command.fM_1, command.fM_2, command.fM_3,
                 command.fT_0, command.fT_1, command.fT_2, command.fT_3,

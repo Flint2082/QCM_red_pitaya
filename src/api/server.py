@@ -1121,9 +1121,12 @@ class RestServer:
         @app.post("/measurement/zero")
         def zero_measurement(ambient_temp: float | None = None, mat_dens: float | None = None,
                              z_ratio: float | None = None, t_start_source: str | None = None):
-            """Zero the thickness: take a new reference here, with T start from
-            the T start source and these (or the stored) film parameters. Needs
-            the mass mode locked; compensated if the temp mode is locked too."""
+            """Zero the thickness: take a new reference here, with these (or the
+            stored) film parameters. Needs the mass mode locked; compensated if
+            the temp mode is locked too. The temperature carries on as measured;
+            T start comes from the T start source only when there is none to
+            carry (the first compensated reference, or after a GET LOCK or new
+            coefficients)."""
             params = _reference_params(ambient_temp, mat_dens, z_ratio, t_start_source)
             self.command_queue.put(ZeroCommand(**params))
             return {"status": "ok"}

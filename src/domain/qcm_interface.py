@@ -918,7 +918,23 @@ class QCMInterface:
             print(f"Reference set: fM={self.fM_start}, fT={self.fT_start}, T={self.T_start}")
         else:
             print(f"Reference set (uncompensated, mass mode only): fM={self.fM_start}")
-        
+
+    def measuredTemperature(self) -> float | None:
+        """The temperature the compensation solves from the frequencies now,
+        under the current reference: what a ZERO carries into the next one (see
+        QCMWorker._take_reference). A look only: the running solve is left where
+        it was. None without a compensated reference or a solution."""
+        tc = getattr(self, 'temp_comp', None)
+        if tc is None or not self.compensated:
+            return None
+        scale = self.clockScale()
+        last = tc._last_T
+        try:
+            T = tc.FreqToTemp(self.getFreq(2) / scale, self.getFreq(1) / scale)[0]
+        finally:
+            tc._last_T = last
+        return float(T) if T is not None and math.isfinite(T) else None
+
     def getTelemetry(self) -> TelemetryData:
         """One sample of everything the hardware reports directly. Needs no
         measurement reference and no calibration, so it is available in every

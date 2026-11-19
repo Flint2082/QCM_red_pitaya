@@ -138,9 +138,9 @@ What is shown depends on the locks:
   uncompensated thickness, with no temperature, until the next ZERO.
 
 **ZERO** sets the thickness back to 0: the mass-mode frequency now becomes the
-reference, T start is read from the T Start Source, and the film parameters are
-those in Settings. It is compensated when the temp mode is locked at that
-moment. Logging never moves the reference, so a log can start or stop mid-
+reference, and the film parameters are those in Settings. It is compensated
+when the temp mode is locked at that moment. The temperature is left as it is
+(see [T start](#t-start) below). Logging never moves the reference, so a log can start or stop mid-
 deposition; a ZERO during a log is written to it as a `ZERO` row. Before the
 first ZERO the reference is taken automatically after every successful lock
 (and retaken, compensated, once the temp mode locks), so the readout starts
@@ -240,17 +240,41 @@ The calibration Peltier's loop is logged beside each sample too:
 
 All three are blank on a bitstream without the PWM registers.
 
-The reference's start temperature (T start, the crystal temperature the
-compensation starts from) can come from one of these sensors instead of the
-typed-in ambient temperature: **Settings → Measurement → T Start Source**, or
+### T start
+
+The compensation solves the crystal's temperature from the two modes as a
+change since the reference, so it needs the temperature at the reference:
+T start. A ZERO keeps the temperature where it is: it carries the temperature
+measured at that moment into the new reference (the PLC's start, which zeroes,
+does the same). Before 18 Nov 2026 every ZERO read T start afresh from the
+T Start Source, so the temperature jumped to whatever that read then. With the
+PT100 behind a TEC step that was a degree or more (+1.45 °C at a ZERO on
+18 Nov, while the PT100 still lagged the cooling from 51 °C).
+
+T start comes from the **T Start Source** only where there is no temperature
+to carry:
+- the automatic reference after a lock, before any ZERO;
+- the first compensated reference after an uncompensated one, or one taken
+  while the temp mode was not locked;
+- the next reference after a **GET LOCK** by the operator (an automatic re-lock
+  does not count). A new crystal, a sweep or a mode hop may have broken the
+  temperature's track, so GET LOCK then ZERO starts it again from the source;
+- the next reference after new coefficients (a crystal profile applied or
+  activated, or RESTORE DEFAULTS).
+
+A carried temperature is only as good as the one it started from. The ZERO row
+and the toast say `carried from pt100` (or whichever source started it).
+
+The source is set in **Settings → Measurement → T Start Source**, or with
 `t_start_source` on `POST /measurement/zero` and `/settings/measurement_params`.
-The QCM worker reads the sensor the moment the reference is taken (ZERO, the
-PLC's start, or the automatic reference after a lock). Without a current,
+It can be the typed-in ambient temperature or one of these sensors. The QCM
+worker reads the sensor the moment the reference is taken. Without a current,
 fault-free reading it starts from the ambient temperature rather than not at
 all. Either way the run log records the value and its origin, in the SETTINGS
 row and as `T_source=` in `RUN_START` (and in `ZERO` rows).
 
-T start can also come from the crystal itself (`crystal`). The calibration fit
+T start can also come from the crystal itself (`crystal`), which makes the
+temperature absolute from the start. The calibration fit
 gives both modes' whole curves, constants `fM_0`/`fT_0` included, so the two
 frequencies say the temperature without a thermometer and without its lag.
 `absolute_temperature` in `processing/TempCompAlgorithm.py` solves it from

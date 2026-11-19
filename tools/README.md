@@ -736,10 +736,10 @@ by tick from `src/domain/tec_controller.py` and `src/workers/tec_worker.py`.
   - the PID: P and I on the PT100, the derivative on the measurement through
     a 5 s filter, conditional integration, the integral band, a step on each
     fresh reading at least 0.5 s apart;
-  - the derivative on the crystal with its checks (a jump; a crystal moving
-    backwards or 0.25–2× off; a first move to measure it), the rejoin wait,
-    a quarter of Kd on the PT100 meanwhile, and the derivative restarting when
-    the crystal joins or leaves;
+  - the derivative on the crystal whenever it has a reading (NaN counts as
+    none), a quarter of Kd on the PT100 while it has none, the derivative
+    restarting when the crystal joins or leaves and on a jump of its reading,
+    and the crystal/PT100 move ratio for the status;
   - the trips on t_min/t_max.
 
   It leaves out the relay autotune and the handling of stale readings.
@@ -761,17 +761,18 @@ by tick from `src/domain/tec_controller.py` and `src/workers/tec_worker.py`.
 - **Check against `tec_simulator.py`** (which runs the Python code itself),
   noise off, setpoints 25 → 35 → 45 → 35 °C:
   - PT100 source, Kd 585: 1.0 mK rms;
-  - D on the crystal, Kd 2000, crystal_scale 1.7 and a +7 °C offset: 4.9 mK
-    rms, all of it a 56 mK blip for some 20 s where the crystal first joins,
-    halfway up the first ramp (629 s in Simulink, 630 s in Python);
-  - a backwards crystal (crystal_scale −1): 0.1 mK rms; it never joins in
-    either;
+  - D on the crystal, Kd 2000, crystal_scale 1.7 and a +7 °C offset: 1.5 mK
+    rms;
+  - a backwards crystal (crystal_scale −1): the loop swings between full
+    heating and full cooling in both, by the same amount at the same period
+    (29.0–40.0 °C, 252 s at 35 °C; 36.6–47.9 °C, 273 s at 45 °C), though not
+    in step: an unstable loop takes off from whatever differs first;
   - settling times equal to 0.1 min.
 
-  That is after taking out a step-timing offset of 1 s (0.5 s on the crystal).
-  The offset is only the harnesses' setpoint timing: Simulink changes the
-  setpoint on a reading's tick, while the Python harness changes it between
-  readings. The same second, landing on the join mid-ramp, makes the blip.
+  The PT100 case is after taking out a step-timing offset of 1 s. The offset
+  is only the harnesses' setpoint timing: Simulink changes the setpoint on a
+  reading's tick, while the Python harness changes it between readings.
+  (Checked 18 Nov 2026, after the crystal's checks were taken out.)
 
 ### Accuracy and limits
 

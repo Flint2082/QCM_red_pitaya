@@ -3,8 +3,8 @@
 # running the calibration Peltier's temperature loop (domain/tec_controller.py)
 # reading the feedback temperature: the PT100 from the temperature worker, and
 #   on "PT100 + crystal for D" the crystal's own temperature fed in by the
-#   server for the derivative, while domain/tec_controller.CrystalCheck trusts
-#   it (the PT100 at a quarter of Kd otherwise)
+#   server for the derivative, whenever there is a current one
+#   (domain/tec_controller.CrystalCheck; the PT100 at a quarter of Kd otherwise)
 # writing the FPGA's PWM registers
 # switching the TEC off on a limit, a lost reading, an error or a shutdown
 # reporting every step as a TecStatusEvent
@@ -124,9 +124,18 @@ class TECWorker(threading.Thread):
             self._publish(now)
 
     def _watch_crystal(self):
-        """React to the derivative moving between the crystal and the PT100."""
+        """React to the derivative moving between the crystal and the PT100,
+        and to a jump in the crystal's reading."""
         crystal_d = self.settings.source == self.CRYSTAL_D and self._check.in_use
+        jumped, self._check.jumped = self._check.jumped, None
         if crystal_d == self._crystal_d:
+            if crystal_d and jumped is not None:
+                # A mode hop or a false lock: no rate of the temperature.
+                self._pid.forget_measurement()
+                print(f"[TEC] Crystal reading jumped {jumped:+.2f} °C: derivative restarted")
+                if self.mode in ("pid", "autotune"):
+                    self.message = (f"crystal reading jumped {jumped:+.2f} °C (mode hop or false lock?): "
+                                    f"derivative restarted")
             return
         self._crystal_d = crystal_d
         # The derivative's reading switches between the crystal and the PT100:
@@ -136,21 +145,21 @@ class TECWorker(threading.Thread):
         if crystal_d or self.settings.source != self.CRYSTAL_D:
             if crystal_d:
                 print("[TEC] Derivative on the crystal")
-            if self.message and self.message.startswith("crystal dropped"):
+            if self.message and self.message.startswith("no crystal reading"):
                 self.message = None
             return
         why = self._check.dropped
-        print(f"[TEC] Crystal dropped ({why}): derivative on the PT100")
+        print(f"[TEC] No crystal reading ({why}): derivative on the PT100")
         if self.mode in ("pid", "autotune"):
-            self.message = f"crystal dropped: {why}"   # the status says where the derivative is
+            self.message = f"no crystal reading: {why}"   # the status says where the derivative is
 
     def _step(self, ts: float, pv: float, now: float):
         dt = min(ts - self._last_ts, self.MAX_DT) if self._last_ts is not None else 0.0
         self._last_ts = ts
         s = self.settings
-        # The derivative: on the crystal while it is trusted, on the PT100 with
-        # its own source, and on the PT100 at a share of Kd when the crystal
-        # has dropped out (see CrystalCheck).
+        # The derivative: on the crystal while there is a reading of it, on the
+        # PT100 with its own source, and on the PT100 at a share of Kd while
+        # the crystal has no reading (see CrystalCheck).
         kd = s.kd * CrystalCheck.PT100_KD_SHARE if s.source == self.CRYSTAL_D and not self._crystal_d else s.kd
         over = self._over_limit(pv)
         if over:
@@ -224,8 +233,8 @@ class TECWorker(threading.Thread):
 
     def _read(self, now: float) -> tuple[float | None, float | None, float | None, str | None]:
         """(timestamp, PT100 °C, °C for the derivative, None), or (None, None,
-        None, why not). The PT100 is required. With D on the crystal, a crystal
-        reading CrystalCheck trusts goes to the derivative and its timestamp
+        None, why not). The PT100 is required. With D on the crystal, a current
+        crystal reading goes to the derivative and its timestamp
         paces the steps (the crystal reads ten times a second, the PT100 once);
         otherwise the PT100 serves both."""
         p_ts, p, problem = self._sensor("pt100", now)
@@ -362,7 +371,7 @@ class TECWorker(threading.Thread):
             updated = validated(asdict(self.settings), changes)
             if updated["source"] != self.settings.source:
                 self._pid.forget_measurement()   # the new reading is not a step in the old one
-                self._check.reset()              # the crystal's checks start over when chosen again
+                self._check.reset()              # the crystal's ratio is measured afresh when chosen again
             self.settings = Settings(**updated)
             self.save_error = save_settings(self.settings, self._settings_path)
             if self.mode in ("pid", "autotune") and self.output != 0:

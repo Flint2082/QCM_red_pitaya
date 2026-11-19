@@ -11,17 +11,17 @@ function [u, enabled, status] = tec_controller_block(setpoint, pt100, crystal, c
 %                                         setpoint (or when stalled short of it),
 %                                         output +-max
 %     domain/tec_controller.CrystalCheck  with "PT100 + crystal for D": the
-%                                         derivative on the crystal, set aside on a
-%                                         jump or a crystal moving the wrong way or
-%                                         far off scale, back after steady readings
-%                                         once a move has measured it; meanwhile a
-%                                         quarter of Kd on the PT100
+%                                         derivative on the crystal whenever it has a
+%                                         reading, a quarter of Kd on the PT100 while
+%                                         it has none; the crystal/PT100 move ratio,
+%                                         for the status only
 %     workers/tec_worker.py               a step on each fresh reading, at least
 %                                         0.5 s apart (the PT100 reads once a
 %                                         second, the crystal ten times); the
 %                                         derivative restarts when the crystal joins
-%                                         or leaves; the TEC switches off when the
-%                                         PT100 leaves t_min..t_max
+%                                         or leaves, and on a jump of its reading;
+%                                         the TEC switches off when the PT100
+%                                         leaves t_min..t_max
 %   Not ported: the relay autotune, stale-reading handling (the readings here are
 %   always current; a NaN crystal counts as unlocked).
 %
@@ -64,13 +64,15 @@ if crystal_d
     end
 end
 
-% TECWorker._watch_crystal: the derivative restarts when it changes reading.
+% TECWorker._watch_crystal: the derivative restarts when it changes reading,
+% and on a jump of the crystal's.
 on_crystal = crystal_d && S.c_in_use;
-if on_crystal ~= S.on_crystal_prev
+if on_crystal ~= S.on_crystal_prev || (on_crystal && S.c_jumped)
     S.on_crystal_prev = on_crystal;
     S.has_last = false;
     S.slope = 0;
 end
+S.c_jumped = false;
 
 % TECWorker._tick / _step
 min_k = round(MIN_STEP / TICK);
@@ -114,7 +116,7 @@ S.has_last = false; S.last = 0; S.slope = 0;
 S.has_last_ts = false; S.last_ts = 0;
 S.p = pt100; S.p_k = 0;
 S.on_crystal_prev = false;
-S.c_in_use = false; S.c_has_last = false; S.c_last = 0; S.c_steady_since = NaN;
+S.c_in_use = false; S.c_has_last = false; S.c_last = 0; S.c_jumped = false;
 S.m_ts = zeros(NBUF, 1); S.m_p = zeros(NBUF, 1); S.m_c = zeros(NBUF, 1);
 S.m_head = 1; S.m_n = 0;
 S.ml_has = false; S.ml_t = 0; S.ml_v = 0;
@@ -162,43 +164,24 @@ end
 
 
 function S = check_update(S, p, c_k, c, valid, TICK, NBUF)
-% domain/tec_controller.CrystalCheck.update: whether the derivative may use the crystal.
-JUMP = 0.5; REJOIN = 30.0;
-lo = 0.25; hi = 2.0;
+% domain/tec_controller.CrystalCheck.update: the derivative uses the crystal
+% whenever it has a reading.
+JUMP = 0.5;
 c_ts = c_k * TICK;
+S.c_in_use = valid;
 if ~valid
-    S = cdrop(S);
     return
 end
 prev_has = S.c_has_last; prev_c = S.c_last;
 S.c_has_last = true; S.c_last = c;
 if prev_has && abs(c - prev_c) > JUMP
-    % a mode hop is no move of the crystal's temperature, and the crystal may
-    % now read another mode: measure it afresh before it is used
+    % a mode hop is no move of the crystal's temperature: the derivative
+    % restarts, and the ratio to the PT100 is measured afresh
+    S.c_jumped = true;
     S.m_n = 0; S.m_head = 1; S.ml_has = false; S.ref_has = false; S.scale = NaN;
-    S = cdrop(S);
     return
 end
 S = compare_moves(S, c_ts, p, c, NBUF);
-if ~isnan(S.scale) && ~(S.scale >= lo && S.scale <= hi)
-    S = cdrop(S);
-    return
-end
-if isnan(S.c_steady_since)
-    S.c_steady_since = c_ts;
-end
-if ~S.c_in_use
-    if c_ts - S.c_steady_since < REJOIN || isnan(S.scale)
-        return
-    end
-    S.c_in_use = true;
-end
-end
-
-
-function S = cdrop(S)
-S.c_in_use = false;
-S.c_steady_since = NaN;
 end
 
 

@@ -447,31 +447,28 @@ Ki 0.196, 10 °C steps up and down, settling to 20 mK:
 | crystal, Kd 2000, g = 1.5 | 9–10 min | 3–4 mK | |
 | crystal, Kd 2000, g = 1.9 | 16 min | 44 mK | |
 
-The crystal is set aside, and a quarter of Kd acts on the PT100 instead, when:
-- either mode is unlocked, or the crystal reading is not current;
-- the crystal reading jumps by more than 0.5 °C between two samples (a mode
-  hop or a false lock);
-- it moves backwards against the PT100, or less than 0.25 or more than 2 times
-  as much (another mode, or a profile far off). Backwards, the derivative
-  would push the loop on instead of damping it. Each time the PT100 and the
-  crystal have held still together for 2 minutes, their readings become the
-  reference. Once the PT100 has moved 1 °C or more from there, the crystal's
-  change, delayed 20 s like the PT100, is compared with the PT100's. Early in
-  a move the ratio reads up to 40 % low, hence the low lower bound: a crystal
-  that reads slow only weakens the derivative. This runs whether or not the
-  crystal is in use, and a bad ratio holds until a later move gives a good
-  one.
-
-It is used again after 30 s of steady readings. At the start, and again after
-a jump, it waits until a move has measured the ratio: on a plateau nothing is
-measured, and a crystal joining there backwards would run away until the PT100
-had moved 1 °C (1.6 °C in the simulation), one three times too steep would
-ring until the next setpoint change (140 mK p2p). Until then, at the first
-plateau after a start, the derivative acts on the PT100. The full Kd on the lagging,
-noisy PT100 would ring (Kd 2500 took 54 min to settle a step in the
-simulation); a quarter of 2000 is close to what an autotune on the PT100 gives
-(585). A switch between the crystal and the PT100 restarts the derivative, so
-it is not taken for a step.
+The crystal carries the derivative whenever it has a current reading, from
+the first one on:
+- **No reading** (either mode unlocked, or the reading not current): a
+  quarter of Kd acts on the PT100 until the next reading. The full Kd on the
+  lagging, noisy PT100 would ring (Kd 2500 took 54 min to settle a step in the
+  simulation); a quarter of 2000 is close to what an autotune on the PT100
+  gives (585). A switch between the crystal and the PT100 restarts the
+  derivative, so it is not taken for a step.
+- **A jump** of more than 0.5 °C between two samples (a mode hop or a false
+  lock) restarts the derivative too, and the crystal stays in use. Taken as a
+  rate it would kick the drive by Kd × jump / 5 s, hundreds of % at Kd 2000.
+- **Nothing checks that it moves with the PT100** (since 18 Nov 2026; before,
+  a crystal moving backwards or 0.25–2× off was set aside, and it only joined
+  once a 1 °C move had shown it moved right). A profile that reads the crystal
+  backwards turns the derivative round: simulated at 35 °C with Kd 2000, the
+  drive slams between full heating and full cooling and the crystal swings
+  29–40 °C at a 4 min period, from within 2 min of starting. Only t_min/t_max
+  stops it, if the swing reaches them. One over ~2× too steep rings at
+  Kd 2000. The ratio is still measured, from where the PT100 and the crystal
+  last held still together for 2 minutes to a move of 1 °C or more, and the
+  GUI shows it, in orange when it is backwards; a backwards crystal that
+  oscillates from the start never holds still long enough to be measured.
 
 - **What it does not do:** the slow wander only the crystal feels (13 Nov: 8–17 mK
   rms at 2–6 min periods at 45–65 °C, heat lost to the air) stays. Removing it

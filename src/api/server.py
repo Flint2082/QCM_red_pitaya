@@ -1953,7 +1953,7 @@ class RestServer:
             """Change any of the settings; the ones not given stay as they are.
             Takes effect from the loop's next step and is saved at once.
             source is "pt100" or "pt100_crystal_d" (P and I on the PT100, D
-            on the crystal while it is trusted)."""
+            on the crystal whenever it has a reading)."""
             try:
                 return _tec().update_settings(
                     pwm_freq=pwm_freq, kp=kp, ki=ki, kd=kd, source=source, max_output=max_output,

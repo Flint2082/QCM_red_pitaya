@@ -22,8 +22,8 @@ function make_tec_controller(outdir)
 %                        PT100 (degC)]
 %
 %   Sources, as on the Pitaya: 1 PT100 (P, I and D on the PT100), 2 PT100 +
-%   crystal for D (P and I on the PT100, D on the crystal while it is trusted,
-%   a quarter of Kd on the PT100 otherwise).
+%   crystal for D (P and I on the PT100, D on the crystal whenever it has a
+%   reading, a quarter of Kd on the PT100 otherwise).
 %
 %   Leaves tec_holder_lib.slx and tec_holder_demo.slx alone (make_tec_holder.m).
 

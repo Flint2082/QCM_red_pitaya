@@ -339,7 +339,24 @@ the crystal is ready for a point. Over the last WINDOW, both modes must stay
 locked, fT must drift less than the limit in Hz/min (over the whole window and
 over its last third), and, with a sensor as the
 TEMP source, that sensor must report no fault and drift less than its limit in
-°C/min. All of that has to hold for HOLD.
+°C/min. All of that has to hold for HOLD. The limits default to 10 Hz/min and
+0.06 °C/min, the same rate on temp modes of 145-170 Hz/°C. The 2 Hz/min of
+before stalled points on the crystal's own few-mK wander under the TEC.
+Replayed on the four TEC calibrations of 13–17 Nov 2026:
+
+| fT limit | Point taken sooner than at 2 Hz/min (17 Nov) | fM at the point's fT | PT100 against the crystal, heating / cooling steps (17 Nov) |
+|---|---|---|---|
+| 5 Hz/min | 2.3 min | 0.07–0.12 Hz rms | −12 / +3 mK |
+| 10 Hz/min | 4.0 min | ~0.1 Hz rms | −30 / +19 mK |
+| 20 Hz/min | 5.9 min | 0.13–0.17 Hz rms | −44 / +41 mK |
+| 40 Hz/min | 7.1 min | 0.18–0.2 Hz rms | −43 / +46 mK (150–190 mK rms on 13–16 Nov) |
+
+The compensation, which works from fM against fT, hardly notices. The PT100
+still lags the crystal when a point is taken early (by about a minute in
+effect), so the crystal's absolute temperature calibration splits into heating
+and cooling branches. Limits set on the tab are kept in `points.json` and
+override the defaults. Raise the PT100 limit along with the fT limit (about
+0.006 °C/min per Hz/min), or it decides instead.
 
 Each point is the average of fM, fT and the temperature over the window. With a
 sensor as the source and AUTO on, the point is taken by itself once the crystal

@@ -774,6 +774,118 @@ by tick from `src/domain/tec_controller.py` and `src/workers/tec_worker.py`.
   reading's tick, while the Python harness changes it between readings.
   (Checked 18 Nov 2026, after the crystal's checks were taken out.)
 
+### Root locus
+
+[`simulink/tec_root_locus.m`](simulink/tec_root_locus.m) draws the root locus of
+the loop, linearised where it holds a temperature and opened at the drive. It
+needs the Control System Toolbox.
+
+```matlab
+tec_root_locus                              % D on the crystal, Kp 39.9, Ki 0.196, Kd 2000, 40 °C
+tec_root_locus('gains', 'pitaya')           % the gains and source set on rp-f0ea58 now
+tec_root_locus('gains', [53 1.06 2000], 'vary', 'kd')   % the locus over Kd, Kp and Ki held
+tec_root_locus('source', 'pt100', 'gains', [39.9 0.196 585])
+tec_root_locus('T', 15)                     % on the cooling side: half the plant gain
+tec_root_locus('crystal_scale', 1.8)        % a crystal read on another crystal's profile
+tec_root_locus('d_filter', 2, 'step', 0.1)  % a 2 s derivative filter, a step every 0.1 s
+tec_root_locus('designer', true)            % also open Control System Designer, to drag the gain
+out = tec_root_locus(...);                  % the models, closed-loop poles, stable range
+```
+
+- **What is varied:** by default a factor k on all three gains, k = 1 being the
+  gains given; with `'vary'` one gain while the other two stay.
+- **The figure:** two views, the slow poles and a wide one. The squares are the
+  closed-loop poles at the gains given, the diamonds where the locus crosses
+  into the right half-plane. Click a branch for the gain, damping and period
+  at that point.
+- **Printed:** the plant gain and holding drive at T, the stable range of the
+  varied gain, the imaginary-axis crossings worked out with the exact delays,
+  the phase margin, and the closed-loop poles with their damping and period.
+- **The loop it models:**
+  - P and I on the PT100. D on the PT100, or on the crystal, through the PID's
+    5 s filter. A crystal_scale other than 1 multiplies the crystal's D.
+  - The sample-and-hold is a delay of half a step on top of the holder's
+    2.3 s: 0.25 s with D on the crystal (a step every 0.5 s), 0.5 s on the
+    PT100 (every 1 s).
+  - With D on the crystal, the PT100 reading is also 0.5 s old on average.
+  - The delays are replaced by 4th-order Padé approximants for the locus.
+  - It holds only around the setpoint, with the crystal read: the integral
+    band, the output limit and the fallback to the PT100 while the crystal
+    is unlocked are not in it.
+- **What it gives at 40 °C:**
+
+  | Gains (Kp, Ki, Kd) | Stable up to | Slow poles | D-on-crystal mode |
+  |---|---|---|---|
+  | 39.9, 0.196, 2000 | 2.5× | ζ 0.78, and 136 s real | ζ 0.30, 29 s period |
+  | 53, 1.06, 2000 | 2.5× | ζ 0.36, 336 s period | ζ 0.31, 29 s period |
+  | 39.9, 0.196, 585, on the PT100 | 3.3× | ζ 0.46, 74 s period | – |
+
+  With the first gains, Kd alone may go up to 5150 before the loop goes
+  unstable, at a 20 s period. That fits Kd × crystal scale < 4500 from the
+  simulations.
+- **Faster steps or a shorter derivative filter** change little: a step every
+  0.1 s instead of 0.5 s raises that Kd limit to 5550, and a 1 s filter
+  instead of 5 s lifts the D-on-crystal mode's damping from 0.30 to 0.39. The
+  holder's 2.3 s delay and 12 s crystal lag set the limits.
+
+### Designing the gains
+
+[`simulink/tec_pid_design.m`](simulink/tec_pid_design.m) designs Kp and Ki for
+a Kd you choose.
+
+```matlab
+tec_pid_design                              % Kd 2000 on the crystal, crossover 0.02 rad/s, 60°
+tec_pid_design('kd', 1000)
+tec_pid_design('kd', 1000, 'wc', 0.015, 'pm', 65)
+tec_pid_design('source', 'pt100', 'kd', 585)
+tec_pid_design('kd', 1000, 'app', true)     % then tune Kp and Ki by hand in the PID Tuner
+d = tec_pid_design(...);                    % d.gains = [Kp Ki Kd]
+```
+
+- **How:** the derivative closes a loop of its own, from the drive through
+  the crystal (or the PT100) and `Kd·s/(5s + 1)` back to the drive. With Kd
+  fixed, P and I act on the plant with that loop closed, and are designed on
+  it like any PI controller: `pidtune` for the crossover `wc` (rad/s) and the
+  phase margin `pm`, or by hand in the PID Tuner (`'app', true`).
+- **What it prints:**
+  - for the design, and the gains on the Pitaya (or `'compare'`): the stable
+    range, the least damping, the slowest time constant and the crystal's
+    rms wander from 13 mK of PT100 reading noise, each for a crystal read
+    0.6×, 1× and 1.9× its true change;
+  - the same for a range of Kd at the designed Kp and Ki.
+- **The plot:** a 0.5 °C setpoint step (inside the 1 °C integral band, where
+  the loop is linear), the drive for it, and a heat load of 1 % drive.
+- **The noise model** is the closed loop's response to white PT100 noise
+  (13 mK per 1 s reading). It gives the same holding noise as
+  `tec_simulator.py`: 1.5 mK for 39.9/0.196/2000 on the crystal, 3.5 mK for
+  39.9/0.196/585 on the PT100.
+- **What it shows at 40 °C:**
+
+  | Kp / Ki / Kd | Damping (crystal 1× / 1.9×) | Stable to | Noise | 0.5 °C step |
+  |---|---|---|---|---|
+  | 53 / 1.06 / 2000 | 0.31 / 0.09 | 2.5× | 2.4 mK | overshoots 55 %, rings |
+  | 39.9 / 0.196 / 2000 | 0.30 / 0.09 | 2.5× | 1.5 mK | overshoots 20 % |
+  | 59.6 / 0.391 / 2000 (design) | 0.30 / 0.09 | 2.5× | 2.0 mK | overshoots 20 % |
+  | 38 / 0.22 / 1000 (design) | 0.55 / 0.32 | 4.9× | 1.9 mK | overshoots 17 % |
+
+  - **Kd** trades damping for noise: from 2000 down to 1000 the least damping
+    goes from 0.30 to 0.55 and the noise from 1.5 to 1.9 mK. Above 2500 a
+    crystal read 1.9× goes unstable.
+  - **Ki** above about 0.4 costs phase margin and adds noise: Ki 1.06 leaves
+    35° at the PI.
+  - **The setpoint overshoot** comes from P and I acting on the error, and
+    the phase margin sets it. At Kd 1000 and 0.02 rad/s, measured on the
+    PT100, all settling to 2 % in about 7 min:
+
+    | Phase margin | Kp / Ki | Overshoot |
+    |---|---|---|
+    | 50° | 35.6 / 0.349 | 27 % |
+    | 60° | 38 / 0.22 | 17 % |
+    | 70° | 39.4 / 0.084 | 6 % |
+
+    At 80° Ki drops to 0.014 and settling takes 32 min. A small Ki also
+    takes longer to work off a slow disturbance, such as the room drifting.
+
 ### Accuracy and limits
 
 - **On the identification test:** the model is within 0.13 °C rms of the

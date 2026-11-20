@@ -784,8 +784,8 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
           <div class="settings-section-title">FEEDBACK</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Feedback Source</div><div class="settings-row-desc">P and I always act on the PT100, which sits on the holder, reads once a second and stays the reference for every calibration point. <b>PT100</b>: the derivative acts on it too. <b>PT100 + crystal for D</b>: the derivative acts on the crystal's own temperature, solved from its two locked modes. That reads ten times a second with next to no noise and runs ahead of the PT100, so it damps the loop where the PT100's lag and noise allow little derivative (simulated: a 10 °C step settles in 12 min without overshoot, against 12 min and 250 mK on the PT100 alone). Only the crystal's rate of change counts, never its reading, so it needs no calibration; its slope does count, as a factor on Kd (see Kd). The crystal is used whenever it has a reading; while either mode is unlocked a quarter of Kd acts on the PT100 instead. A jump of more than 0.5 °C at once (a mode hop) restarts the derivative rather than kick the drive. Nothing checks that the crystal moves with the PT100: on a profile that reads it backwards the drive slams between full heating and full cooling and the temperature swings by several °C (simulated: 29-40 °C at 35 °C, 4 min period), stopped only by t_min/t_max</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-tec-source" style="width:220px;text-align:left"><option value="pt100">PT100</option><option value="pt100_crystal_d">PT100 + crystal for D</option></select></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Crystal</div><div class="settings-row-desc">Whether the derivative is on the crystal now, or why not, and how far the crystal moved per degree of the PT100 on the last move (1.00 for a calibrated crystal)</div></div><div></div><span id="tec-crystal-live" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);max-width:340px;text-align:right">—</span></div>
+            <div class="settings-row"><div><div class="settings-row-label">Feedback Source</div><div class="settings-row-desc">What P, I and D act on. <b>PT100</b>: all three on the PT100, which sits on the holder, reads once a second and stays the reference for every calibration point. <b>PT100 + crystal for D</b>: P and I on the PT100, the derivative on the crystal's own temperature, solved from its two locked modes. That reads ten times a second with next to no noise and runs ahead of the PT100, so it damps the loop where the PT100's lag and noise allow little derivative. Only the crystal's rate of change counts, never its reading, so it needs no calibration; its slope does count, as a factor on Kd (see Kd). While either mode is unlocked a quarter of Kd acts on the PT100 instead. <b>Crystal</b>: all three on the crystal's temperature, so the loop holds the crystal itself, without the PT100's lag (simulated with 45.3/0.5/1000: 10 °C steps settle to 20 mK in 6-7 min with 30-40 mK overshoot, against about 400 mK with D only on the crystal; an autotune on the crystal gives about 54/0.46/460 and no overshoot). The setpoint is then on the crystal's scale: on a profile that reads 0.3 °C high the holder, and the PT100, sit 0.3 °C low (Crystal, below, shows the offset), and the calibration sequence still judges its tolerance on the PT100. While the crystal has no reading, or reads more than 5 °C from the PT100 (a mode hop), the PT100 plus that offset stands in, at 0.65 × Kp, 0.4 × Ki and the full Kd: the gains its slower response takes. The offset is measured whenever both hold still for 2 minutes; before that the PT100 stands in as it reads. With the crystal in the loop a jump of more than 0.5 °C at once restarts the derivative rather than kick the drive. The PT100 guards t_min/t_max on every source. Nothing checks that the crystal moves with the PT100: on a profile that reads it backwards the loop pushes the temperature on (with D on the crystal, simulated: 29-40 °C swings at 35 °C, 4 min period)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-tec-source" style="width:220px;text-align:left"><option value="pt100">PT100</option><option value="pt100_crystal_d">PT100 + crystal for D</option><option value="crystal">Crystal</option></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Crystal</div><div class="settings-row-desc">Whether the loop is on the crystal now, or why not, how far the crystal moved per degree of the PT100 on the last move (1.00 for a calibrated crystal), and on Crystal how far its reading sits from the PT100</div></div><div></div><span id="tec-crystal-live" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);max-width:340px;text-align:right">—</span></div>
           </div>
 
           <div class="settings-section-title">PWM</div>
@@ -797,9 +797,9 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
           <div class="settings-section-title">PID</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Kp</div><div class="settings-row-desc">Proportional gain: drive per degree of error on the PT100</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-kp" value="20" step="any" min="0"><span class="settings-unit">%/°C</span></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Ki</div><div class="settings-row-desc">Integral gain: drive added per second per degree of error on the PT100. It stops growing while the drive is at its cap, so a long ramp does not wind it up</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-ki" value="0.2" step="any" min="0"><span class="settings-unit">%/(°C·s)</span></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Kd</div><div class="settings-row-desc">Derivative gain: drive per °C/s that the temperature moves, on the PT100 or the crystal (Feedback Source). It acts on the temperature, not the error, so a new setpoint does not kick the drive, and it is smoothed over 5 s. On the PT100 about 600 (what the autotune gives); on the crystal about 2000, about four times as much, since the crystal leads the PT100. The crystal's slope multiplies it: keep Kd times the ratio shown under Crystal below about 4500, where the loop starts to ring (2000 copes with a crystal that reads its changes 0.6 to 1.9 times as large as they are). While the crystal has no reading (a mode unlocked) a quarter of Kd acts on the PT100</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-kd" value="0" step="any" min="0"><span class="settings-unit">%·s/°C</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Kp</div><div class="settings-row-desc">Proportional gain: drive per degree of error on the feedback (the crystal on Crystal, the PT100 otherwise)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-kp" value="20" step="any" min="0"><span class="settings-unit">%/°C</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Ki</div><div class="settings-row-desc">Integral gain: drive added per second per degree of error on the feedback. It stops growing while the drive is at its cap, so a long ramp does not wind it up</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-ki" value="0.2" step="any" min="0"><span class="settings-unit">%/(°C·s)</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Kd</div><div class="settings-row-desc">Derivative gain: drive per °C/s that the temperature moves, on the PT100 or the crystal (Feedback Source). It acts on the temperature, not the error, so a new setpoint does not kick the drive, and it is smoothed over 5 s. On the PT100 about 600 (what the autotune gives); on the crystal about 2000, about four times as much, since the crystal leads the PT100. The crystal's slope multiplies it: keep Kd times the ratio shown under Crystal below about 4500, where the loop starts to ring (2000 copes with a crystal that reads its changes 0.6 to 1.9 times as large as they are). While the crystal has no reading (a mode unlocked) a quarter of Kd acts on the PT100. On Crystal the autotune sets Kd with Kp and Ki, and about 500 is what it gives</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-kd" value="0" step="any" min="0"><span class="settings-unit">%·s/°C</span></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Integral Band</div><div class="settings-row-desc">The integral only moves within this distance of the setpoint, or where the temperature has stalled short of it. On the way to a new setpoint it then holds the drive that held the last one, instead of piling up the error of the whole approach and overshooting by it. 0 = it moves everywhere</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-iband" value="1" step="0.1" min="0" max="100"><span class="settings-unit">°C</span></div></div>
           </div>
 
@@ -3591,11 +3591,14 @@ async function toggleTecAutotune() {
   }
   if (isDirty(TEC_SETTING_IDS)) { showToast('APPLY the TEC changes first: the autotune runs on the applied settings', true); return; }
   const sp = _tec ? _tec.setpoint : '?';
+  const src = _tec ? _tec.source : '';
   if (!confirm(`Autotune the TEC loop at ${sp} °C?\n\n`
-             + `The Peltier is switched on and driven ±${fieldValue('s-tec-at-amp')} % each time the temperature `
-             + `crosses the setpoint, until the oscillation repeats itself, typically 20–60 min. The gains it `
-             + `finds replace the current ${_tec && _tec.source === 'pt100_crystal_d' ? 'Kp and Ki (Kd, on the crystal, stays)' : 'ones'}, `
+             + `The Peltier is switched on and driven ±${fieldValue('s-tec-at-amp')} % each time `
+             + `${src === 'crystal' ? 'the crystal' : 'the PT100'} crosses the setpoint, until the oscillation `
+             + `repeats itself, typically 20–60 min. The gains it `
+             + `finds replace the current ${src === 'pt100_crystal_d' ? 'Kp and Ki (Kd, on the crystal, stays)' : 'ones'}, `
              + `and the loop then goes on holding ${sp} °C.\n\n`
+             + (src === 'crystal' ? 'Keep both modes locked: the autotune stops if the crystal loses its reading.\n\n' : '')
              + `Change the setpoint on the CALIBRATE tab first if this is not mid-range.`)) return;
   try { await postOrThrow(`${API_URL}/tec/autotune/start`); }
   catch(e) { showToast(`Autotune not started — ${e.message || e}`, true); }
@@ -3617,9 +3620,16 @@ function onTecStatus(st) {
   if (!st.available) live = st.reason || 'not available';
   else {
     const t = st.temperature == null ? '—' : `${st.temperature.toFixed(2)} °C`;
+    // On Crystal, what the loop holds (the setpoint is on its scale) comes first.
+    let fb = '';
+    if (st.source === 'crystal') {
+      const f = st.feedback == null ? '—' : `${st.feedback.toFixed(2)} °C`;
+      fb = st.on === 'crystal' ? `crystal ${f} · ` : `PT100 + offset ${f} · `;   // the message says why
+    }
     // With D on the crystal, say where the derivative is right now.
-    const dOn = st.crystal_d ? (st.crystal_d.in_use ? ' · D on crystal' : ' · D on PT100 (no crystal reading)') : '';
-    live = `PT100 ${t}${dOn} · set ${st.setpoint.toFixed(2)} °C · drive ${st.output >= 0 ? '+' : ''}${st.output.toFixed(1)} %`;
+    const dOn = st.source === 'pt100_crystal_d' && st.crystal
+      ? (st.crystal.in_use ? ' · D on crystal' : ' · D on PT100 (no crystal reading)') : '';
+    live = `${fb}PT100 ${t}${dOn} · set ${st.setpoint.toFixed(2)} °C · drive ${st.output >= 0 ? '+' : ''}${st.output.toFixed(1)} %`;
     const note = st.fault || st.message || (st.temperature == null ? st.reading_problem : null) || st.save_error;
     if (note) live += ` · ${note}`;
   }
@@ -3628,15 +3638,26 @@ function onTecStatus(st) {
     el.textContent = live;
     el.style.color = st.mode === 'fault' ? 'var(--red)' : '';
   }
-  const cd = st.crystal_d;
-  let cl = 'only with PT100 + crystal for D as the feedback source';
+  const cd = st.crystal;
+  const whole = st.source === 'crystal';
+  let cl = 'only with PT100 + crystal for D or Crystal as the feedback source';
   // Nothing on the Pitaya acts on a backwards crystal any more: say so here.
   const backwards = !!cd && typeof cd.scale === 'number' && cd.scale < 0;
   if (cd) {
-    cl = cd.in_use ? 'derivative on the crystal' : `no reading: ${cd.dropped} — a quarter of Kd on the PT100`;
+    if (whole) {
+      cl = cd.in_use ? 'P, I and D on the crystal'
+                     : `no reading: ${cd.dropped} — on the PT100 + offset, at gains for the PT100`;
+      // where the holder sits against the PT100 when the crystal holds the setpoint;
+      // measured once both have held still for 2 min
+      cl += typeof cd.offset === 'number'
+        ? ` · reads ${cd.offset >= 0 ? '+' : ''}${cd.offset.toFixed(2)} °C from the PT100`
+        : ' · offset from the PT100 not measured yet (2 min holding still)';
+    } else {
+      cl = cd.in_use ? 'derivative on the crystal' : `no reading: ${cd.dropped} — a quarter of Kd on the PT100`;
+    }
     // the crystal's change per PT100 change on the last move (1 = calibrated): a factor on Kd
     if (typeof cd.scale === 'number') cl += ` · moves ${cd.scale.toFixed(2)}× the PT100`;
-    if (backwards) cl += ' — backwards: the derivative pushes the loop on';
+    if (backwards) cl += whole ? ' — backwards: the loop pushes the temperature on' : ' — backwards: the derivative pushes the loop on';
   }
   setText('tec-crystal-live', cl);
   document.getElementById('tec-crystal-live').style.color = cd && (!cd.in_use || backwards) ? 'var(--orange)' : '';

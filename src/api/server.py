@@ -1968,8 +1968,10 @@ class RestServer:
                              at_rule: str | None = None, i_band: float | None = None):
             """Change any of the settings; the ones not given stay as they are.
             Takes effect from the loop's next step and is saved at once.
-            source is "pt100" or "pt100_crystal_d" (P and I on the PT100, D
-            on the crystal whenever it has a reading)."""
+            source is "pt100", "pt100_crystal_d" (P and I on the PT100, D
+            on the crystal whenever it has a reading) or "crystal" (P, I and D
+            on the crystal, the setpoint on its scale; the PT100 plus their
+            offset while it has no reading)."""
             try:
                 return _tec().update_settings(
                     pwm_freq=pwm_freq, kp=kp, ki=ki, kd=kd, source=source, max_output=max_output,

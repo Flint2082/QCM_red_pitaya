@@ -608,13 +608,15 @@ them on the holder. Four hours of holder time take a few seconds.
 python tools/tec_simulator.py                                   # the standard 15-65 °C sequence, plotted
 python tools/tec_simulator.py --setpoints 25,45,25 --dwell 30
 python tools/tec_simulator.py --source pt100 --gains 39.9,0.196,585
+python tools/tec_simulator.py --source crystal --gains 54.5,0.462,464  # P, I and D on the crystal
 python tools/tec_simulator.py --gains 40,0.2,2500 --crystal-scale 1.8 --no-plot
 python tools/tec_simulator.py --tf 25,40,60                     # small-signal transfer functions
 ```
 
 By default it runs "PT100 + crystal for D" with Kp 39.9, Ki 0.196 and Kd 2000.
 `--crystal-scale` makes the crystal read its changes that many times too large,
-like a profile from another crystal; with D on the crystal that multiplies Kd.
+like a profile from another crystal; with D on the crystal that multiplies Kd,
+and on `--source crystal` all three gains.
 
 From Python, `tec_simulator.run(schedule, t_end, settings, params, ...)` returns
 the crystal, PT100 and drive once a second. `crystal_error=` adds a calibration

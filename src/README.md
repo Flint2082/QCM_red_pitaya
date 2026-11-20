@@ -413,7 +413,7 @@ The calibration Peltier can be driven by the Pitaya itself, through an H-bridge
 (an X-NUCLEO-IHM04A1) on E1 pins that the FPGA switches with a PWM. A PID loop
 on the Pitaya ([`workers/tec_worker.py`](workers/tec_worker.py), logic in
 [`domain/tec_controller.py`](domain/tec_controller.py)) holds a setpoint on the
-PT100, with the derivative on the PT100 or the crystal. The setpoint and an ON box are on
+PT100 or on the crystal's own temperature. The setpoint and an ON box are on
 the **CALIBRATE** tab; everything else is under **Settings → TEC Control**.
 
 The software sets four registers:
@@ -441,13 +441,13 @@ the FPGA keeps the last drive, and the bimetal thermostat on the holder is then
 what stops a runaway. A watchdog in the FPGA that drops `PWM_en` when the
 registers have not been written for a few seconds would close that gap.
 
-**Feedback source.** P and I always act on the PT100 (an LTC2986 sensor,
-read once a second), which stays the reference for every calibration point.
-The derivative acts on:
-- **PT100**: the PT100 as well.
+**Feedback source.** What P, I and D act on. The PT100 (an LTC2986 sensor,
+read once a second) stays the reference for every calibration point and
+guards the safety limits on every source.
+- **PT100**: all three on the PT100.
 - **PT100 + crystal for D** (`CrystalCheck` in `domain/tec_controller.py`):
-  the crystal's own absolute temperature from its two locked modes (T start
-  from the crystal, above).
+  P and I on the PT100, the derivative on the crystal's own absolute
+  temperature from its two locked modes (T start from the crystal, above).
   - **Why:** the crystal reads ten times a second with next to no noise and
     runs ahead of the PT100 (it sits closer to the Peltier). So it damps the
     loop where the PT100's lag and ~13 mK of noise allow little derivative.
@@ -495,15 +495,60 @@ the first one on:
   oscillates from the start never holds still long enough to be measured.
 
 - **What it does not do:** the slow wander only the crystal feels (13 Nov: 8–17 mK
-  rms at 2–6 min periods at 45–65 °C, heat lost to the air) stays. Removing it
-  needs the crystal trusted over minutes, for P and I too, and that needs its
-  slope right to about 3 %, or every step creeps for half an hour (simulated
-  17 Nov). The PT100 + crystal fusion that did this was dropped on 17 Nov for
-  the simpler loop.
-- **Settings from earlier versions:** a saved "PT100 + crystal" (fused) or
-  "Crystal" source becomes PT100 + crystal for D, with the PT100's Kp, Ki and
-  Kd; the fused gains, tuned for P and I on the crystal, are dropped. Another
-  LTC2986 sensor becomes the PT100. Raise Kd to about 2000 afterwards.
+  rms at 2–6 min periods at 45–65 °C, heat lost to the air) stays. The
+  Crystal source below holds the crystal itself and so takes that out too.
+
+**Crystal** (added 19 Nov 2026): P, I and D all act on the crystal's
+temperature, so the loop holds the crystal itself, without the PT100's lag
+(12–24 s) and noise.
+- **Simulated** on the holder model with the paste's heating map (×1.2) over
+  the standard 15–65 °C sequence, 10 °C steps settling to 20 mK:
+
+  | Source, gains | Settles | Overshoot |
+  |---|---|---|
+  | PT100 + crystal for D, 45.3 / 0.5 / 1000 | 7–9 min | 0.4–0.5 °C |
+  | Crystal, 45.3 / 0.5 / 1000 | 6–8 min | 40 mK median, 120 mK worst |
+  | Crystal, its own autotune (54.5 / 0.462 / 464) | 6–7.5 min | none |
+
+  The model has no crystal noise and none of the crystal's own wander, so it
+  says nothing about holding.
+- **The setpoint is on the crystal's scale.** On a profile that reads 0.3 °C
+  high, the holder and the PT100 sit 0.3 °C low. The GUI shows the offset
+  ("reads +0.30 °C from the PT100"). The calibration sequence still judges its
+  tolerance on the PT100, so a profile off by more than the tolerance (0.5 °C)
+  makes every point time out. The slope only matters as a factor on the gains,
+  as with D on the crystal; nothing creeps.
+- **The offset** (crystal − PT100) is measured whenever both have held still
+  for 2 minutes, and only then: during a ramp the PT100's lag puts up to ~2 °C
+  into it.
+- **No reading** (either mode unlocked, the reading not current, or more than
+  5 °C from the PT100: a mode hop, or a profile of another crystal): the PT100
+  plus the offset stands in, so the drive does not jump, at 0.65 × Kp,
+  0.4 × Ki and the full Kd.
+  - **Why those shares:** they are the gains its slower response takes, by
+    the two relay autotunes (crystal: Ku 120–136, Tu 54–56 s; PT100: Ku 88,
+    Tu 92 s) and Tyreus–Luyben.
+  - **Simulated:** a crystal lost on a plateau moves the holder up to 18 mK. One
+    lost through a 10 °C step ends at the right temperature. It overshoots
+    4–50 mK with 45.3 / 0.5 / 1000 and 0.3–0.5 °C with the autotune's gains,
+    against 1.3–2.0 °C at full gains, and settles in 9–16 min.
+  - **Before the first offset** the PT100 stands in as it reads.
+  - **When the crystal returns** the loop goes back to it, and the derivative
+    restarts.
+- **A jump** of more than 0.5 °C restarts the derivative, as above, and P
+  and I follow the new reading. A hop between the two temperature modes
+  (4 kHz apart) moves the reading by about 44 °C and is set aside: simulated,
+  60 s of it moved the holder 18 mK. A false reading within 5 °C of the PT100
+  is followed: simulated, +3 °C for 60 s pulled the holder 2.7–2.9 °C down.
+- **Autotune** runs the relay on the crystal and sets all three gains. It
+  refuses to start without a crystal reading, and stops if the crystal loses
+  its reading mid-relay.
+
+**Settings from earlier versions:** a saved "PT100 + crystal" (fused) source
+becomes PT100 + crystal for D, with the PT100's Kp, Ki and Kd; the fused
+gains, tuned for P and I on the crystal, are dropped. Another LTC2986 sensor
+becomes the PT100. A "Crystal" saved before 17 Nov 2026 is the Crystal source
+again.
 
 **PID.** Gains are in % of drive: Kp per °C, Ki per °C·s, Kd per °C/s.
 - The derivative acts on the temperature rather than the error, so a new
@@ -523,8 +568,10 @@ bias ± the relay amplitude each time the temperature crosses the setpoint by
 more than the hysteresis, so the loop oscillates at its natural period Tu; the
 swing gives the ultimate gain Ku, and the chosen rule (Tyreus–Luyben by
 default) turns those into gains, which replace the old ones. The relay runs on
-the PT100: on PT100 + crystal for D it sets Kp and Ki and leaves Kd, since the
-crystal takes about four times the derivative the PT100 does. Started away from
+the feedback. On the PT100 sources it runs on the PT100, and on PT100 + crystal
+for D it sets Kp and Ki and leaves Kd, since the crystal takes about four times
+the derivative the PT100 does. On Crystal it runs on the crystal and sets all
+three. Started away from
 the setpoint it first gets there on the PID and takes the PID's integral as the
 bias; the bias is also nudged when one side of the relay cannot reach the
 setpoint, and evened out after every cycle so heating and cooling take equally

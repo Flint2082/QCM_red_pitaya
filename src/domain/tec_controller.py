@@ -16,8 +16,9 @@ those words. PWM_thresh being 27 bits wide, full drive is 2^27 - 1: 2^27 itself
 would wrap to 0 and turn full drive into none.
 
 This module is the logic: the settings and their limits, a PID controller on
-the PT100, the checks on the crystal reading its derivative can act on
-instead, and a relay autotuner that measures the loop and proposes gains.
+the PT100 or the crystal, the bookkeeping on the crystal's reading
+(CrystalCheck), and a relay autotuner that measures the loop and proposes
+gains.
 workers/tec_worker.py runs it: it reads the thermometers, steps the controller
 and writes the registers.
 
@@ -43,13 +44,18 @@ SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
 REGISTERS = ("PWM_en", "PWM_freq", "PWM_thresh", "PWM_dir")
 PHASE_BITS = 27   # width of the PWM's phase accumulator, PWM_freq and PWM_thresh
 
-# What the loop regulates on. Always the PT100 for P and I; the derivative acts
-# on the PT100 too, or on the crystal's own temperature from its two locked
-# modes (see absolute_temperature in processing/TempCompAlgorithm.py and
-# CrystalCheck).
-SOURCES = {"pt100": "PT100", "pt100_crystal_d": "PT100 + crystal for D"}
+# What the loop regulates on:
+#   pt100            P, I and D on the PT100
+#   pt100_crystal_d  P and I on the PT100, D on the crystal's own temperature
+#                    from its two locked modes (see absolute_temperature in
+#                    processing/TempCompAlgorithm.py and CrystalCheck)
+#   crystal          P, I and D on the crystal's temperature; the setpoint is
+#                    on the crystal's scale (its profile), and while the crystal
+#                    has no reading the PT100 plus their offset stands in
+# The PT100 guards t_min/t_max on every source.
+SOURCES = {"pt100": "PT100", "pt100_crystal_d": "PT100 + crystal for D", "crystal": "Crystal"}
 # Sources of earlier versions, and what a saved one becomes.
-OLD_SOURCES = {"fused": "pt100_crystal_d", "crystal": "pt100_crystal_d"}
+OLD_SOURCES = {"fused": "pt100_crystal_d"}
 
 # Tuning rules for the relay autotuner, as multiples of the ultimate gain Ku and
 # the ultimate period Tu: Kp = a·Ku, Ti = b·Tu, Td = c·Tu.
@@ -80,7 +86,7 @@ class Settings:
     pwm_freq: float = 1000.0        # Hz
     kp: float = 20.0                # % per °C
     ki: float = 0.2                 # % per °C·s
-    kd: float = 0.0                 # % per °C/s, on the PT100 or the crystal (see CrystalCheck)
+    kd: float = 0.0                 # % per °C/s, on the source's temperature (see CrystalCheck)
     source: str = "pt100"           # a key of SOURCES
     max_output: float = 100.0       # %, cap on the drive either way
     heat_dir: int = 0               # the PWM_dir value that heats
@@ -144,10 +150,10 @@ def load_settings(path: str = SETTINGS_FILE) -> Settings:
     known = {f.name for f in fields(Settings)}
     source = saved.get("source")
     if source is not None and source not in SOURCES:
-        # The crystal alone and PT100 + crystal (fused) of earlier versions
-        # become D on the crystal; their own gains (fused_kp ...) are dropped,
-        # being tuned for P and I on the crystal: kp, ki and kd were the
-        # PT100's. Another LTC2986 sensor becomes the PT100.
+        # PT100 + crystal (fused) of earlier versions becomes D on the
+        # crystal; its own gains (fused_kp ...) are dropped, being tuned for
+        # P and I on the crystal: kp, ki and kd were the PT100's. Another
+        # LTC2986 sensor becomes the PT100.
         new = OLD_SOURCES.get(source, "pt100")
         print(f"[TEC] Saved feedback source {source!r} no longer exists: using {SOURCES[new]}")
         saved = {**saved, "source": new}
@@ -250,9 +256,24 @@ class PID:
 
 
 class CrystalCheck:
-    """The crystal's temperature for the derivative on "PT100 + crystal for D".
+    """The crystal's temperature for the derivative on "PT100 + crystal for D",
+    and for P, I and D on "Crystal".
 
-    P and I act on the PT100 there, the derivative on the crystal's own
+    On "Crystal" the loop regulates the crystal's reading itself, so the
+    setpoint is on the crystal's scale: an offset of its profile from the
+    PT100 shifts where the holder sits by as much. While the crystal has no
+    reading the PT100 plus `offset` (crystal - PT100) stands in, so the drive
+    does not jump, at gains for the PT100's lag (the worker's
+    STAND_IN_SHARES). The offset is the mean over the last window in which both
+    held still for STEADY_S (see _compare_moves): only on a plateau, since
+    during a ramp crystal - PT100 carries the PT100's lag (up to ~2 °C on the
+    holder model), and the holder would sit off by that for as long as the
+    crystal stayed lost. Until the first such window the PT100 stands in as it
+    reads. The worker sets the crystal aside on that source when it reads more
+    than its CRYSTAL_MAX_DIFF_C from the PT100: a mode hop or a profile of
+    another crystal, not a temperature.
+
+    On "PT100 + crystal for D" P and I act on the PT100, the derivative on the crystal's own
     temperature. The crystal reads ten times a second with next to no noise and
     runs ahead of the PT100 (it sits closer to the Peltier; the PT100 lags 12 s
     at 45 °C on the infi2439 holder), so it damps the loop where the PT100's lag
@@ -315,6 +336,7 @@ class CrystalCheck:
         self.dropped: str | None = "no crystal reading yet"   # None while in use
         self.crystal: float | None = None   # the newest crystal reading taken in
         self.jumped: float | None = None    # °C of a jump the worker has not yet seen
+        self.offset: float | None = None    # crystal - PT100, °C, where both last held still
         self._last: tuple[float, float] | None = None   # (timestamp, °C) of the newest crystal sample
         self._moves: deque = deque()        # (timestamp, PT100, lagged crystal) over STEADY_S
         self._move_lag: tuple[float, float] | None = None   # (timestamp, °C): the crystal through the PT100's lag
@@ -374,11 +396,13 @@ class CrystalCheck:
                 and max(ps) - min(ps) <= self.STEADY_PT100_C
                 and max(cs) - min(cs) <= self.STEADY_CRYSTAL_C):
             self._reference = (p, lagged)
+            self.offset = sum(cs) / len(cs) - sum(ps) / len(ps)
         elif self._reference is not None and abs(p - self._reference[0]) >= self.SCALE_MOVE_C:
             self.scale = (lagged - self._reference[1]) / (p - self._reference[0])
 
     def status(self) -> dict:
-        return {"in_use": self.in_use, "dropped": self.dropped, "crystal": self.crystal, "scale": self.scale}
+        return {"in_use": self.in_use, "dropped": self.dropped, "crystal": self.crystal, "scale": self.scale,
+                "offset": self.offset}
 
 
 class RelayAutotune:

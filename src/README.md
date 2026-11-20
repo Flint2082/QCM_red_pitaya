@@ -398,7 +398,7 @@ Each point also records the lagged board temperature over its window
 (`board_c`). The points are stored as measured; whenever they are sent out the
 server adds clock-corrected copies (`fM_corr`, `fT_corr`, `clock_ppm`) with the
 board-clock coefficient set at that moment, and the tab fits those. The
-**BOARD CLOCK** line under the fitted coefficients estimates the coefficient
+**BOARD CLOCK** line under the fit charts estimates the coefficient
 from the points themselves: the mass-mode cubic is fitted together with a term in
 each point's board temperature (fM only, as fT carries the PT100's lag along the
 curve), giving the value ± its standard error. It needs six points with a board

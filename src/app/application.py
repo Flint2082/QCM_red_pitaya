@@ -214,6 +214,10 @@ class Application(threading.Thread):
             self.worker_command_queue.put(wc.StartCapAdjustCommand(command.freq_mass, command.freq_temp))
         elif isinstance(command, ac.StopCapAdjustCommand):
             self.worker_command_queue.put(wc.StopCapAdjustCommand())
+        elif isinstance(command, ac.StepClockCommand):
+            # The same Event and dict: the server waits on them for the worker's answer.
+            self.worker_command_queue.put(wc.StepClockCommand(
+                command.target, command.requested_mono, command.done, command.result))
         elif isinstance(command, ac.SetCoefficientsCommand):
             self.worker_command_queue.put(wc.SetCoefficientsCommand(
                 command.fM_0, command.fM_1, command.fM_2, command.fM_3,

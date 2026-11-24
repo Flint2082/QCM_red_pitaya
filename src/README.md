@@ -743,9 +743,32 @@ on a USB stick.
 
 ### Set the clock
 
-Without a network time source the Pitaya's clock is wrong, and **the run CSV,
-which is the only copy of a run, is timestamped from that clock.** Check it
-before a session that matters:
+The Pitaya has no battery-backed clock and the isolated network no time server,
+and **the run CSV, which is the only copy of a run, is timestamped from its
+clock.** At boot fake-hwclock restores the time last saved in
+`/etc/fake-hwclock.data`; its hourly save is a cron job and the board has no
+cron, so every boot used to come up at the same saved time (on 24 Nov 2026 that
+was 20 Nov 08:19:45 UTC, four days behind).
+
+The service now keeps the clock right itself (`domain/system_clock.py`):
+
+- **The GUI sets it.** Whenever the GUI connects, and every 10 min while it
+  stays connected, it sends its PC's time (`POST /clock/sync`). If the Pitaya is
+  more than a minute behind, the measurement worker steps the clock forward to
+  it, between two samples. It is never set back, and it is not stepped while a
+  run log is open, the TEC loop is on, a calibration sequence is running, or a
+  lock attempt, sweep or capacitor adjustment is in progress: those time
+  themselves on the wall clock. The Log tab then says why
+  (`[CLOCK] ... not set: ...`), and a later try goes through once they are done.
+  After a reboot the TEC is off and nothing is logging, so the clock is normally
+  right within seconds of the GUI reconnecting.
+- **It is saved every 10 min** and when the service stops, so a reboot with no
+  GUI open loses only the time the board was off, instead of going back to the
+  same old day.
+
+So the PC running the GUI must have the right time: a PC clock that is ahead
+carries the Pitaya forward with it, and nothing sets it back. To check it, or
+to set it by hand:
 
 ```bash
 ssh root@<pitaya-ip> date

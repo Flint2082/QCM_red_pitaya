@@ -29,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from domain.calibration_recorder import CalibrationRecorder
 from domain.calibration_sequence import CalibrationSequence
 from domain import clock_correction as clk
+from domain import system_clock
 from domain.crystal import CrystalManager, CrystalProfile, sanitize_name
 from domain.qcm_interface import OUTPUT_GAIN_MAX, WINDOW_SIZE, is_parked
 from domain.run_logger import MIN_FREE_BYTES, RUNS_DIR, part_number, run_base
@@ -349,6 +350,8 @@ class RestServer:
         # evaluated by it once a second; see domain/calibration_recorder.py.
         self._calibration = CalibrationRecorder()
         self._last_cal_tick = 0.0
+        # When the time was last saved for the next boot (monotonic); see clock_sync.
+        self._last_clock_save = time.monotonic()
         # Automatic calibration: TEC setpoints worked through one by one,
         # ticked right after the recorder; see domain/calibration_sequence.py.
         self._sequence = CalibrationSequence()
@@ -848,6 +851,24 @@ class RestServer:
         # completed" and crashed the api-server thread on shutdown.
         if self._server is not None:
             self._server.should_exit = True
+        self._save_clock()
+
+    def _save_clock(self):
+        """Save the time for the next boot (domain/system_clock.py)."""
+        try:
+            system_clock.save_for_boot()
+        except OSError as e:
+            print(f"[CLOCK] Could not save the time for the next boot: {e}")
+
+    def _clock_step_blocker(self) -> str | None:
+        """Why the clock may not be stepped now, or None. These time themselves
+        in wall time and run outside the measurement worker, which refuses for
+        its own (a run log, a lock attempt, a sweep)."""
+        if self._tec is not None and self._tec.mode in ("pid", "autotune"):
+            return "the TEC loop is on"
+        if self._sequence.state == "running":
+            return "a calibration sequence is running"
+        return None
 
     def _run(self):
         self._loop = asyncio.new_event_loop()
@@ -889,6 +910,10 @@ class RestServer:
             if now - self._last_cal_tick >= 1.0:
                 self._last_cal_tick = now
                 self._calibration_tick()
+            mono = time.monotonic()
+            if mono - self._last_clock_save >= system_clock.SAVE_INTERVAL_S:
+                self._last_clock_save = mono
+                asyncio.get_running_loop().run_in_executor(None, self._save_clock)
             try:
                 event = self.event_queue.get_nowait()
                 msg = self._serialise_event(event)
@@ -1152,6 +1177,51 @@ class RestServer:
         def stop_measurement():
             self.command_queue.put(StopMeasurementCommand())
             return {"status": "ok"}
+
+        # ---- Clock ----
+
+        @app.post("/clock/sync")
+        def clock_sync(body: dict = Body(...)):
+            """Set the Pitaya's clock forward to the client's: body {"time": Unix
+            seconds}, sent by the GUI when it connects (domain/system_clock.py).
+            Left alone within MIN_STEP_S, when the Pitaya is ahead (it is never
+            set back), and while something that times itself in wall time is
+            running; the answer says which: {stepped, offset_s, step_s, reason}."""
+            received_mono = time.monotonic()
+            try:
+                client = float(body["time"])
+            except (KeyError, TypeError, ValueError):
+                raise HTTPException(status_code=422, detail='body must be {"time": Unix seconds}')
+            offset = client - time.time()
+            out = {"stepped": False, "offset_s": round(offset, 3)}
+            if abs(offset) < system_clock.MIN_STEP_S:
+                return out
+            if offset < 0:
+                out["reason"] = "the Pitaya's clock is ahead, and it is only ever set forward"
+                return out
+            reason = self._clock_step_blocker()
+            if reason:
+                out["reason"] = reason
+                return out
+            command = StepClockCommand(client, received_mono)
+            self.command_queue.put(command)
+            if not command.done.wait(5.0):
+                command.result["cancelled"] = True  # busy (a sweep): not later either
+                out["reason"] = "the measurement worker did not answer"
+                return out
+            result = command.result
+            if "refused" in result or "error" in result:
+                out["reason"] = result.get("refused") or result["error"]
+                return out
+            step = result.get("step_s", 0.0)
+            if step <= 0:
+                return out
+            if self._target_reached_at is not None:
+                self._target_reached_at += step
+            self._save_clock()
+            print(f"[CLOCK] Set forward by {step / 3600:.2f} h to the GUI's time")
+            out.update(stepped=True, step_s=round(step, 3))
+            return out
 
         # ---- Settings ----
 

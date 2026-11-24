@@ -66,6 +66,14 @@ class ClockCorrection:
             self._board += (dt / (dt + self.lag_s) if self.lag_s > 0 else 1.0) * (die_c - self._board)
         self._last_ts = timestamp
 
+    def shift(self, dt: float):
+        """The wall clock has just been stepped by dt (domain/system_clock.py):
+        move the last reading's time with it, so the next reading is a second
+        on from it rather than a whole step, which would pull the lagged value
+        straight onto the die temperature."""
+        if self._last_ts is not None:
+            self._last_ts += dt
+
     @property
     def board_c(self) -> float | None:
         """The lagged die temperature, °C; None before the first reading."""

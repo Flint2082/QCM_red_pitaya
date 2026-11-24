@@ -27,6 +27,7 @@ from domain.acquisition import (DEFAULT_LOG_RATE, DEFAULT_PUBLISH_RATE, DEFAULT_
 from processing.TempCompAlgorithm import absolute_temperature
 from processing.deposition_rate import RateEstimator
 from domain.clock_correction import ClockCorrection
+from domain import system_clock
 
 
 def start_temperature(source: str, typed: float, reading, now: float,
@@ -736,11 +737,47 @@ class QCMWorker(threading.Thread):
                 command.fM_0, command.fM_1, command.fM_2, command.fM_3,
                 command.fT_0, command.fT_1, command.fT_2, command.fT_3,
             )
+        elif isinstance(command, StepClockCommand):
+            self._step_clock(command)
         else:
             raise ValueError(f"Unknown command type: {type(command)}")
-        
-        
-        
+
+    def _step_clock(self, command: StepClockCommand):
+        """Step the wall clock forward to a client's time (domain/system_clock.py).
+        Done here, between two samples, so that no sample straddles the step,
+        and only while measuring or idle: a lock attempt, sweep or capacitor
+        adjustment times itself in wall time, and a run log would get a jump of
+        days in its time column. What runs on through it moves with it: the
+        deposition-rate windows, the board-clock lag and the worker's timers."""
+        result = command.result
+        try:
+            if result.get("cancelled"):
+                return
+            if self.recording:
+                result["refused"] = "a run log is open"
+                return
+            if self.state not in (WorkerState.IDLE, WorkerState.MEASURING):
+                result["refused"] = f"the measurement is {self.state.name.lower().replace('_', ' ')}"
+                return
+            target = command.target + (time.monotonic() - command.requested_mono)
+            step = target - time.time()
+            if step < system_clock.MIN_STEP_S:
+                result["step_s"] = 0.0
+                return
+            system_clock.set_system_time(target)
+            self._rate_comp.shift(step)
+            self._rate_uncomp.shift(step)
+            self.clock.shift(step)
+            self._last_lock_emit += step
+            self._last_freq_track += step
+            if self._lock_lost_since is not None:
+                self._lock_lost_since += step
+            result["step_s"] = step
+        except Exception as e:
+            result["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            command.done.set()
+
     def _run_sweep(self, command: StartSweepCommand):
         self.qcm.standby(1)
         self.qcm.standby(2)

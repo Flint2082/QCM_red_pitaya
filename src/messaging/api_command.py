@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from messaging.defines import OutputMode
 
 @dataclass
@@ -188,3 +189,12 @@ class StartCapAdjustCommand(ApiCommand):
 @dataclass
 class StopCapAdjustCommand(ApiCommand):
     pass
+
+@dataclass
+class StepClockCommand(ApiCommand):
+    """Step the wall clock forward to a client's time (server.clock_sync). The
+    worker sets `done` when it has, or has refused; `result` then says which."""
+    target: float          # the client's time, Unix seconds, when it was received
+    requested_mono: float  # time.monotonic() at that moment
+    done: threading.Event = field(default_factory=threading.Event)
+    result: dict = field(default_factory=dict)

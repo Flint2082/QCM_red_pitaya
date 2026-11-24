@@ -1760,9 +1760,31 @@ setInterval(() => {
   }
 }, CHART_REDRAW_MS);
 
-// A sample's time in ms for the live charts' x axis: the Pitaya's timestamp,
-// or now when the event carries none.
-function sampleTime(e) { return e.timestamp ? e.timestamp * 1000 : Date.now(); }
+// A sample's time in ms for the live charts' x axis: the Pitaya's timestamp
+// moved onto this PC's clock, or now when the event carries none.
+// The Pitaya has no battery-backed clock and the lab network no time server, so
+// every boot restarts its clock from the time fake-hwclock saved (20 Nov 08:19
+// UTC, at each boot on 24 Nov). Its raw timestamps jumped back at a restart and
+// the new samples were drawn left of the old ones: lines doubling back across
+// the old data and fills folded into wedges. The offset added to them is fixed
+// while the Pitaya's clock runs on, so the spacing of the samples stays its
+// own, and is taken anew when that clock jumps: back by more than a few seconds
+// (the workers' events interleave slightly out of order) or forward by more
+// than a minute (no samples for that long, or its clock being set).
+const TS_JUMP_BACK_MS = 5000, TS_JUMP_FWD_MS = 60000;
+let _tsOffset = null;  // ms from the Pitaya's clock to this PC's
+let _tsLast = null;    // latest Pitaya timestamp seen (ms)
+function sampleTime(e) {
+  if (!e.timestamp) return Date.now();
+  const ts = e.timestamp * 1000;
+  if (_tsOffset === null || ts < _tsLast - TS_JUMP_BACK_MS || ts > _tsLast + TS_JUMP_FWD_MS) {
+    _tsOffset = Date.now() - ts;
+    _tsLast = ts;
+  } else if (ts > _tsLast) {
+    _tsLast = ts;
+  }
+  return ts + _tsOffset;
+}
 
 // Draw a live chart from its own points (liveChart). Each dataset gets a fresh
 // copy: assigning `data` is the one way in that works whether or not Chart.js
@@ -2144,6 +2166,37 @@ function setWsStatus(s) {
   document.getElementById('ws-dot').className = 'ws-dot ' + s;
   document.getElementById('ws-label').textContent = 'WEBSOCKET';
 }
+// The Pitaya's clock, set from this PC's (POST /clock/sync; see
+// domain/system_clock.py): with no battery-backed clock and no time server it
+// comes up at whatever time it last saved. Sent at every (re)connect and every
+// 10 minutes while connected, which also catches a step the server refused at
+// the time (a run log open, the TEC loop on, a calibration sequence running).
+// The server logs a step itself; a refusal is logged here, once per reason.
+const CLOCK_SYNC_MS = 10 * 60 * 1000;
+let _clockSyncNote = '';
+function fmtSpan(s) {
+  s = Math.abs(s);
+  if (s >= 86400) return (s / 86400).toFixed(1) + ' d';
+  if (s >= 3600) return (s / 3600).toFixed(1) + ' h';
+  if (s >= 60) return (s / 60).toFixed(0) + ' min';
+  return s.toFixed(0) + ' s';
+}
+async function syncPitayaClock() {
+  try {
+    const r = await fetch(`${API_URL}/clock/sync`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ time: Date.now() / 1000 }) });
+    if (!r.ok) return;
+    const res = await r.json();
+    const note = !res.stepped && res.reason
+      ? `Pitaya clock ${fmtSpan(res.offset_s)} ${res.offset_s > 0 ? 'behind' : 'ahead of'} this PC, not set: ${res.reason}`
+      : '';
+    if (note && note !== _clockSyncNote) onLogEvent({ level: 'WARN', message: '[CLOCK] ' + note, timestamp: Date.now() / 1000 });
+    _clockSyncNote = note;
+  } catch (e) { /* backend down: the next connect tries again */ }
+}
+setInterval(() => { if (ws && ws.readyState === WebSocket.OPEN) syncPitayaClock(); }, CLOCK_SYNC_MS);
+
 let _wsOpenedAt = 0;
 let _wsNotifyTimer = null;     // pending "connection lost" alert (debounced)
 let _wsLostNotified = false;   // whether the lost-alert actually fired this outage
@@ -2153,6 +2206,7 @@ function connect() {
   ws.onopen  = () => {
     setWsStatus('connected'); _prevWsConnected = true; _wsOpenedAt = Date.now();
     refreshVersion();  // a restart or reboot can come back running different code
+    syncPitayaClock(); // a reboot brings the Pitaya's clock back at its last saved time
     // Reconnected: cancel the pending alert; if we already alerted, say it's back.
     if (_wsNotifyTimer) { clearTimeout(_wsNotifyTimer); _wsNotifyTimer = null; }
     if (_wsLostNotified) { showToast('Backend reconnected'); _wsLostNotified = false; }

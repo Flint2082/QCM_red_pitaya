@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from messaging.defines import OutputMode
 
 @dataclass
@@ -194,3 +195,12 @@ class StartCapAdjustCommand(WorkerCommand):
 @dataclass
 class StopCapAdjustCommand(WorkerCommand):
     pass
+
+@dataclass
+class StepClockCommand(WorkerCommand):
+    """Step the wall clock forward to `target` (Unix seconds at `requested_mono`,
+    a time.monotonic()), between two samples (QCMWorker._step_clock)."""
+    target: float
+    requested_mono: float
+    done: threading.Event = field(default_factory=threading.Event)
+    result: dict = field(default_factory=dict)

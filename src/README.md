@@ -84,10 +84,29 @@ To do the same on another box:
    `K01shellinabox` in `/etc/rc[2-5].d`.
 2. Stop the units with `systemctl stop`, or reboot.
 
-Avoid `systemctl disable` and `daemon-reload` while measuring: on this box,
-heavy systemd queries have stalled PID 1 past its 5 s hardware watchdog and
-reset the Pitaya. The device keeps a restore script at
-`/root/restore_services_2026-11-24.sh`.
+Avoid `systemctl list-unit-files`, `disable` and `daemon-reload` while
+measuring: they keep PID 1 busy for seconds, and with the stock 5 s hardware
+watchdog that reset the Pitaya (see below). The device keeps a restore script
+at `/root/restore_services_2026-11-24.sh`.
+
+### Hardware watchdog
+
+Red Pitaya OS sets systemd's hardware watchdog to 5 s (`RuntimeWatchdogSec=5s`
+in `/etc/systemd/system.conf`). That is too short for this board: answering
+`systemctl list-unit-files` costs PID 1 about 5 s of CPU on the Zynq, and it
+cannot pet the watchdog meanwhile. On 24 Nov 2026 this reset rp-f0ea58 three
+times. Install the drop-in that raises the timeout to 60 s, then reboot while
+nothing is measuring:
+
+```bash
+mkdir -p /etc/systemd/system.conf.d
+cp /root/QCM_red_pitaya/deploy/90-qcm-watchdog.conf /etc/systemd/system.conf.d/
+systemctl reboot
+journalctl -b | grep 'hardware watchdog'   # after the boot: "Set hardware watchdog to 1min."
+```
+
+The trade-off is that a box that really hangs now takes up to 60 s, instead of
+5 s, to reboot itself. rp-f0ea58 has had the drop-in since 24 Nov 2026.
 
 ### What a start does
 

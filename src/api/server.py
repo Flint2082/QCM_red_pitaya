@@ -1188,7 +1188,9 @@ class RestServer:
             the temp mode is locked too. The temperature carries on as measured;
             T start comes from the T start source only when there is none to
             carry (the first compensated reference, or after a GET LOCK or new
-            coefficients)."""
+            coefficients), or when the T start source (or, for "manual", the
+            ambient temperature) differs from the one the temperature started
+            from."""
             params = _reference_params(ambient_temp, mat_dens, z_ratio, t_start_source)
             self.command_queue.put(ZeroCommand(**params))
             return {"status": "ok"}

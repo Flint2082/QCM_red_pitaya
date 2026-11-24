@@ -308,7 +308,13 @@ to carry:
   does not count). A new crystal, a sweep or a mode hop may have broken the
   temperature's track, so GET LOCK then ZERO starts it again from the source;
 - the next reference after new coefficients (a crystal profile applied or
-  activated, or RESTORE DEFAULTS).
+  activated, or RESTORE DEFAULTS);
+- a ZERO with a different T Start Source from the one the temperature started
+  from, or, with the typed-in source, a different ambient temperature. Changing
+  the setting is asking for a new start, so setting the source to `crystal`
+  and pressing ZERO starts the temperature from the crystal. (With a sensor
+  source the ambient temperature is only its fallback, and editing it carries
+  on.)
 
 A carried temperature is only as good as the one it started from. The ZERO row
 and the toast say `carried from pt100` (or whichever source started it).

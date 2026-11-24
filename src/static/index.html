@@ -270,7 +270,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
       </div>
       <div class="toolbar-sep"></div>
       <button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button>
-      <button class="btn btn-zero" id="btn-zero-1" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
+      <button class="btn btn-zero" id="btn-zero-1" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
       <button class="btn btn-green" id="btn-start-stop" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
       <div class="header-spacer"></div>
       <button class="btn" onclick="clearCharts()">CLEAR</button>
@@ -313,7 +313,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
       </div>
       <div class="toolbar-sep"></div>
       <button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button>
-      <button class="btn btn-zero" id="btn-zero-2" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
+      <button class="btn btn-zero" id="btn-zero-2" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
       <button class="btn btn-green" id="btn-start-stop-2" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
       <div class="header-spacer"></div>
       <button class="btn" onclick="clearCharts()">CLEAR</button>
@@ -405,7 +405,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
   <div class="tab-panel" id="panel-calibrate">
     <div class="toolbar">
       <button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button>
-      <button class="btn btn-zero" id="btn-zero-3" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
+      <button class="btn btn-zero" id="btn-zero-3" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
       <button class="btn btn-green" id="btn-start-stop-3" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
       <div class="toolbar-sep"></div>
       <span class="toolbar-label">TEMP</span>

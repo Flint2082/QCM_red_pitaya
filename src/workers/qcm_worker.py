@@ -133,9 +133,12 @@ class QCMWorker(threading.Thread):
         # (a PT100 lagging a TEC step by a degree, the typed-in ambient). The
         # track starts again from the source after anything that may have broken
         # it: a GET LOCK by the operator (a new crystal, a sweep, a mode hop) or
-        # new coefficients. See _take_reference.
+        # new coefficients. It also starts again when the operator has changed
+        # the T start source, or typed a new ambient temperature with the
+        # typed-in source: that is asking for a new start. See _take_reference.
         self._temp_carry = False       # the next compensated reference carries the temperature
         self._t_anchor = "manual"      # the source the carried temperature first came from
+        self._anchor_key = None        # _t_start_key() of the params that started it
         # Target thickness (nm of compensated thickness; 0 = no target). Checked
         # against every measurement; crossing it raises a flag for the operator,
         # the REST API and the PLC, but never stops the run on its own.
@@ -509,6 +512,15 @@ class QCMWorker(threading.Thread):
         compensated and the reference was taken with the temp mode locked."""
         return self.compensated and self._ref_compensated
 
+    @staticmethod
+    def _t_start_key(params):
+        """The T start setting a temperature track was started with: the
+        source, and the typed-in temperature when that is the source (with a
+        sensor it is only the fallback). A ZERO with a different one starts the
+        track again from it."""
+        source = params.t_start_source
+        return (source, round(float(params.ambient_temp), 4) if source == "manual" else None)
+
     def _take_reference(self, params, auto: bool) -> bool:
         """Zero the thickness here: the mass-mode frequency now becomes the
         reference. Compensated when the mode is compensated and the temp mode
@@ -518,13 +530,16 @@ class QCMWorker(threading.Thread):
         it was taken.
 
         T start is the temperature measured under the current reference when
-        both are compensated and nothing has broken the temperature's track
-        since (see _temp_carry): re-basing the thickness leaves the temperature
-        where it is. Otherwise it comes from params' T start source."""
+        both are compensated, nothing has broken the temperature's track since
+        (see _temp_carry) and the T start setting is the one that started it:
+        re-basing the thickness leaves the temperature where it is. Otherwise
+        it comes from params' T start source."""
         compensated = bool(self.compensated and not self.qcm.isParked(2)
                            and self.qcm.getLockDetect(2) and self.qcm.isPhaseTrusted(2))
+        key = self._t_start_key(params)
         carried = None
-        if compensated and self._temp_carry and self._ref_set and self._ref_compensated:
+        if (compensated and self._temp_carry and self._ref_set and self._ref_compensated
+                and key == self._anchor_key):
             carried = self.qcm.measuredTemperature()
         if carried is not None:
             T, source = round(carried, 4), f"carried from {self._t_anchor}"
@@ -543,7 +558,7 @@ class QCMWorker(threading.Thread):
         self._ref_params = replace(params, ambient_temp=T)
         self._t_start_from = source
         if carried is None:
-            self._t_anchor = source
+            self._t_anchor, self._anchor_key = source, key
         self._temp_carry = compensated
         self._set_target_reached(False)  # the thickness starts again from 0
         self._temp_held = False

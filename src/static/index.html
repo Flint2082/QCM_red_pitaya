@@ -1000,9 +1000,14 @@ function ifNull(v, d) { return v == null ? d : v; }
 function deepCopy(o) { return JSON.parse(JSON.stringify(o)); }  // plain data only (chart options)
 
 const DEV_HOSTS = ['localhost', '127.0.0.1', ''];
-const backendHost = DEV_HOSTS.includes(location.hostname) ? 'rp-f0ea58.local' : location.hostname;
-let API_URL = `http://${backendHost}:8000`;
-let WS_URL  = `ws://${backendHost}:8000/ws`;
+const onDevHost = DEV_HOSTS.includes(location.hostname);
+const backendHost = onDevHost ? 'rp-f0ea58.local' : location.hostname;
+// Served by the instrument (port 8000, or 80 for the plain address): talk back to
+// the same host and port, which keeps every call same-origin (the server sends no
+// CORS headers). A page opened from a dev host goes to the instrument on 8000.
+const backendAddr = onDevHost ? `${backendHost}:8000` : location.host;
+let API_URL = `http://${backendAddr}`;
+let WS_URL  = `ws://${backendAddr}/ws`;
 let MAX_PTS_MAIN = 3000;
 let MAX_PTS_MONITOR = 300;
 let MAX_PTS_TEMPS = 3600;  // one hour at the temperature worker's 1 s read interval

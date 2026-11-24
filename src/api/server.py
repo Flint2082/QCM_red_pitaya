@@ -14,6 +14,7 @@ import os
 import queue
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -43,6 +44,40 @@ from processing.TempCompAlgorithm import absolute_temperature, aim_ratio
 from processing.deposition_rate import (DEFAULT_WINDOW as RATE_WINDOW, MAX_WINDOW as RATE_WINDOW_MAX,
                                         MIN_WINDOW as RATE_WINDOW_MIN)
 from domain import acquisition as acq
+
+
+# ==================================================
+# Listening ports
+# ==================================================
+
+# 8000 is the instrument's address in every script, bookmark and note. Port 80
+# lets the plain address (http://rp-f0ea58.local/) open the same interface; it
+# is free once the Red Pitaya OS web server (redpitaya_nginx) is disabled.
+API_PORT = 8000
+PLAIN_HTTP_PORT = 80
+
+
+def listen_sockets(host: str = "0.0.0.0", port: int = API_PORT,
+                   extra_ports: tuple = (PLAIN_HTTP_PORT,)) -> list:
+    """Bound sockets for uvicorn: `port` always (a failure there is fatal, as
+    before), plus each of `extra_ports` that is free. A taken extra port, e.g.
+    80 on a box where nginx still runs, is reported and skipped."""
+    sockets = []
+    for p in (port, *extra_ports):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((host, p))
+        except OSError as e:
+            s.close()
+            if p == port:
+                for other in sockets:
+                    other.close()
+                raise
+            print(f"[API] Port {p} not available ({e}); the interface is on port {port} only")
+            continue
+        sockets.append(s)
+    return sockets
 
 
 # ==================================================
@@ -880,7 +915,7 @@ class RestServer:
         config = uvicorn.Config(
             app=self.app,
             host="0.0.0.0",
-            port=8000,
+            port=API_PORT,          # for the log line; the sockets below are what listen
             loop="asyncio",
             ws="websockets", # explicitly tell uvicorn which WS library to use
             # Keepalive: ping every 20 s (keeps NAT/firewall mappings alive and
@@ -892,7 +927,9 @@ class RestServer:
             log_level="info",
         )
         self._server = uvicorn.Server(config)
-        self._loop.run_until_complete(self._server.serve())
+        # Bound here rather than by uvicorn so that one server answers on both
+        # ports. config.host, not a literal: the PC test harness patches it.
+        self._loop.run_until_complete(self._server.serve(sockets=listen_sockets(config.host, config.port)))
 
     # --------------------------------------------------
     # Event broadcaster (event_queue → WebSocket clients)

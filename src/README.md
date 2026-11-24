@@ -60,6 +60,35 @@ unit accordingly. It runs as `root` (required for `/dev/mem` and the FPGA
 bitstream load), waits for the network, and restarts automatically if the
 process exits.
 
+### Open the interface at the plain address
+
+The server listens on port 8000 and, when it is free, on port 80, so
+`http://rp-f0ea58.local/` opens the interface too. On a stock Red Pitaya OS,
+port 80 belongs to its own web interface (`redpitaya_nginx`), and the server
+then logs `Port 80 not available` and stays on 8000 alone. That web interface
+is worth switching off on an instrument anyway: starting one of its apps loads
+that app's bitstream and stops the measurement.
+
+On rp-f0ea58 (24 Nov 2026) these were disabled, together with other Red Pitaya
+OS extras the QCM does not use:
+
+- the RP web interface (`redpitaya_nginx`, `sockproc`)
+- `jupyter`, `shellinabox`, `ntp`
+- WiFi (`wpa_supplicant`, `hostapd@wlan0`, `wireless-mode-*`)
+- the apt, motd, fstrim, dpkg-db-backup and e2scrub timers
+
+To do the same on another box:
+
+1. Delete the units' links under `/etc/systemd/system/*.wants/`. For
+   shellinabox, which is a SysV script, rename `S01shellinabox` to
+   `K01shellinabox` in `/etc/rc[2-5].d`.
+2. Stop the units with `systemctl stop`, or reboot.
+
+Avoid `systemctl disable` and `daemon-reload` while measuring: on this box,
+heavy systemd queries have stalled PID 1 past its 5 s hardware watchdog and
+reset the Pitaya. The device keeps a restore script at
+`/root/restore_services_2026-11-24.sh`.
+
 ### What a start does
 
 On every start the service writes the saved settings to the FPGA, applies the

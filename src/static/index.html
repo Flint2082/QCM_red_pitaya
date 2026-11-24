@@ -277,9 +277,9 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
     </div>
     <div class="stat-bar">
       <div class="stat"><div class="stat-label comp-label" data-uncomp="Thickness (Uncomp.)">Comp. Thickness</div><div class="stat-value" id="val-comp" style="color:var(--green)">—</div><div class="stat-unit">nm</div></div>
-      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label comp-label" data-uncomp="Rate (Uncomp.)">Comp. Rate</div><div class="stat-value" id="val-rate" style="color:var(--green)">—</div><div class="stat-unit">nm/s</div></div>
+      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label comp-label" data-uncomp="Rate (Uncomp.)">Comp. Rate</div><div class="stat-value" id="val-rate" style="color:var(--green)">—</div><div class="stat-unit" id="val-rate-unit">pm/s</div></div>
       <div class="stat"><div class="stat-label">Uncomp. Thickness</div><div class="stat-value" id="val-uncomp" style="color:var(--blue)">—</div><div class="stat-unit">nm</div></div>
-      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label">Uncomp. Rate</div><div class="stat-value" id="val-rate-uncomp" style="color:var(--blue)">—</div><div class="stat-unit">nm/s</div></div>
+      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label">Uncomp. Rate</div><div class="stat-value" id="val-rate-uncomp" style="color:var(--blue)">—</div><div class="stat-unit" id="val-rate-uncomp-unit">pm/s</div></div>
       <div class="stat"><div class="stat-label">Temperature</div><div class="stat-value" id="val-T" style="color:var(--orange)">—</div><div class="stat-unit" id="val-T-unit">°C</div></div>
       <div class="stat"><div class="stat-label">Sample Count</div><div class="stat-value" id="val-n">0</div><div class="stat-unit">points</div></div>
     </div>
@@ -1154,9 +1154,91 @@ function liveChart(chart) {
   return chart;
 }
 
-function makeChart(id, color) {
+// ---- Deposition-rate units ----
+// A rate runs from ~1e-5 nm/s, the noise of an idle crystal, to a few nm/s, and
+// no one fixed unit reads well over that span (0.00005 nm/s). The rate tiles,
+// the rate charts' headers and their y axes each show pm/s below 1 nm/s and
+// nm/s from there up. They go back to pm/s only below 0.9 nm/s, so a rate
+// sitting at 1 nm/s does not flicker between the two.
+const RATE_PM = { unit: 'pm/s', f: 1e3 };
+const RATE_NM = { unit: 'nm/s', f: 1 };
+function rateUnitFor(nmPerS, current) {
+  return nmPerS >= (current === RATE_NM ? 0.9 : 1) ? RATE_NM : RATE_PM;
+}
+// Fixed-point text, without the "-" of a value that rounds to zero.
+function fixedNoNegZero(x, d) {
+  const s = x.toFixed(d);
+  return Number(s) === 0 ? s.replace('-', '') : s;
+}
+// The decimals that write a tick step exactly: 0.02 -> 2, 0.025 -> 3, 50 -> 0.
+function stepDecimals(step) {
+  if (!(step > 0)) return 0;
+  let d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  while (d < 6 && Math.abs(step * Math.pow(10, d) - Math.round(step * Math.pow(10, d))) > 1e-6) d++;
+  return d;
+}
+// Options of a rate chart: the y axis picks its unit from the range it shows
+// (zoomed or not), writes it as the axis title, and labels its ticks in it.
+// The data stay in nm/s.
+function rateAxisOpts(o) {
+  const y = o.scales.y;
+  y.title = { display: true, text: RATE_PM.unit, color: TC, font: { family: 'DM Mono', size: 9 }, padding: 0 };
+  y.afterDataLimits = function (scale) {
+    // No rate yet (a cleared chart, or a window still filling): the scale
+    // falls back to 0..1, which says nothing about the unit.
+    const pts = scale.chart._pts;
+    if (!pts || !pts[0].some(p => p.y != null)) return;
+    const u = rateUnitFor(Math.max(Math.abs(scale.min), Math.abs(scale.max)), scale.chart._rateUnit);
+    scale.chart._rateUnit = u;
+    scale.options.title.text = u.unit;
+  };
+  y.ticks.callback = function (v, i, ticks) {
+    const u = this.chart._rateUnit || RATE_PM;
+    const step = ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : 0;
+    return fixedNoNegZero(v * u.f, stepDecimals(step * u.f));
+  };
+}
+// A rate tile and its chart header take their unit and decimals from the
+// largest rate of the last 10 s, not from each sample alone, so both hold
+// still while the rate jitters: three significant digits of that largest rate,
+// and no more than three decimals (1 fm/s, finer than the noise of any rate
+// window). 10 s after a deposition stops they are back to the digits of the
+// idle noise.
+const RATE_HOLD_MS = 10000;
+function rateReadout(valueId, unitId, metaId) {
+  return { valueId, unitId, metaId, recent: [], u: RATE_PM };
+}
+const _rateReadouts = {
+  comp:   rateReadout('val-rate',        'val-rate-unit',        'meta-rate'),
+  uncomp: rateReadout('val-rate-uncomp', 'val-rate-uncomp-unit', 'meta-rate-uncomp'),
+};
+// t: the sample's time in ms (sampleTime).
+function showRate(r, v, t) {
+  if (v == null || !isFinite(v)) { setText(r.valueId, '—'); setText(r.metaId, '—'); return; }
+  // |rate| of the last RATE_HOLD_MS, at most 25 a second (the top publish rate).
+  // A clock stepped back would leave the older entries in the future: drop them.
+  const recent = r.recent;
+  while (recent.length && (recent[0].t <= t - RATE_HOLD_MS || recent[recent.length - 1].t > t)) {
+    if (recent[recent.length - 1].t > t) recent.pop(); else recent.shift();
+  }
+  recent.push({ t, a: Math.abs(v) });
+  let peak = 0;
+  for (let i = 0; i < recent.length; i++) if (recent[i].a > peak) peak = recent[i].a;
+  r.u = rateUnitFor(peak, r.u);
+  const mag = peak * r.u.f;
+  const d = mag > 0 ? Math.min(3, Math.max(0, 2 - Math.floor(Math.log10(mag)))) : 3;
+  const s = fixedNoNegZero(v * r.u.f, d);
+  setText(r.valueId, s);
+  setText(r.unitId, r.u.unit);
+  setText(r.metaId, `${s} ${r.u.unit}`);
+}
+
+// tweakOpts(options), when given, adjusts the options before the chart is made.
+function makeChart(id, color, tweakOpts) {
   const ctx = document.getElementById(id); if (!ctx) return null;
-  return liveChart(new Chart(ctx, { type: 'line', data: { datasets: [{ data: [], borderColor: color, borderWidth: 1.5, pointRadius: 0, tension: 0, fill: true, backgroundColor: color + '14' }] }, options: liveOpts() }));
+  const opts = liveOpts();
+  if (tweakOpts) tweakOpts(opts);
+  return liveChart(new Chart(ctx, { type: 'line', data: { datasets: [{ data: [], borderColor: color, borderWidth: 1.5, pointRadius: 0, tension: 0, fill: true, backgroundColor: color + '14' }] }, options: opts }));
 }
 
 function makeDualChart(id, c1, c2) {
@@ -1177,8 +1259,8 @@ function makeDualChart(id, c1, c2) {
 const charts = {
   mainComp:       makeChart('chart-main-comp',        '#2ecc8a'),
   mainUncomp:     makeChart('chart-main-uncomp',      '#4a9eff'),
-  mainRate:       makeChart('chart-main-rate',        '#2ecc8a'),
-  mainRateUncomp: makeChart('chart-main-rate-uncomp', '#4a9eff'),
+  mainRate:       makeChart('chart-main-rate',        '#2ecc8a', rateAxisOpts),
+  mainRateUncomp: makeChart('chart-main-rate-uncomp', '#4a9eff', rateAxisOpts),
   fM:       makeChart('chart-fM',        '#2ecc8a'),
   fT:       makeChart('chart-fT',        '#4a9eff'),
   compA:    makeChart('chart-comp-a',    '#2ecc8a'),
@@ -2015,8 +2097,8 @@ function onMeasurement(e) {
   setTempHeld(!!e.temp_held);
   setText('val-uncomp',  fmt(e.uncompensated_thickness, 4));
   // Rates are null while the rate window fills at the start of a run.
-  setText('val-rate',        fmt(e.calculated_rate, 4));
-  setText('val-rate-uncomp', fmt(e.uncompensated_rate, 4));
+  showRate(_rateReadouts.comp,   e.calculated_rate,    t);
+  showRate(_rateReadouts.uncomp, e.uncompensated_rate, t);
   setText('val-comp-fM', fmt(e.compensated_freq, 2));
   setText('val-comp-a',  fmt(e.calculated_thickness, 4));
   setText('val-uncomp-a',fmt(e.uncompensated_thickness, 4));
@@ -2031,8 +2113,6 @@ function onMeasurement(e) {
 
   setMeta('meta-comp',        e.calculated_thickness,    'nm');
   setMeta('meta-uncomp',      e.uncompensated_thickness, 'nm');
-  setMeta('meta-rate',        e.calculated_rate,         'nm/s');
-  setMeta('meta-rate-uncomp', e.uncompensated_rate,      'nm/s');
   setMeta('meta-comp-a', e.calculated_thickness,  'nm');
   setMeta('meta-temp-a', e.calculated_temp,  '°C');
 

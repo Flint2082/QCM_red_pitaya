@@ -338,8 +338,11 @@ it next to the PT100.
 
 ## Deposition rate
 
-The MAIN tab shows the deposition rate of both thicknesses, in nm/s, beside the
-thicknesses themselves. A difference between successive samples is mostly
+The MAIN tab shows the deposition rate of both thicknesses beside the
+thicknesses themselves, in pm/s below 1 nm/s and in nm/s above, with three
+significant digits. A tile picks its unit and digits from the largest rate of
+the last 10 s, and a chart's axis from the range it shows; the backend, the run
+log and the PLC keep nm/s. A difference between successive samples is mostly
 noise, so the worker fits a straight line through the last **Rate Window**
 seconds of each thickness and takes its slope
 ([`processing/deposition_rate.py`](processing/deposition_rate.py)). The window

@@ -31,6 +31,31 @@ class SweepCompleteEvent(ApiEvent):
     name: str | None = None  # CSV the sweep was recorded to, None = not recorded
 
 @dataclass
+class AutoSetProgressEvent(ApiEvent):
+    """An AUTO-SET stage starting; see the worker-side event."""
+    stage: str
+    message: str
+    oscillator_idx: int
+    new_trace: bool = False
+    points: int = 0
+
+@dataclass
+class AutoSetResultEvent(ApiEvent):
+    """How an AUTO-SET or a NULL REFERENCE ended; see the worker-side event."""
+    ok: bool
+    message: str
+    kind: str = "autoset"   # "autoset" or "null"
+    freq_mass: float | None = None
+    freq_temp: float | None = None
+    strength_mass: float | None = None
+    strength_temp: float | None = None
+    modes: list = field(default_factory=list)
+    ref_gain: float | None = None
+    ref_gain_limited: bool = False
+    leftover_lock: float | None = None
+    leftover_total: float | None = None
+
+@dataclass
 class MeasurementEvent(ApiEvent):
     data: MeasurementData
 

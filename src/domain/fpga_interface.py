@@ -123,6 +123,37 @@ class FPGAInterface:
             print(f"Error getting build date: {e}")
         return None
 
+    # Parse the .fpg for one software register's number format, which the
+    # toolflow records per register:
+    # ?meta	output_gain_1	xps:sw_reg	bitwidths	32
+    # ?meta	output_gain_1	xps:sw_reg	bin_pts	32
+    # ?meta	output_gain_1	xps:sw_reg	arith_types	0      (0 unsigned, 1 signed, 2 boolean)
+    def register_format(self, register_name, register_map_dir=None):
+        """{"bits", "bin_pt", "signed"} for a register, or None when the .fpg
+        does not describe it. Read from the bitstream rather than assumed, so a
+        register rebuilt with another width or binary point is still written
+        right."""
+        path = register_map_dir or getattr(self, "register_map_path", None)
+        if not path:
+            return None
+        found = {}
+        try:
+            with open(path, "r", errors="ignore") as f:
+                for line in f:
+                    if not line.startswith("?meta"):
+                        continue
+                    data = line.rstrip("\r\n").split("\t")
+                    if len(data) > 4 and data[1] == register_name and data[2] == "xps:sw_reg":
+                        found[data[3]] = data[4].strip()
+        except Exception as e:
+            print(f"Error reading the format of {register_name}: {e}")
+            return None
+        try:
+            return {"bits": int(found["bitwidths"]), "bin_pt": int(found["bin_pts"]),
+                    "signed": int(found["arith_types"]) == 1}
+        except (KeyError, ValueError):
+            return None
+
     def show_register_map(self):
         for reg_name, reg_addr in self.register_map.items():
             print(f"{reg_name}: {hex(reg_addr)}")        

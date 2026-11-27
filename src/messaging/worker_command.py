@@ -76,7 +76,36 @@ class StartSweepCommand(WorkerCommand):
 
 @dataclass
 class AbortSweepCommand(WorkerCommand):
-    pass
+    pass  # also stops an AUTO-SET, which runs as a sweep
+
+@dataclass
+class StartAutoSetCommand(WorkerCommand):
+    """Find both modes, null the reference arm and lock (domain/autoset.py)."""
+    start_freq: float       # Hz, mass-mode search from here upward
+    stop_freq: float        # Hz
+    step_size: float        # Hz
+    ratio: float            # fT/fM the temperature-mode search is centred on
+    span: float             # Hz, full width of the temperature-mode search
+    b_step: float           # Hz
+    settle_time: float      # s per point
+    pick: str = "upper"     # of the two strongest temperature-area modes
+    pick_min_ratio: float = 0.0
+    null: bool = True       # set ref_gain
+
+@dataclass
+class StartRefNullCommand(WorkerCommand):
+    """NULL REFERENCE: set ref_gain at the temperature mode the instrument locks
+    to, without searching for the modes, then re-lock (domain/autoset.run_null)."""
+    freq_mass: float      # Hz, start frequencies the loops are re-locked on
+    freq_temp: float      # Hz, the mode the null is for
+    span: float           # Hz, window around freq_temp scanned for the modes
+    b_step: float         # Hz
+    settle_time: float    # s per point
+
+@dataclass
+class SetRefGainCommand(WorkerCommand):
+    """Weight of the reference arm in DELTA = IN1 - gain * IN2."""
+    gain: float
 
 # ===========================================
 # Setting commands

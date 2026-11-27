@@ -173,6 +173,16 @@ class Application(threading.Thread):
             self.worker_command_queue.put(wc.StartSweepCommand(command.oscillator_idx, command.start_freq, command.stop_freq, command.step_size, command.settle_time))
         elif isinstance(command, ac.AbortSweepCommand):
             self.worker_command_queue.put(wc.AbortSweepCommand())
+        elif isinstance(command, ac.StartAutoSetCommand):
+            self.worker_command_queue.put(wc.StartAutoSetCommand(
+                command.start_freq, command.stop_freq, command.step_size, command.ratio,
+                command.span, command.b_step, command.settle_time, command.pick,
+                command.pick_min_ratio, command.null))
+        elif isinstance(command, ac.StartRefNullCommand):
+            self.worker_command_queue.put(wc.StartRefNullCommand(
+                command.freq_mass, command.freq_temp, command.span, command.b_step, command.settle_time))
+        elif isinstance(command, ac.SetRefGainCommand):
+            self.worker_command_queue.put(wc.SetRefGainCommand(command.gain))
         elif isinstance(command, ac.SetFrequencyCommand):
             self.worker_command_queue.put(wc.SetFrequencyCommand(command.oscillator_idx, command.frequency))
         elif isinstance(command, ac.SetIntegratorGainCommand):
@@ -261,6 +271,22 @@ class Application(threading.Thread):
 
         elif isinstance(event, we.SweepCompleteEvent):
             self._emit(ae.SweepCompleteEvent(name=event.name))
+
+        elif isinstance(event, we.AutoSetProgressEvent):
+            self._emit(ae.AutoSetProgressEvent(
+                stage=event.stage, message=event.message, oscillator_idx=event.oscillator_idx,
+                new_trace=event.new_trace, points=event.points))
+
+        elif isinstance(event, we.AutoSetResultEvent):
+            what = "NULL REFERENCE" if event.kind == "null" else "AUTO-SET"
+            print(f"[Application] {what} {'done' if event.ok else 'failed'}: {event.message}")
+            self._emit(ae.AutoSetResultEvent(
+                ok=event.ok, message=event.message, kind=event.kind,
+                freq_mass=event.freq_mass, freq_temp=event.freq_temp,
+                strength_mass=event.strength_mass, strength_temp=event.strength_temp,
+                modes=list(event.modes), ref_gain=event.ref_gain,
+                ref_gain_limited=event.ref_gain_limited,
+                leftover_lock=event.leftover_lock, leftover_total=event.leftover_total))
 
         elif isinstance(event, we.MeasurementEvent):
             if self.system_state:

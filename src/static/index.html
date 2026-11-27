@@ -374,6 +374,9 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
               title="Sweep a 50 kHz window at 100 Hz around the crystal's mass lock frequency">SWEEP fM</button>
       <button class="btn btn-green" id="btn-sweep-ft" onclick="runModeSweep(2)"
               title="Sweep a 50 kHz window at 100 Hz around the crystal's temp lock frequency">SWEEP fT</button>
+      <div class="toolbar-sep"></div>
+      <button class="btn btn-blue" id="btn-autoset" onclick="startAutoSet()"
+              title="Find the mass mode (sweeping up from 5 MHz) and the temperature mode (around fM × the crystal's fT/fM), null the reference arm at the temperature mode and lock on both. The frequencies found are saved into the active crystal. About a minute; ABORT stops it">AUTO-SET</button>
       <div class="header-spacer"></div>
       <button class="btn btn-green" id="btn-sweep-csv" onclick="downloadSweepCsv()" disabled
               title="Download this sweep (server copy) as CSV">
@@ -388,6 +391,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
       <div class="stat" title="Strongest lock point — the one with the highest amplitude"><div class="stat-label">Lock Pt 1</div><div class="stat-value" id="val-sweep-lock1" style="color:var(--orange)">—</div><div class="stat-unit">Hz</div></div>
       <div class="stat" title="Second strongest lock point by amplitude"><div class="stat-label">Lock Pt 2</div><div class="stat-value" id="val-sweep-lock2" style="color:var(--orange)">—</div><div class="stat-unit">Hz</div></div>
       <div class="stat"><div class="stat-label">Status</div><div class="stat-value" id="val-sweep-status">IDLE</div><div class="stat-unit"></div></div>
+      <div class="stat" title="What AUTO-SET is doing; hover for the full message"><div class="stat-label">Auto-set</div><div class="stat-value" id="val-autoset">—</div><div class="stat-unit"></div></div>
     </div>
     <div class="chart-grid" style="grid-template-columns:1fr; grid-template-rows:1fr 1fr;">
       <div class="chart-card">
@@ -619,11 +623,16 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
           <div class="settings-section-title">CAPACITOR ADJUST</div>
           <div class="settings-group">
+            <div class="settings-row"><div><div class="settings-row-label">Reference Weight</div><div class="settings-row-desc"><b>ref_gain</b>: the error signal is IN1 − ref_gain × IN2, so this scales the reference arm the way turning the trim capacitor did, from software and in far finer steps. <b>NULL REFERENCE</b> below sets it in about 15 s, nulling the background at the temperature mode in the direction the lock reads — after changing the cable or the holder. <b>AUTO-SET</b> (Analysis tab) does the same as part of finding the modes. Enter a value here only to override them. It belongs to the crystal cable rather than the crystal, so it is kept for this instrument and RESTORE DEFAULTS leaves it alone. Needs a bitstream with the ref_gain register; with one, the trim capacitor below only needs setting roughly, to within about 50 pF of the cable. Blank: never set, so it runs at 1 — the reference subtracted whole, as before the register existed. Range −8 to 8 on the 27 Nov 2026 bitstream</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-ref-gain" value="" step="0.0001"><span class="settings-unit">×</span></div></div>
             <div class="settings-row"><div style="max-width:520px"><div class="settings-row-label">Trim Capacitor Tuning</div><div class="settings-row-desc">Emits two static off-resonance tones — osc 1 at (Fm+Ft)/2 and osc 2 at Fm×0.9. Turn the adjustable capacitor on the PCB to <b>minimise</b> both amplitudes below. Lower is better (green); high is bad (red). The drive is held at the manual gain throughout — the AGC never adjusts it here, since a gain moving underneath the readings would be indistinguishable from turning the capacitor — and the amplitudes are referred to full drive, so the colours mean the same thing at any gain.</div></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Osc 1 Amplitude</div><div class="settings-row-desc">at (Fm + Ft) / 2, at full drive</div></div><div></div><div class="settings-value-lg" id="cap-amp-1" style="font-family:'DM Mono',monospace;font-size:18px;font-weight:600;color:var(--text-dim)">—</div></div>
             <div class="settings-row"><div><div class="settings-row-label">Osc 2 Amplitude</div><div class="settings-row-desc">at Fm × 0.9, at full drive</div></div><div></div><div class="settings-value-lg" id="cap-amp-2" style="font-family:'DM Mono',monospace;font-size:18px;font-weight:600;color:var(--text-dim)">—</div></div>
           </div>
-          <button class="btn btn-blue" id="btn-cap-adjust" onclick="toggleCapAdjust()" style="margin-bottom:28px">START CAP ADJUST</button>
+          <div style="display:flex;gap:8px;margin-bottom:28px">
+            <button class="btn btn-blue" id="btn-cap-adjust" onclick="toggleCapAdjust()">START CAP ADJUST</button>
+            <button class="btn btn-blue" id="btn-ref-null" onclick="startRefNull()"
+                    title="Set the reference weight at the temperature mode the instrument locks to (the start frequency in Crystal Settings), without searching for the modes, then lock again on the same frequencies. For a changed cable or holder; about 15 s. The crystal profile is not changed">NULL REFERENCE</button>
+          </div>
 
           <div class="settings-section-title">VERSION</div>
           <div class="settings-group">
@@ -1531,7 +1540,7 @@ const MODE_SWEEP_STEP   = 100;     // Hz
 
 function setSweepBtnState(running) {
   _sweepRunning = running;
-  ['btn-sweep-fm', 'btn-sweep-ft'].forEach(id => {
+  ['btn-sweep-fm', 'btn-sweep-ft', 'btn-autoset'].forEach(id => {
     const b = document.getElementById(id);
     if (b) b.disabled = running;
   });
@@ -1581,6 +1590,120 @@ async function runModeSweep(osc) {
   const settle = parseFloat(document.getElementById('sweep-settle').value) || 0.05;
   showToast(`Sweeping ${osc === 1 ? 'fM' : 'fT'} — ${fmtHz(MODE_SWEEP_WINDOW)} around ${(centre/1e6).toFixed(4)} MHz`);
   await startSweep(osc, centre, MODE_SWEEP_WINDOW, MODE_SWEEP_STEP, settle);
+}
+
+// ---- AUTO-SET (domain/autoset.py on the Pitaya) ----
+// The worker runs it as a sweep: the state reads SWEEPING, every point arrives
+// as a sweep point, ABORT stops it, and each stage that starts a new sweep says
+// so (new_trace) so the plot shows one sweep at a time. It ends in a lock.
+const AUTOSET_STAGES = { mass: 'fM SEARCH', mass_fine: 'fM CLOSE-UP', mass_lock: 'fM LOCK',
+                         prenull: 'PRE-NULL', temp: 'fT SEARCH', temp_fine: 'fT CLOSE-UP', null: 'NULL',
+                         null_scan: 'MODE SCAN', null_fine: 'fT CLOSE-UP' };
+let _autosetRunning = false;
+let _refNullRunning = false;   // the run in progress is a NULL REFERENCE (Settings), not an AUTO-SET
+let _lastState = 'IDLE';       // newest StateEvent state, for buttons redrawn outside onStateChange
+
+// NULL REFERENCE (Settings → System → Capacitor adjust): AUTO-SET's null on its
+// own, at the temperature mode the instrument already locks to. The worker runs
+// it like an AUTO-SET, so progress shows on the Analysis tab, and it locks again
+// on the same start frequencies however it ends.
+async function startRefNull() {
+  if (_isRunning) { showToast('Stop the log before NULL REFERENCE', true); return; }
+  if (!confirm('NULL REFERENCE sets the reference weight at the temperature mode the instrument locks to '
+             + '(the start frequency in Crystal Settings), without searching for the modes, '
+             + 'then locks again on the same frequencies.\n\n'
+             + 'The lock drops for about 15 s. The crystal profile is not changed.')) return;
+  try {
+    const r = await postOrThrow(`${API_URL}/autoset/null`);
+    const d = await r.json().catch(() => ({}));
+    _autosetRunning = _refNullRunning = true;
+    updateRefNullBtn(_lastState);
+    setAutoSetStatus('NULLING', d.freq_temp != null ? `at the temperature mode near ${(d.freq_temp / 1e6).toFixed(6)} MHz` : '');
+    setSweepBtnState(true);
+    showToast('Nulling the reference — progress on the Analysis tab');
+  } catch (e) {
+    showToast(`NULL REFERENCE refused — ${e.message || e}`, true);
+  }
+}
+
+function updateRefNullBtn(state) {
+  const b = document.getElementById('btn-ref-null');
+  if (!b) return;
+  b.textContent = _refNullRunning ? 'NULLING…' : 'NULL REFERENCE';
+  b.disabled = _autosetRunning || state !== 'IDLE';
+}
+
+async function startAutoSet() {
+  if (_isRunning) { showToast('Stop the log before AUTO-SET', true); return; }
+  if (!confirm('AUTO-SET finds the mass mode (sweeping up from 5 MHz) and the temperature mode, '
+             + 'nulls the reference arm at the temperature mode and locks on both.\n\n'
+             + 'The current lock is dropped, and the frequencies found are saved into the active crystal. '
+             + 'It takes about a minute; ABORT stops it.')) return;
+  try {
+    const r = await postOrThrow(`${API_URL}/autoset/start`);
+    const d = await r.json().catch(() => ({}));
+    _autosetRunning = true;
+    setAutoSetStatus('STARTING', d.ratio != null ? `temperature mode looked for at fM × ${Number(d.ratio).toFixed(5)}` : '');
+    setSweepBtnState(true);
+  } catch (e) {
+    showToast(`AUTO-SET refused — ${e.message || e}`, true);
+  }
+}
+
+function setAutoSetStatus(label, title) {
+  const el = document.getElementById('val-autoset');
+  if (!el) return;
+  el.textContent = label;
+  el.title = title || '';
+}
+
+function onAutoSetProgress(ev) {
+  _autosetRunning = true;
+  if (ev.stage === 'null_scan' || ev.stage === 'null_fine') _refNullRunning = true;
+  updateRefNullBtn(_lastState);
+  setAutoSetStatus(AUTOSET_STAGES[ev.stage] || String(ev.stage).toUpperCase(), ev.message);
+  if (ev.new_trace) {
+    // The lock-point markers follow the oscillator being swept.
+    const sel = document.getElementById('sweep-osc');
+    if (sel) sel.value = String(ev.oscillator_idx);
+    clearSweep();
+    _sweepTotal = ev.points || 0;
+    setSweepBtnState(true);
+  }
+  document.getElementById('val-sweep-status').textContent = 'AUTO-SET';
+}
+
+function onAutoSetResult(ev) {
+  _autosetRunning = false;
+  _refNullRunning = false;
+  updateRefNullBtn(_lastState);
+  if (ev.kind === 'null') {
+    // Whatever happened, the worker locks again on the same start frequencies.
+    if (ev.ok) {
+      setAutoSetStatus('NULLED', ev.message);
+      showToast(`Reference nulled: ${ev.message}`, false, !!ev.ref_gain_limited);
+      if (ev.ref_gain != null) setRefGainField(ev.ref_gain);
+    } else {
+      setAutoSetStatus(ev.message === 'aborted' ? 'ABORTED' : 'FAILED', ev.message);
+      showToast(`NULL REFERENCE ${ev.message === 'aborted' ? 'aborted' : 'failed — ' + ev.message}; `
+              + 'locking again on the same frequencies', ev.message !== 'aborted', ev.message === 'aborted');
+    }
+    console.log('NULL REFERENCE result', ev);
+    return;
+  }
+  if (ev.ok) {
+    setAutoSetStatus('DONE', ev.message);
+    showToast(`AUTO-SET: ${ev.message}`, false, !!ev.ref_gain_limited);
+    if (ev.ref_gain != null) setRefGainField(ev.ref_gain);
+  } else if (ev.message === 'aborted') {
+    setAutoSetStatus('ABORTED', '');
+    showToast('AUTO-SET aborted — the loops are open: GET LOCK, or run it again', false, true);
+  } else {
+    setAutoSetStatus('FAILED', ev.message);
+    showToast(`AUTO-SET failed — ${ev.message}`, true);
+  }
+  console.log('AUTO-SET result', ev);
+  sendNotif('QCM — Auto-set', ev.ok ? ev.message : `Failed: ${ev.message}`, 'sweepComplete');
 }
 
 // The server lays a centred sweep out symmetrically on the step grid, so the
@@ -1645,11 +1768,14 @@ function onSweepPoint(e) {
   _dirtyCharts.add(sweepCharts.phase);
 
   const n = sweepCharts.amp.data.labels.length;
-  const pct = _sweepTotal > 0 ? Math.round(100 * n / _sweepTotal) : 0;
   setText('val-sweep-n', n);
   document.getElementById('meta-sweep-amp').textContent   = fmt(e.amplitude, 4);
   document.getElementById('meta-sweep-phase').textContent = fmt(unwrapped, 4);
-  document.getElementById('val-sweep-status').textContent = `${pct}%`;
+  // An AUTO-SET search can stop early, so it says what it is doing instead.
+  if (!_autosetRunning) {
+    const pct = _sweepTotal > 0 ? Math.min(100, Math.round(100 * n / _sweepTotal)) : 0;
+    document.getElementById('val-sweep-status').textContent = `${pct}%`;
+  }
 
   updateSweepLockPoints();
 }
@@ -1786,7 +1912,8 @@ function onSweepComplete(ev) {
   _sweepName = (ev && ev.name) || null;
   const btn = document.getElementById('btn-sweep-csv');
   if (btn) btn.disabled = !_sweepName;
-  sendNotif('QCM — Sweep Complete', 'Frequency sweep finished', 'sweepComplete');
+  // An AUTO-SET announces its own end, with what it found.
+  if (!_autosetRunning) sendNotif('QCM — Sweep Complete', 'Frequency sweep finished', 'sweepComplete');
 }
 
 // Download the sweep the Pitaya logged to disk — the same relationship the run
@@ -1974,6 +2101,8 @@ function updateCalLockStatus() {
 }
 
 function checkLockLost(newMass, newTemp) {
+  // AUTO-SET drops the lock on purpose and ends in one of its own.
+  if (_autosetRunning) { _prevLockMass = newMass; _prevLockTemp = newTemp; return; }
   if (_prevLockMass === true && newMass === false) {
     sendNotif('QCM — Lock Lost', 'Mass mode PLL has lost lock', 'lockLost');
   }
@@ -2328,6 +2457,8 @@ function connect() {
       if (ev.type === 'ZeroEvent')          onZero(ev);
       if (ev.type === 'SweepPointEvent')    onSweepPoint(ev);
       if (ev.type === 'SweepCompleteEvent') onSweepComplete(ev);
+      if (ev.type === 'AutoSetProgressEvent') onAutoSetProgress(ev);
+      if (ev.type === 'AutoSetResultEvent') onAutoSetResult(ev);
       if (ev.type === 'CapAdjustEvent')     onCapAdjust(ev);
       if (ev.type === 'OpcStatusEvent')     onOpcStatus(ev);
       if (ev.type === 'TemperatureEvent')   onTemperature(ev);
@@ -3007,6 +3138,7 @@ async function loadInitialSettings() {
       if (cc.tempco_ppm != null) { document.getElementById('s-clock-tempco').value = cc.tempco_ppm; _clockTempco = cc.tempco_ppm; }
       if (cc.lag_s != null) { document.getElementById('s-clock-lag').value = +(cc.lag_s / 60).toFixed(2); _clockLag = cc.lag_s; }
     }
+    if (s.ref_gain != null) setRefGainField(s.ref_gain);
   } catch(e) { /* backend not yet reachable */ }
 
   let crystalLoaded = false;
@@ -3220,8 +3352,10 @@ function onStateChange(state, measuring) {
   // GET LOCK button: pulse with "LOCKING…" text while locking
   setLockBtnState(state === 'LOCKING');
 
+  _lastState = state;
   updateStartStopBtns(state);
   updateCapAdjustBtn(state);
+  updateRefNullBtn(state);
 
   // Run lifecycle. A run spans re-locks, which move RUNNING -> LOCKING -> RUNNING,
   // so it must NOT be treated as a stop+start. The counter is reset only on a
@@ -3300,6 +3434,18 @@ function showSampleRate(achieved) {
 function onStartFreqAutoUpdated(ev) {
   const mass = document.getElementById('s-crystal-freq-mass');
   const temp = document.getElementById('s-crystal-freq-temp');
+  if (ev.source === 'autoset') {
+    // AUTO-SET has already saved these into the active crystal on the Pitaya,
+    // so the baseline moves with the fields: APPLY has nothing left to write.
+    // It was asked for, so it wins over half-typed edits to the two fields.
+    mass.value = ev.freq_mass;
+    temp.value = ev.freq_temp;
+    _baseline['s-crystal-freq-mass'] = mass.value;
+    _baseline['s-crystal-freq-temp'] = temp.value;
+    updateDirtyState();
+    updateAimHint();
+    return;
+  }
   if (ev.source === 'tracking') {
     // The periodic follow lands throughout a run, so it stays silent and does
     // not count as an edit: it moves the baseline with the fields, leaving APPLY
@@ -3579,6 +3725,22 @@ function updateClockLive(e) {
     + (_clockTempco ? `${sign(ppm)}${ppm.toFixed(3)} ppm = ${sign(hz)}${hz.toFixed(2)} Hz on fM` : 'correction off');
 }
 
+// Reference weight (Settings → System → Capacitor adjust). Only sent when it
+// changed; AUTO-SET sets it on the Pitaya and moves the field's baseline with it.
+async function applyRefGain() {
+  if (!isDirty(['s-ref-gain'])) return;
+  const g = parseFloat(fieldValue('s-ref-gain'));
+  if (!isFinite(g)) throw new Error('Reference weight must be a number');
+  await postOrThrow(`${API_URL}/settings/ref_gain?gain=${g}`);
+}
+
+function setRefGainField(v) {
+  const el = document.getElementById('s-ref-gain');
+  if (!el || v == null) return;
+  el.value = +Number(v).toFixed(6);
+  if (_baselineReady) { _baseline['s-ref-gain'] = el.value; updateDirtyState(); }
+}
+
 async function applyStorageReclaim() {
   const prune = document.getElementById('s-prune-runs').value === '1';
   const trim  = document.getElementById('s-trim-run').value === '1';
@@ -3627,6 +3789,7 @@ async function applyAllSettings() {
   await applyOutputMode();
   await applyLockSettings();
   await applyClockCorrection();
+  await applyRefGain();
   await applyStorageReclaim();
   // Only when the crystal form itself changed. APPLY used to push it every time,
   // so editing an unrelated field re-saved the profile from whatever happened to
@@ -4134,7 +4297,7 @@ const SETTING_IDS = [
   's-osc2-int', 's-osc2-lpf', 's-osc2-inv', 's-osc2-agc', 's-osc2-gain', 's-osc2-amp',
   's-lock-phase', 's-lock-std', 's-auto-relock', 's-temp-hold',
   's-freq-track', 's-freq-track-interval', 's-output-mode',
-  's-lock-aim', 's-lock-aim-temp', 's-clock-tempco', 's-clock-lag',
+  's-lock-aim', 's-lock-aim-temp', 's-clock-tempco', 's-clock-lag', 's-ref-gain',
   's-prune-runs', 's-trim-run',
   ...CRYSTAL_SETTING_IDS,
   ...TEC_SETTING_IDS,

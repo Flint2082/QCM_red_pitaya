@@ -30,6 +30,32 @@ class SweepCompleteEvent(Event):
     name: str | None = None  # CSV the sweep was recorded to, None = not recorded
 
 @dataclass
+class AutoSetProgressEvent(Event):
+    """An AUTO-SET stage starting. new_trace: the points after this are a new
+    sweep (the client clears its sweep plot); points: how many it will have."""
+    stage: str
+    message: str
+    oscillator_idx: int
+    new_trace: bool = False
+    points: int = 0
+
+@dataclass
+class AutoSetResultEvent(Event):
+    """How an AUTO-SET or a NULL REFERENCE ended (domain/autoset.AutoSetResult)."""
+    ok: bool
+    message: str
+    kind: str = "autoset"   # "autoset" or "null"
+    freq_mass: float | None = None
+    freq_temp: float | None = None
+    strength_mass: float | None = None
+    strength_temp: float | None = None
+    modes: list = field(default_factory=list)
+    ref_gain: float | None = None
+    ref_gain_limited: bool = False
+    leftover_lock: float | None = None
+    leftover_total: float | None = None
+
+@dataclass
 class MeasurementEvent(Event):
     data: MeasurementData
 

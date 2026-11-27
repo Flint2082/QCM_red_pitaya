@@ -178,9 +178,19 @@ _SETTING_KEYS = frozenset({
     "prune_old_runs", "trim_current_run",
     "active_crystal", "ambient_temp", "t_start_source", "mat_dens", "z_ratio",
     "target_thickness", "rate_window", "sample_rate", "publish_rate", "log_rate",
-    "lock_aim", "lock_aim_temp", "clock_tempco", "clock_lag_s",
+    "lock_aim", "lock_aim_temp", "clock_tempco", "clock_lag_s", "ref_gain",
     "opc_enabled", "opc_url", "opc_user", "opc_password", "opc_base_node",
 })
+
+# AUTO-SET defaults (domain/autoset.py). The mass mode is searched for upward
+# from AUTOSET_START: the fundamental is a crystal's lowest mode, so the first
+# lockable one met is it. The temperature mode is looked for over AUTOSET_SPAN
+# around fM times the active crystal's fT/fM, or AUTOSET_RATIO (an SC-cut's
+# B/C mode ratio) when there is none.
+AUTOSET_START, AUTOSET_STOP, AUTOSET_STEP = 5.0e6, 6.0e6, 1000.0   # Hz
+AUTOSET_SPAN, AUTOSET_B_STEP = 50e3, 100.0                          # Hz
+AUTOSET_SETTLE = 0.02                                               # s per point
+AUTOSET_RATIO = 1.0987
 
 # How the temperature mode's lock start frequency is chosen. "ratio": the mass
 # mode's start frequency times the active calibration's fT/fM at the aim
@@ -213,13 +223,14 @@ _OPC_SETTING_KEYS = ("opc_enabled", "opc_url", "opc_user", "opc_password", "opc_
 # This is also the single definition of each default — __init__ initialises the
 # server state from it, so there is no second copy to drift.
 #
-# Three persisted settings are deliberately absent, which is what keeps these
+# Four persisted settings are deliberately absent, which is what keeps these
 # universal: the OPC connection is site wiring (resetting the PLC address would
 # cut the link to the coater), the active crystal is the consumable this
 # particular box has fitted — no repo-wide default can name the right one, and
-# clearing it would take the calibration with it — and the clock correction
-# (clock_tempco, clock_lag_s) is measured on this Red Pitaya's own oscillator.
-# All three survive a restore.
+# clearing it would take the calibration with it — the clock correction
+# (clock_tempco, clock_lag_s) is measured on this Red Pitaya's own oscillator,
+# and ref_gain is the null for this box's crystal cable. All four survive a
+# restore.
 DEFAULT_SETTINGS = {
     # Post-lock loop settings, matching QCMInterface's own defaults.
     #
@@ -410,6 +421,12 @@ class RestServer:
         # DEFAULT_SETTINGS — measured per board, so a restore leaves it alone.
         self._clock_tempco: float = 0.0
         self._clock_lag_s: float = clk.DEFAULT_LAG_S
+        # Weight of the reference arm in DELTA = IN1 - ref_gain * IN2: the
+        # software null for this box's cable, set by AUTO-SET or by hand. None
+        # until it has been set once, and QCMInterface then runs it at unity,
+        # the reference subtracted whole as before the register existed. Not
+        # in DEFAULT_SETTINGS, like the clock correction.
+        self._ref_gain: float | None = None
         # Oscillator settings, output mode, lock-detect conditions, auto re-lock
         # and the per-run measurement parameters all start at DEFAULT_SETTINGS;
         # _load_settings then overrides whatever this box has saved. The
@@ -476,6 +493,7 @@ class RestServer:
             "lock_aim_temp":  self._lock_aim_temp,
             "clock_tempco":   self._clock_tempco,
             "clock_lag_s":    self._clock_lag_s,
+            "ref_gain":       self._ref_gain,
             "prune_old_runs":   self._prune_old_runs,
             "trim_current_run": self._trim_current_run,
             "active_crystal": self._active_crystal,
@@ -535,6 +553,8 @@ class RestServer:
             self._clock_tempco = _clamp(d["clock_tempco"], *clk.TEMPCO_RANGE)
         if "clock_lag_s" in d:
             self._clock_lag_s = _clamp(d["clock_lag_s"], *clk.LAG_RANGE)
+        if d.get("ref_gain") is not None:
+            self._ref_gain = float(d["ref_gain"])
         if "prune_old_runs" in d:
             self._prune_old_runs = bool(d["prune_old_runs"])
         if "trim_current_run" in d:
@@ -744,6 +764,36 @@ class RestServer:
         self._lock_freq_temp = aimed
         return mass, aimed
 
+    def _autoset_ratio(self) -> float:
+        """The fT/fM an AUTO-SET centres its temperature-mode search on: the
+        active crystal's start frequencies, else its calibration at the aim
+        temperature, else an SC-cut's."""
+        mass, temp = self._lock_freq_mass, self._lock_freq_temp
+        if not (is_parked(mass) or is_parked(temp)):
+            return temp / mass
+        ratio = aim_ratio(self._coefficients or {}, self._lock_aim_temp)
+        return ratio if ratio else AUTOSET_RATIO
+
+    def _autoset_result(self, msg: dict):
+        """A successful AUTO-SET or NULL REFERENCE. ref_gain is kept as this
+        box's null either way; AUTO-SET's frequencies also become the start
+        frequencies and are saved into the active crystal (a NULL REFERENCE
+        works on the start frequencies it was given and changes none)."""
+        if msg.get("ref_gain") is not None:
+            self._ref_gain = float(msg["ref_gain"])
+            self._save_settings()
+        if msg.get("kind", "autoset") != "autoset":
+            return
+        self._lock_freq_mass = msg["freq_mass"]
+        self._lock_freq_temp = msg["freq_temp"]
+        if self._active_crystal:
+            profile = self._crystals.load(self._active_crystal)
+            if profile:
+                profile.freq_mass, profile.freq_temp = msg["freq_mass"], msg["freq_temp"]
+                self._crystals.save(profile)
+                print(f"[AutoSet] Saved fM {msg['freq_mass']:.1f} Hz, fT {msg['freq_temp']:.1f} Hz "
+                      f"into crystal '{self._active_crystal}'")
+
     def _clock_corrected(self, points: list[dict]) -> list[dict]:
         """Calibration points with clock-corrected copies of their frequencies
         (fM_corr, fT_corr, clock_ppm), from each point's board temperature and the
@@ -813,6 +863,8 @@ class RestServer:
         self.command_queue.put(SetMeasurementModeCommand(self._measurement_mode == "compensated"))
         self.command_queue.put(SetFreqTrackingCommand(self._freq_tracking, self._freq_track_interval))
         self.command_queue.put(SetClockCorrectionCommand(self._clock_tempco, self._clock_lag_s))
+        if self._ref_gain is not None:
+            self.command_queue.put(SetRefGainCommand(self._ref_gain))
         self.command_queue.put(SetStorageReclaimCommand(self._prune_old_runs, self._trim_current_run))
         self.command_queue.put(SetTargetThicknessCommand(self._target_thickness))
         self.command_queue.put(SetRateWindowCommand(self._rate_window))
@@ -1004,6 +1056,9 @@ class RestServer:
                     # profile was written with. The profile on disk is untouched.
                     self._lock_freq_mass = msg.get("freq_mass", self._lock_freq_mass)
                     self._lock_freq_temp = msg.get("freq_temp", self._lock_freq_temp)
+
+                elif msg.get("type") == "AutoSetResultEvent" and msg.get("ok"):
+                    self._autoset_result(msg)
 
                 elif msg.get("type") == "SweepCompleteEvent":
                     # None when the sweep could not be recorded — keep it None so
@@ -1614,6 +1669,7 @@ class RestServer:
                     "lag_s":      self._clock_lag_s,
                     "ref_c":      clk.REF_C,
                 },
+                "ref_gain": self._ref_gain,
                 "coefficients": {k: _finite(v) for k, v in (self._coefficients or {}).items()},
             }
 
@@ -1886,8 +1942,68 @@ class RestServer:
 
         @app.post("/sweep/abort")
         def abort_sweep():
+            """Stop a sweep, or an AUTO-SET (which runs as one)."""
             self.command_queue.put(AbortSweepCommand())
             return {"status": "ok"}
+
+        # ---- AUTO-SET ----
+
+        @app.post("/autoset/start")
+        def start_autoset(start_freq: float = AUTOSET_START, stop_freq: float = AUTOSET_STOP,
+                          step_size: float = AUTOSET_STEP, ratio: float | None = None,
+                          span: float = AUTOSET_SPAN, b_step: float = AUTOSET_B_STEP,
+                          settle_time: float = AUTOSET_SETTLE, pick: str = "upper",
+                          pick_min_ratio: float = 0.0, null: bool = True):
+            """Find the mass mode (upward from start_freq), then the temperature
+            mode (over `span` around fM × `ratio`), null the reference arm at the
+            temperature mode and lock on both (domain/autoset.py). `ratio`
+            defaults to the active crystal's fT/fM. `pick`: "upper" or "lower"
+            of the two strongest temperature-area modes; with `pick_min_ratio`
+            the second only counts when at least that fraction of the strongest.
+            The frequencies found are saved into the active crystal. Abort with
+            /sweep/abort."""
+            if not (0 < start_freq < stop_freq) or step_size <= 0 or span <= 0 or b_step <= 0:
+                raise HTTPException(400, "give 0 < start_freq < stop_freq and positive steps and span")
+            if not (0 <= settle_time <= 1):
+                raise HTTPException(400, "settle_time must be 0 to 1 s")
+            if pick not in ("upper", "lower"):
+                raise HTTPException(400, 'pick must be "upper" or "lower"')
+            if ratio is None:
+                ratio = self._autoset_ratio()
+            if not (0.5 < ratio < 4):
+                raise HTTPException(400, "ratio must be fT/fM, between 0.5 and 4")
+            self.command_queue.put(StartAutoSetCommand(
+                start_freq, stop_freq, step_size, ratio, span, b_step, settle_time,
+                pick, max(0.0, min(1.0, pick_min_ratio)), null))
+            return {"status": "ok", "ratio": ratio}
+
+        @app.post("/autoset/null")
+        def start_ref_null(span: float = AUTOSET_SPAN, b_step: float = AUTOSET_B_STEP,
+                           settle_time: float = AUTOSET_SETTLE):
+            """NULL REFERENCE: set ref_gain at the temperature mode the instrument
+            locks to (the GET LOCK start frequencies), without searching for the
+            modes, then re-lock on the same frequencies (domain/autoset.run_null).
+            For a changed cable or holder: about 15 s, and nothing about the
+            crystal changes. Abort with /sweep/abort."""
+            if span <= 0 or b_step <= 0 or not (0 <= settle_time <= 1):
+                raise HTTPException(400, "give a positive span and step, and settle_time 0 to 1 s")
+            mass, temp = self._lock_starts()
+            if is_parked(temp):
+                raise HTTPException(400, "the temperature start frequency is 0 Hz: there is no mode to null for")
+            self.command_queue.put(StartRefNullCommand(mass, temp, span, b_step, settle_time))
+            return {"status": "ok", "freq_mass": mass, "freq_temp": temp}
+
+        @app.post("/settings/ref_gain")
+        def set_ref_gain(gain: float):
+            """Weight of the reference arm in DELTA = IN1 - gain * IN2, by hand
+            (AUTO-SET sets it itself). Remembered for this box; the register
+            clamps it to its own range."""
+            if not math.isfinite(gain):
+                raise HTTPException(400, "gain must be a number")
+            self._ref_gain = float(gain)
+            self.command_queue.put(SetRefGainCommand(self._ref_gain))
+            self._save_settings()
+            return {"status": "ok", "ref_gain": self._ref_gain}
 
         # ---- Server-side sweep logs (written to disk by the worker) ----
 

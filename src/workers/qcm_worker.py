@@ -9,13 +9,15 @@
 # Listens for commands from application, executes them
 # Sends events back to application (e.g. measurement complete, sweep step done, etc.)
 
+import cmath
 import json
 import math
 import time
 import threading
 import queue
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 
+from domain import autoset
 from domain.qcm_interface import QCMInterface
 from domain.run_logger import RunLogger, TEMPERATURE_MAX_AGE
 from domain.sweep_logger import SweepLogger
@@ -61,6 +63,81 @@ def start_temperature(source: str, typed: float, reading, now: float,
     return typed, f"manual ({source}: {problem})"
 
 
+class _AutoSetIO:
+    """The hardware as domain/autoset.py sees it, for one AUTO-SET run on the
+    worker thread. Every point goes to the sweep log and, unless it is one of
+    the null's background points, to the GUI as a sweep point."""
+
+    # Commands that make no sense once the AUTO-SET has finished (it ends in a
+    # lock of its own) and are dropped rather than held: a GET LOCK pressed
+    # during it would re-lock on the frequencies it is replacing.
+    _DROP = (StartSweepCommand, StartAutoSetCommand, StartRefNullCommand, StartCapAdjustCommand,
+             StopCapAdjustCommand, StartupPLLCommand)
+
+    def __init__(self, worker: "QCMWorker", settle: float):
+        self.w = worker
+        self.qcm = worker.qcm
+        self.settle = settle
+
+    def _poll(self):
+        """Take what arrived since the last point: ABORT stops the run, the rest
+        waits for it to end (QCMWorker._replay_deferred)."""
+        while True:
+            try:
+                cmd = self.w.command_queue.get_nowait()
+            except queue.Empty:
+                return
+            if cmd is None or isinstance(cmd, AbortSweepCommand):
+                if cmd is None:
+                    self.w.command_queue.put(None)  # the stop sentinel, for the run loop
+                raise autoset.AutoSetAborted()
+            if isinstance(cmd, self._DROP):
+                print(f"[AutoSet] {type(cmd).__name__} ignored: AUTO-SET is running")
+                continue
+            self.w._deferred.append(cmd)
+
+    def probe(self, osc, freq, show=True):
+        self._poll()
+        mag, phase = self.qcm.probe(osc, freq, self.settle)
+        if show:
+            self.w.sweep_logger.write_point(freq, mag, phase, time.time())
+            self.w.event_queue.put(SweepPointEvent(frequency=freq, amplitude=mag, phase=phase))
+        return mag * cmath.exp(1j * phase)
+
+    def stage(self, name, message, osc, new_trace, points=0):
+        print(f"[AutoSet] {message}")
+        self.w.sweep_logger.write_event("AUTOSET_STAGE", f"{name}: {message}")
+        self.w.event_queue.put(AutoSetProgressEvent(stage=name, message=message, oscillator_idx=osc,
+                                                    new_trace=new_trace, points=points))
+
+    def note(self, text):
+        print(f"[AutoSet] {text}")
+        self.w.sweep_logger.write_event("AUTOSET_NOTE", text)
+
+    def try_lock(self, freq):
+        """A real lock attempt on the mass mode alone; the frequency the loop
+        holds if it locked, else None. Both loops are left open afterwards."""
+        self._poll()
+        try:
+            locked = self.qcm.startupPLL(freq, 0.0, osc_indices=(1,), settle=self.w.LOCK_SETTLE)
+            return self.qcm.getFreq(1) if locked else None
+        finally:
+            self.qcm.standby(1)
+            self.qcm.standby(2)
+
+    def lock_target(self, osc):
+        return self.qcm.getPhaseLockTarget(osc)
+
+    def ref_gain(self):
+        return self.qcm.getRefGain()
+
+    def ref_gain_range(self):
+        return self.qcm.refGainRange()
+
+    def set_ref_gain(self, gain):
+        return self.qcm.setRefGain(gain)
+
+
 @dataclass
 class _LockAttempt:
     """A GET LOCK (or automatic re-lock) in progress — see QCMWorker._start_lock."""
@@ -76,7 +153,8 @@ class QCMWorker(threading.Thread):
     # in the queue until it was done; a lock that runs alongside the acquisition
     # holds them back until it ends instead, so none is dropped for arriving
     # mid-lock (an OPC GetLock followed straight by StartMeasurement, say).
-    _DEFER_WHILE_LOCKING = (StartMeasurementCommand, ZeroCommand, StartSweepCommand, StartCapAdjustCommand)
+    _DEFER_WHILE_LOCKING = (StartMeasurementCommand, ZeroCommand, StartSweepCommand, StartCapAdjustCommand,
+                            StartAutoSetCommand, StartRefNullCommand)
 
     def __init__(self, qcm: QCMInterface, command_queue: queue.Queue, event_queue: queue.Queue,
                  version=None, temperatures=None, tec=None):
@@ -670,10 +748,34 @@ class QCMWorker(threading.Thread):
             self._run_sweep(command)
             self._set_state(WorkerState.IDLE)
 
+        # AUTO-SET: find both modes, null the reference arm, lock. Like a sweep
+        # it opens the loops, and it ends in a lock attempt of its own.
+        elif isinstance(command, StartAutoSetCommand):
+            if self.recording:
+                self.event_queue.put(ErrorEvent("AUTO-SET needs the run log stopped first"))
+            elif self.state not in (WorkerState.IDLE, WorkerState.MEASURING):
+                self.event_queue.put(ErrorEvent(
+                    f"AUTO-SET refused: the measurement is {self.state.name.lower().replace('_', ' ')}"))
+            else:
+                self._run_autoset(command)
+
+        # NULL REFERENCE: ref_gain at the temperature mode, then the same lock.
+        elif isinstance(command, StartRefNullCommand):
+            if self.recording:
+                self.event_queue.put(ErrorEvent("NULL REFERENCE needs the run log stopped first"))
+            elif self.state not in (WorkerState.IDLE, WorkerState.MEASURING):
+                self.event_queue.put(ErrorEvent(
+                    f"NULL REFERENCE refused: the measurement is {self.state.name.lower().replace('_', ' ')}"))
+            else:
+                self._run_ref_null(command)
+
         # ============================
         # Setting commands
-        # ============================    
-            
+        # ============================
+
+        elif isinstance(command, SetRefGainCommand):
+            if self.qcm.setRefGain(command.gain) is None:
+                print("[QCM] ref_gain not set: this bitstream has no such register")
         elif isinstance(command, SetFrequencyCommand):
             self.qcm.setFreq(command.oscillator_idx, command.frequency)
         elif isinstance(command, SetIntegratorGainCommand):
@@ -833,6 +935,79 @@ class QCMWorker(threading.Thread):
             self.sweep_logger.write_point(freq, amplitude, phase, time.time())
             self.event_queue.put(SweepPointEvent(frequency=freq, amplitude=amplitude, phase=phase))
         self.event_queue.put(SweepCompleteEvent(name=self.sweep_logger.stop()))
+
+    def _run_autoset(self, command: StartAutoSetCommand):
+        """Find both modes, null the reference arm, then lock on what was found
+        (domain/autoset.py). Runs on this thread like a sweep, so nothing else
+        is sampled meanwhile; ABORT stops it between points, and any other
+        command waits for it to end. The points are recorded as one sweep log,
+        stages and findings included, so a run that went wrong can be read back."""
+        cfg = autoset.AutoSetConfig(
+            start=command.start_freq, stop=command.stop_freq, step=command.step_size,
+            ratio=command.ratio, span=command.span, b_step=command.b_step,
+            settle=command.settle_time, pick=command.pick,
+            pick_min_ratio=command.pick_min_ratio, null=command.null)
+        result = self._run_search("autoset", {"autoset": asdict(cfg)}, cfg.settle,
+                                  lambda io: autoset.run(io, cfg))
+        if result.ok:
+            # The start frequencies everything else locks from (GET LOCK, the
+            # PLC, the automatic re-lock); the server saves them into the
+            # active crystal.
+            self.event_queue.put(StartFreqAutoUpdatedEvent(
+                freq_mass=result.freq_mass, freq_temp=result.freq_temp, source="autoset"))
+            self._start_lock(result.freq_mass, result.freq_temp)
+        self._replay_deferred()
+
+    def _run_ref_null(self, command: StartRefNullCommand):
+        """NULL REFERENCE: set ref_gain at the temperature mode, without the
+        search (domain/autoset.run_null), then re-lock on the same start
+        frequencies — failed or not, the loops go back to where they were aimed."""
+        params = {"freq_mass": command.freq_mass, "freq_temp": command.freq_temp,
+                  "span": command.span, "b_step": command.b_step, "settle": command.settle_time}
+        self._run_search("null", {"null": params}, command.settle_time,
+                         lambda io: autoset.run_null(io, command.freq_mass, command.freq_temp,
+                                                     command.span, command.b_step))
+        self._start_lock(command.freq_mass, command.freq_temp)
+        self._replay_deferred()
+
+    def _run_search(self, kind: str, params: dict, settle: float, body):
+        """Run one AUTO-SET or NULL REFERENCE on this thread, as a sweep: the
+        loops parked open, one known demodulator, every point recorded to one
+        sweep log with its stages and findings, ABORT between points. Reports
+        the result and returns it, leaving the state SWEEPING on success (the
+        caller locks next) and IDLE otherwise."""
+        self._loops_aimed = False   # open loop from here until the lock at the end
+        self._set_state(WorkerState.SWEEPING)
+        self._refresh_leds(False, False, time.time())
+        self.qcm.standby(1)
+        self.qcm.standby(2)
+        for i in (1, 2):
+            self.qcm.setLPFFreq(i, self.qcm.LPF_FREQ)   # as a sweep: one known demodulator
+        gain_before = self.qcm.getRefGain()
+        self.sweep_logger.start({**params, "lpf_freq": self.qcm.LPF_FREQ, "ref_gain": gain_before})
+        try:
+            result = body(_AutoSetIO(self, settle))
+        except autoset.AutoSetAborted:
+            result = autoset.AutoSetResult(ok=False, kind=kind, message="aborted")
+        except Exception as e:
+            result = autoset.AutoSetResult(ok=False, kind=kind, message=f"stopped by an error: {e}")
+        finally:
+            try:
+                self.qcm.standby(1)
+                self.qcm.standby(2)
+                # A null stopped half way would leave ref_gain at its trial value.
+                if not result.ok and gain_before is not None:
+                    self.qcm.setRefGain(gain_before)
+            except Exception as e:
+                print(f"[AutoSet] Could not park the loops: {e}")
+        self.sweep_logger.write_event("AUTOSET_RESULT", json.dumps(result.as_dict(), separators=(",", ":")))
+        self.event_queue.put(SweepCompleteEvent(name=self.sweep_logger.stop()))
+        what = "NULL REFERENCE" if kind == "null" else "AUTO-SET"
+        print(f"[AutoSet] {what} {'done' if result.ok else 'failed'}: {result.message}")
+        self.event_queue.put(AutoSetResultEvent(**result.as_dict()))
+        if not result.ok:
+            self._set_state(WorkerState.IDLE)
+        return result
 
     def _track_lock_freqs(self, lock_mass: bool, lock_temp: bool, now: float):
         """While both modes are locked, keep the re-lock start frequencies on the

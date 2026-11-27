@@ -71,7 +71,34 @@ class StartSweepCommand(ApiCommand):
 
 @dataclass
 class AbortSweepCommand(ApiCommand):
-    pass
+    pass  # also stops an AUTO-SET, which runs as a sweep
+
+@dataclass
+class StartAutoSetCommand(ApiCommand):
+    """Find both modes, null the reference arm and lock — see the worker command."""
+    start_freq: float
+    stop_freq: float
+    step_size: float
+    ratio: float
+    span: float
+    b_step: float
+    settle_time: float
+    pick: str = "upper"
+    pick_min_ratio: float = 0.0
+    null: bool = True
+
+@dataclass
+class StartRefNullCommand(ApiCommand):
+    """NULL REFERENCE — see the worker command."""
+    freq_mass: float
+    freq_temp: float
+    span: float
+    b_step: float
+    settle_time: float
+
+@dataclass
+class SetRefGainCommand(ApiCommand):
+    gain: float  # weight of the reference arm in DELTA = IN1 - gain * IN2
 
 # ===========================================
 # Setting commands

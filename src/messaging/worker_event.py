@@ -31,7 +31,7 @@ class SweepCompleteEvent(Event):
 
 @dataclass
 class AutoSetProgressEvent(Event):
-    """An AUTO-SET stage starting. new_trace: the points after this are a new
+    """An AUTO-CONFIG stage starting. new_trace: the points after this are a new
     sweep (the client clears its sweep plot); points: how many it will have."""
     stage: str
     message: str
@@ -41,7 +41,7 @@ class AutoSetProgressEvent(Event):
 
 @dataclass
 class AutoSetResultEvent(Event):
-    """How an AUTO-SET or a NULL REFERENCE ended (domain/autoset.AutoSetResult)."""
+    """How an AUTO-CONFIG or a NULL REFERENCE ended (domain/autoset.AutoSetResult)."""
     ok: bool
     message: str
     kind: str = "autoset"   # "autoset" or "null"

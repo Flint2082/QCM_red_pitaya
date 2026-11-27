@@ -64,11 +64,11 @@ def start_temperature(source: str, typed: float, reading, now: float,
 
 
 class _AutoSetIO:
-    """The hardware as domain/autoset.py sees it, for one AUTO-SET run on the
+    """The hardware as domain/autoset.py sees it, for one AUTO-CONFIG run on the
     worker thread. Every point goes to the sweep log and, unless it is one of
     the null's background points, to the GUI as a sweep point."""
 
-    # Commands that make no sense once the AUTO-SET has finished (it ends in a
+    # Commands that make no sense once the AUTO-CONFIG has finished (it ends in a
     # lock of its own) and are dropped rather than held: a GET LOCK pressed
     # during it would re-lock on the frequencies it is replacing.
     _DROP = (StartSweepCommand, StartAutoSetCommand, StartRefNullCommand, StartCapAdjustCommand,
@@ -92,7 +92,7 @@ class _AutoSetIO:
                     self.w.command_queue.put(None)  # the stop sentinel, for the run loop
                 raise autoset.AutoSetAborted()
             if isinstance(cmd, self._DROP):
-                print(f"[AutoSet] {type(cmd).__name__} ignored: AUTO-SET is running")
+                print(f"[AutoConfig] {type(cmd).__name__} ignored: AUTO-CONFIG is running")
                 continue
             self.w._deferred.append(cmd)
 
@@ -105,13 +105,13 @@ class _AutoSetIO:
         return mag * cmath.exp(1j * phase)
 
     def stage(self, name, message, osc, new_trace, points=0):
-        print(f"[AutoSet] {message}")
+        print(f"[AutoConfig] {message}")
         self.w.sweep_logger.write_event("AUTOSET_STAGE", f"{name}: {message}")
         self.w.event_queue.put(AutoSetProgressEvent(stage=name, message=message, oscillator_idx=osc,
                                                     new_trace=new_trace, points=points))
 
     def note(self, text):
-        print(f"[AutoSet] {text}")
+        print(f"[AutoConfig] {text}")
         self.w.sweep_logger.write_event("AUTOSET_NOTE", text)
 
     def try_lock(self, freq):
@@ -748,14 +748,14 @@ class QCMWorker(threading.Thread):
             self._run_sweep(command)
             self._set_state(WorkerState.IDLE)
 
-        # AUTO-SET: find both modes, null the reference arm, lock. Like a sweep
+        # AUTO-CONFIG: find both modes, null the reference arm, lock. Like a sweep
         # it opens the loops, and it ends in a lock attempt of its own.
         elif isinstance(command, StartAutoSetCommand):
             if self.recording:
-                self.event_queue.put(ErrorEvent("AUTO-SET needs the run log stopped first"))
+                self.event_queue.put(ErrorEvent("AUTO-CONFIG needs the run log stopped first"))
             elif self.state not in (WorkerState.IDLE, WorkerState.MEASURING):
                 self.event_queue.put(ErrorEvent(
-                    f"AUTO-SET refused: the measurement is {self.state.name.lower().replace('_', ' ')}"))
+                    f"AUTO-CONFIG refused: the measurement is {self.state.name.lower().replace('_', ' ')}"))
             else:
                 self._run_autoset(command)
 
@@ -971,7 +971,7 @@ class QCMWorker(threading.Thread):
         self._replay_deferred()
 
     def _run_search(self, kind: str, params: dict, settle: float, body):
-        """Run one AUTO-SET or NULL REFERENCE on this thread, as a sweep: the
+        """Run one AUTO-CONFIG or NULL REFERENCE on this thread, as a sweep: the
         loops parked open, one known demodulator, every point recorded to one
         sweep log with its stages and findings, ABORT between points. Reports
         the result and returns it, leaving the state SWEEPING on success (the
@@ -999,11 +999,11 @@ class QCMWorker(threading.Thread):
                 if not result.ok and gain_before is not None:
                     self.qcm.setRefGain(gain_before)
             except Exception as e:
-                print(f"[AutoSet] Could not park the loops: {e}")
+                print(f"[AutoConfig] Could not park the loops: {e}")
         self.sweep_logger.write_event("AUTOSET_RESULT", json.dumps(result.as_dict(), separators=(",", ":")))
         self.event_queue.put(SweepCompleteEvent(name=self.sweep_logger.stop()))
-        what = "NULL REFERENCE" if kind == "null" else "AUTO-SET"
-        print(f"[AutoSet] {what} {'done' if result.ok else 'failed'}: {result.message}")
+        what = "NULL REFERENCE" if kind == "null" else "AUTO-CONFIG"
+        print(f"[AutoConfig] {what} {'done' if result.ok else 'failed'}: {result.message}")
         self.event_queue.put(AutoSetResultEvent(**result.as_dict()))
         if not result.ok:
             self._set_state(WorkerState.IDLE)

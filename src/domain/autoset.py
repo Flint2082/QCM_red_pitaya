@@ -1,4 +1,4 @@
-"""AUTO-SET: find the crystal's two modes, null the reference arm, lock.
+"""AUTO-CONFIG: find the crystal's two modes, null the reference arm, lock.
 
 What an operator otherwise does by hand on a new crystal or cable:
 
@@ -422,7 +422,7 @@ def null_reference(io, f_grid, modes, f_t: float, strength_t: float):
 
 
 def run_null(io, f_mass: float, f_temp: float, span: float = 50e3, b_step: float = 100.0) -> AutoSetResult:
-    """NULL REFERENCE: AUTO-SET's nulls on their own, at the temperature mode
+    """NULL REFERENCE: AUTO-CONFIG's nulls on their own, at the temperature mode
     the instrument already locks to. For a changed cable or holder, where the
     modes have not moved and a whole search would only take longer; nothing
     about the crystal changes, only ref_gain.
@@ -446,7 +446,7 @@ def run_null(io, f_mass: float, f_temp: float, span: float = 50e3, b_step: float
         near = [md for md in modes if abs(md.freq - f_temp) <= CAPTURE_HALF]
         if not near:
             raise AutoSetFailed(f"no mode within {CAPTURE_HALF / 1e3:.1f} kHz of the temperature start "
-                                f"frequency {f_temp / 1e6:.6f} MHz; AUTO-SET finds the modes")
+                                f"frequency {f_temp / 1e6:.6f} MHz; AUTO-CONFIG finds the modes")
         # The nearest of the modes that count: a strong mode's flanks are not
         # what the background fit follows, so they leave small humps beside it
         # that are no modes at all (they still keep the null's points away).

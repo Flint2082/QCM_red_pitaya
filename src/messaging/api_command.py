@@ -71,7 +71,7 @@ class StartSweepCommand(ApiCommand):
 
 @dataclass
 class AbortSweepCommand(ApiCommand):
-    pass  # also stops an AUTO-SET, which runs as a sweep
+    pass  # also stops an AUTO-CONFIG, which runs as a sweep
 
 @dataclass
 class StartAutoSetCommand(ApiCommand):

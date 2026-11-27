@@ -32,7 +32,7 @@ class SweepCompleteEvent(ApiEvent):
 
 @dataclass
 class AutoSetProgressEvent(ApiEvent):
-    """An AUTO-SET stage starting; see the worker-side event."""
+    """An AUTO-CONFIG stage starting; see the worker-side event."""
     stage: str
     message: str
     oscillator_idx: int
@@ -41,7 +41,7 @@ class AutoSetProgressEvent(ApiEvent):
 
 @dataclass
 class AutoSetResultEvent(ApiEvent):
-    """How an AUTO-SET or a NULL REFERENCE ended; see the worker-side event."""
+    """How an AUTO-CONFIG or a NULL REFERENCE ended; see the worker-side event."""
     ok: bool
     message: str
     kind: str = "autoset"   # "autoset" or "null"

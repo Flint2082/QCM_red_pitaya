@@ -182,7 +182,7 @@ _SETTING_KEYS = frozenset({
     "opc_enabled", "opc_url", "opc_user", "opc_password", "opc_base_node",
 })
 
-# AUTO-SET defaults (domain/autoset.py). The mass mode is searched for upward
+# AUTO-CONFIG defaults (domain/autoset.py). The mass mode is searched for upward
 # from AUTOSET_START: the fundamental is a crystal's lowest mode, so the first
 # lockable one met is it. The temperature mode is looked for over AUTOSET_SPAN
 # around fM times the active crystal's fT/fM, or AUTOSET_RATIO (an SC-cut's
@@ -422,7 +422,7 @@ class RestServer:
         self._clock_tempco: float = 0.0
         self._clock_lag_s: float = clk.DEFAULT_LAG_S
         # Weight of the reference arm in DELTA = IN1 - ref_gain * IN2: the
-        # software null for this box's cable, set by AUTO-SET or by hand. None
+        # software null for this box's cable, set by AUTO-CONFIG or by hand. None
         # until it has been set once, and QCMInterface then runs it at unity,
         # the reference subtracted whole as before the register existed. Not
         # in DEFAULT_SETTINGS, like the clock correction.
@@ -765,7 +765,7 @@ class RestServer:
         return mass, aimed
 
     def _autoset_ratio(self) -> float:
-        """The fT/fM an AUTO-SET centres its temperature-mode search on: the
+        """The fT/fM an AUTO-CONFIG centres its temperature-mode search on: the
         active crystal's start frequencies, else its calibration at the aim
         temperature, else an SC-cut's."""
         mass, temp = self._lock_freq_mass, self._lock_freq_temp
@@ -775,8 +775,8 @@ class RestServer:
         return ratio if ratio else AUTOSET_RATIO
 
     def _autoset_result(self, msg: dict):
-        """A successful AUTO-SET or NULL REFERENCE. ref_gain is kept as this
-        box's null either way; AUTO-SET's frequencies also become the start
+        """A successful AUTO-CONFIG or NULL REFERENCE. ref_gain is kept as this
+        box's null either way; AUTO-CONFIG's frequencies also become the start
         frequencies and are saved into the active crystal (a NULL REFERENCE
         works on the start frequencies it was given and changes none)."""
         if msg.get("ref_gain") is not None:
@@ -791,7 +791,7 @@ class RestServer:
             if profile:
                 profile.freq_mass, profile.freq_temp = msg["freq_mass"], msg["freq_temp"]
                 self._crystals.save(profile)
-                print(f"[AutoSet] Saved fM {msg['freq_mass']:.1f} Hz, fT {msg['freq_temp']:.1f} Hz "
+                print(f"[AutoConfig] Saved fM {msg['freq_mass']:.1f} Hz, fT {msg['freq_temp']:.1f} Hz "
                       f"into crystal '{self._active_crystal}'")
 
     def _clock_corrected(self, points: list[dict]) -> list[dict]:
@@ -1942,11 +1942,11 @@ class RestServer:
 
         @app.post("/sweep/abort")
         def abort_sweep():
-            """Stop a sweep, or an AUTO-SET (which runs as one)."""
+            """Stop a sweep, or an AUTO-CONFIG (which runs as one)."""
             self.command_queue.put(AbortSweepCommand())
             return {"status": "ok"}
 
-        # ---- AUTO-SET ----
+        # ---- AUTO-CONFIG ----
 
         @app.post("/autoset/start")
         def start_autoset(start_freq: float = AUTOSET_START, stop_freq: float = AUTOSET_STOP,
@@ -1996,7 +1996,7 @@ class RestServer:
         @app.post("/settings/ref_gain")
         def set_ref_gain(gain: float):
             """Weight of the reference arm in DELTA = IN1 - gain * IN2, by hand
-            (AUTO-SET sets it itself). Remembered for this box; the register
+            (AUTO-CONFIG sets it itself). Remembered for this box; the register
             clamps it to its own range."""
             if not math.isfinite(gain):
                 raise HTTPException(400, "gain must be a number")

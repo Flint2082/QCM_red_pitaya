@@ -278,7 +278,7 @@ class Application(threading.Thread):
                 new_trace=event.new_trace, points=event.points))
 
         elif isinstance(event, we.AutoSetResultEvent):
-            what = "NULL REFERENCE" if event.kind == "null" else "AUTO-SET"
+            what = "NULL REFERENCE" if event.kind == "null" else "AUTO-CONFIG"
             print(f"[Application] {what} {'done' if event.ok else 'failed'}: {event.message}")
             self._emit(ae.AutoSetResultEvent(
                 ok=event.ok, message=event.message, kind=event.kind,

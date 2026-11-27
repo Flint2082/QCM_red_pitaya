@@ -76,7 +76,7 @@ class StartSweepCommand(WorkerCommand):
 
 @dataclass
 class AbortSweepCommand(WorkerCommand):
-    pass  # also stops an AUTO-SET, which runs as a sweep
+    pass  # also stops an AUTO-CONFIG, which runs as a sweep
 
 @dataclass
 class StartAutoSetCommand(WorkerCommand):

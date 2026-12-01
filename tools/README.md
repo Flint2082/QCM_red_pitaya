@@ -1063,3 +1063,45 @@ relative to 25 °C on a 5 °C grid. Compare crystals by these curves, not by
 their cubic coefficients, which are strongly correlated with each other. Rerun
 the summary whenever `cal_summary.py` changes: every session is then analysed by
 the same code, and `summary.json` records which version.
+
+## 11. Noise tests
+
+Two tools compare the instrument's noise between hardware changes (fan speed,
+power supply, housing): [`noise_rec.py`](noise_rec.py) records on the Pitaya,
+and [`noise_report.py`](noise_report.py) analyses the recordings on the PC.
+
+The recorder only listens to `/ws`. It sends nothing to the instrument: no lock,
+zero, log or setting change. It runs on the Pitaya so that a dropped SSH or
+network connection cannot cut a recording short:
+
+```bash
+scp tools/noise_rec.py root@rp-f0ea58.local:/root/
+ssh root@rp-f0ea58.local "mkdir -p /root/noise_runs; setsid nohup /root/QCM_red_pitaya/.venv/bin/python /root/noise_rec.py baseline 1200 > /root/noise_runs/baseline.out 2>&1 < /dev/null &"
+```
+
+Each run lands in `/root/noise_runs/<pitaya time>_<label>/` (`ws.jsonl.gz`,
+`before.json`, `after.json`, and `DONE` once complete). Copy the run
+directories to the PC and compare them, the reference run first:
+
+```bash
+python tools/noise_report.py --last=15 out/ runs/20261120_102134_baseline runs/..._fan_low
+```
+
+It writes `metrics.json`, `metrics.csv` (one column per run),
+`allan.png`, `spectra.png` and a `timeseries_<run>.png` per run. The docstring
+lists the metrics.
+
+For a fair comparison:
+
+- Keep everything else the same: crystal, TEC (off), sample and publish rates,
+  the open browser tabs.
+- Let the board settle after each change. A fan or supply change moves the
+  board temperature, and with it the reference clock (about 0.3 ppm per °C),
+  for 20–30 min. Watch the TSic and die temperatures in the time-series figure.
+  `--last` judges the same length of settled data from every run.
+- Short-τ numbers (residual noise, spikes, Allan deviation at 0.1–1 s) are
+  barely affected by drift. Long-τ numbers (10 s and more) mostly measure the
+  thermal drift.
+- The 10 Hz stream is every tenth sample of the 100 Hz loop, not an average,
+  so noise above 5 Hz folds into it, including tones from a fan or a switching
+  supply.

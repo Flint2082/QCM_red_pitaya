@@ -209,6 +209,75 @@ A sweep or a capacitor adjustment can be run while the sensor measures, as long
 as nothing is being logged; both open the loops, so measuring resumes at the
 next GET LOCK. A new sample rate waits for a log in progress to end.
 
+## Film material and Z-match
+
+**Settings → Material** sets the film the thickness is worked out for
+([`domain/materials.py`](domain/materials.py)). Like the other film
+parameters it applies at the next reference (ZERO, or a start that zeroes).
+
+- **Material**: ten built-in elements (Ag, Al, Au, Cr, Cu, Ni, Pd, Pt, Ti, W;
+  bulk densities, Z-ratios from Inficon's table) and your own, which SAVE
+  writes to `data/materials.json` at once. Built-ins cannot be edited; to use
+  a film density for one, add it under another name.
+- **Z-Match**: **Table** runs the Lu-Lewis equation with the material's
+  Z-ratio. **Off** runs it with z = 1, the period formula
+  (thickness ∝ 1/f − 1/f_virgin), which is not linear Sauerbrey: it agrees
+  with Sauerbrey for small loads and stays exact for a film whose acoustic
+  impedance equals the quartz's.
+- **The cut matters.** Published Z-ratios are against AT-cut quartz. The
+  quartz impedance of the crystal in use comes from its profile's Mass
+  Sensitivity, the Sauerbrey constant Z_q/(2f²) at the virgin frequency, and
+  the table value is scaled by Z_q/Z_q,AT. That is ×1.08 for an SC-cut profile
+  (−13.3e-8 kg/m²/Hz), so gold runs at 0.413 there, and ×1.00 for an AT-cut
+  one (−12.3e-8). Activating another crystal re-scales it.
+- **When it matters** is set by the crystal's total load, not one deposit.
+  For gold, Off is 0.1 % out at a 1.9 % frequency shift (about 0.7 µm on a
+  6 MHz crystal) and 1 % out at 6 %. A table value 10 % wrong for the film
+  costs 0.1 % only at a 10 % shift. Soft films (z ≈ 3) need Z-match from
+  about 2 %.
+
+`mat_dens` and `z_ratio` in the settings, the run log's `RUN_START`/`ZERO`
+rows and the API are the values in force, worked out from the material;
+the rows also say `material=`. Given explicitly over REST (`mat_dens`,
+`z_ratio` on `/measurement/start`, `/zero` or `/settings/measurement_params`)
+and different from what the material gives, they become film values set by
+hand, and `z_ratio` is then used as it stands. A `settings.json` from before
+the library keeps its density and Z-ratio as set by hand until a material is
+chosen. RESTORE DEFAULTS selects gold with Z-match from the table. The same is
+`GET /materials`, `POST /settings/material?name=…&zmatch=…`,
+`POST /materials/custom` and `DELETE /materials/custom/{name}`.
+
+### Material log
+
+Each crystal profile carries a log of what has been deposited on it
+(`deposits` in its JSON), shown under the material settings for any profile.
+
+- **What makes an entry:** a thickness reference becomes an entry once a run
+  log has been open on it (START LOG, or the PLC's start). The automatic
+  references after a lock, and a ZERO nothing was logged under, leave none.
+- **What it holds:** the film from the reference to the next ZERO or STOP LOG,
+  with the material, density and z it was taken with.
+  - The thickness is the film on the crystal itself, with the tooling ratio
+    taken out.
+  - `f_start`/`f_end` are the temperature-clean mass-mode frequency at the
+    reference and at the last sample.
+- **While no log is open** the entry does not change. A new START LOG on the
+  same reference brings it up to the whole film since the reference, and
+  lists both runs.
+- **When it is written:** the worker sends it (`DepositEvent`) when the log
+  opens, once a minute while it is open, and when it ends. A power cut costs
+  at most a minute of it.
+- **Calibration sequences** are left out: a reference first reported while a
+  sequence runs is temperature steps, not film.
+- **By hand:** ADD records a deposit made before the log existed. The totals
+  per material and per layer, and the logged frequency shift (with the
+  Z-ratio's effect at that load), are worked out from the entries.
+
+Over REST: `GET /crystals/{name}/deposits`, `POST
+/crystals/{name}/deposits?material=…&thickness_nm=…&date=…&note=…`,
+`DELETE /crystals/{name}/deposits/{id}`, and `DELETE /crystals/{name}/deposits`
+to empty it (a cleaned crystal).
+
 ## Front-panel LEDs
 
 The bitstream wires the 4-bit `led_control` register straight to the LEDs, and

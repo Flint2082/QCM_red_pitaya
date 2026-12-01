@@ -29,6 +29,7 @@ from domain.acquisition import (DEFAULT_LOG_RATE, DEFAULT_PUBLISH_RATE, DEFAULT_
 from processing.TempCompAlgorithm import absolute_temperature
 from processing.deposition_rate import RateEstimator
 from domain.clock_correction import ClockCorrection
+from domain.materials import log_token
 from domain import system_clock
 
 
@@ -223,6 +224,15 @@ class QCMWorker(threading.Thread):
         self.target_thickness = 0.0
         self._target_reached = False
         self._last_thickness = 0.0  # most recent compensated thickness, for target changes
+        # The film measured since the current reference, for the crystal's
+        # material log (DepositEvent). Every reference is followed, but one is
+        # only sent once a run log has been open on it: the automatic references
+        # after each lock, and a ZERO nothing was logged under, leave no entry.
+        # Sent when the log opens, every DEPOSIT_INTERVAL while it is open (so a
+        # power cut loses a minute, not the entry), and when the reference ends.
+        self._deposit: dict | None = None
+        self.DEPOSIT_INTERVAL = 60.0  # s
+        self._deposit_sent = 0.0
         # Deposition rate of each thickness, fitted over the last rate window of
         # the run (processing/deposition_rate.py); emptied at every run start.
         self._rate_comp = RateEstimator()
@@ -529,6 +539,7 @@ class QCMWorker(threading.Thread):
             "t_start_source":   self._t_start_from,
             "mat_dens":         command.mat_dens,
             "z_ratio":          command.z_ratio,
+            "material":         command.material,
             "target_thickness": self.target_thickness,
             "rate_window":      self._rate_comp.window,
         }
@@ -562,8 +573,49 @@ class QCMWorker(threading.Thread):
         self.logger.write_settings(self._settings_snapshot(command))
         mode = "compensated" if self._output_compensated() else "uncompensated"
         self.logger.write_event("RUN_START", f"T={command.ambient_temp} mat_dens={command.mat_dens} z_ratio={command.z_ratio} mode={mode} "
-                                             f"T_source={self._t_start_from}")
+                                             f"T_source={self._t_start_from} material={log_token(command.material)}")
         return True
+
+    # ---- Material log ----
+
+    def _new_deposit(self, params, compensated: bool, now: float):
+        """Start following the film from the reference just taken."""
+        stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime(now)) + f".{int(now * 1000) % 1000:03d}Z"
+        f0 = float(self.qcm.fM_start)
+        self._deposit = {
+            "id": stamp, "material": params.material or "", "mat_dens": float(params.mat_dens),
+            "z_ratio": float(params.z_ratio), "start": now, "end": now, "thickness_nm": 0.0,
+            "f_start": f0, "f_end": f0, "compensated": bool(compensated), "logged": False,
+        }
+
+    def _deposit_sample(self, data):
+        """Carry the latest thickness into the deposit while it is logged.
+        Between STOP LOG and the next START LOG on the same reference it stays as
+        it was sent at the stop: what happens to the crystal meanwhile (drift,
+        a new profile, a remount) is not film. Samples without a thickness (the
+        mass mode off resonance) leave the last good value."""
+        d = self._deposit
+        t, f = data.calculated_thickness, data.compensated_freq
+        if (d is None or not self.recording or t is None or f is None
+                or not (math.isfinite(t) and math.isfinite(f))):
+            return
+        tooling = self.qcm.tooling_ratio
+        d["thickness_nm"] = t / tooling if tooling and tooling > 0 else t
+        d["f_end"] = float(f)
+        d["end"] = data.timestamp
+        d["compensated"] = bool(data.compensated)
+
+    def _send_deposit(self, still_open: bool):
+        """Send the current deposit, if it has been logged."""
+        d = self._deposit
+        if d is None or not d["logged"]:
+            return
+        self._deposit_sent = time.monotonic()
+        self.event_queue.put(DepositEvent(
+            id=d["id"], material=d["material"], mat_dens=d["mat_dens"], z_ratio=d["z_ratio"],
+            start=d["start"], end=d["end"], thickness_nm=d["thickness_nm"],
+            f_start=d["f_start"], f_end=d["f_end"], compensated=d["compensated"],
+            open=still_open))
 
     def _crystal_temperature(self) -> tuple[float | None, str]:
         """The crystal's absolute temperature from its two modes right now, for
@@ -632,6 +684,13 @@ class QCMWorker(threading.Thread):
         except Exception as e:
             print(f"[QCM] No reference taken: {e}")
             return False
+        # The film under the old reference ends here, if it was being logged
+        # (STOP LOG already closed it otherwise); the new one starts at 0.
+        if self.recording:
+            self._send_deposit(still_open=False)
+        self._new_deposit(params, compensated, time.time())
+        if self.recording:
+            self._deposit["logged"] = True
         self._ref_set, self._ref_auto, self._ref_compensated = True, auto, compensated
         self._ref_params = replace(params, ambient_temp=T)
         self._t_start_from = source
@@ -649,8 +708,10 @@ class QCMWorker(threading.Thread):
               f"{source if carried is not None else 'from ' + source}, {mode}")
         if self.recording:
             self.logger.write_event("ZERO", f"T={T} T_source={source} mat_dens={params.mat_dens} "
-                                            f"z_ratio={params.z_ratio} mode={mode} auto={auto}")
+                                            f"z_ratio={params.z_ratio} mode={mode} auto={auto} "
+                                            f"material={log_token(params.material)}")
         self.event_queue.put(ZeroEvent(auto=auto, compensated=compensated, t_start=T, t_source=source))
+        self._send_deposit(still_open=True)   # logged from the start: opens its entry
         return True
 
     def _start_logging(self, command: StartMeasurementCommand):
@@ -670,6 +731,12 @@ class QCMWorker(threading.Thread):
         self.recording = True
         self._run_command = command
         self._start_run_log(self._ref_params)
+        if self._deposit is not None:
+            # The film since this reference goes into the crystal's material
+            # log, what was measured before the log opened included: a ZERO,
+            # then START LOG, is still one deposit.
+            self._deposit["logged"] = True
+            self._send_deposit(still_open=True)
         self._set_state(self.state)   # tells everyone the log is open
 
     def _stop_logging(self):
@@ -683,6 +750,7 @@ class QCMWorker(threading.Thread):
         self.logger.write_event("RUN_STOP")
         self.logger.stop()
         self.recording = False
+        self._send_deposit(still_open=False)
         if self._lock is not None:
             self._lock.resume = False   # the attempt carries on, out of the log
         self._set_state(self.state)
@@ -1284,6 +1352,9 @@ class QCMWorker(threading.Thread):
         else:
             data.calculated_rate = self._rate_comp.update(data.timestamp, data.calculated_thickness)
             data.uncompensated_rate = self._rate_uncomp.update(data.timestamp, data.uncompensated_thickness)
+            self._deposit_sample(data)
+        if self.recording and mono - self._deposit_sent >= self.DEPOSIT_INTERVAL:
+            self._send_deposit(still_open=True)
         thickness = data.calculated_thickness
         self._comp_ok = thickness is not None and math.isfinite(thickness)
         if self.recording and self._log.due(mono, 1.0 / self.sample_rate):

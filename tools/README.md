@@ -111,9 +111,9 @@ qcm.get_lock()
 time.sleep(2)                       # give the loops time to settle
 print("state:", qcm.state())        # -> "RUNNING" once locked
 
-# 3. Start a measurement run. ambient_temp is required; the others have
-#    sensible defaults (gold density, Z-ratio 1.0).
-qcm.start_measurement(ambient_temp=23.0, mat_dens=19320.0, z_ratio=0.381)
+# 3. Start a measurement run. The film is the material selected on the
+#    instrument (Settings -> Material) unless you name one from materials().
+qcm.start_measurement(ambient_temp=23.0, material="Au")
 
 # 4. Stream live measurements over the WebSocket.
 for m in qcm.stream_measurements(limit=20):
@@ -196,8 +196,13 @@ All methods are on `QCMClient`. Frequencies are in Hz unless noted.
 | method | endpoint | notes |
 |--------|----------|-------|
 | `get_lock()` | `POST /measurement/get_lock` | lock both PLLs at the active crystal's frequencies |
-| `start_measurement(ambient_temp, mat_dens=19320.0, z_ratio=1.0, zero=True)` | `POST /measurement/start` | opens the run log; `zero` zeroes the thickness first, as a start always did. The instrument measures whether or not a log is open |
-| `zero(ambient_temp=None, mat_dens=None, z_ratio=None)` | `POST /measurement/zero` | thickness back to 0 without touching the log; parameters left out keep the stored ones |
+| `start_measurement(ambient_temp, mat_dens=None, z_ratio=None, zero=True, material=None, zmatch=None)` | `POST /measurement/start` | opens the run log; `zero` zeroes the thickness first, as a start always did. The instrument measures whether or not a log is open. The film is the stored material unless `material` (a library name) or `zmatch` (`"table"`/`"off"`) is given; `mat_dens`/`z_ratio` set it by hand instead, `z_ratio` used as it stands. Before the material library these defaulted to 19320 and 1.0 and were always sent |
+| `zero(ambient_temp=None, mat_dens=None, z_ratio=None, material=None, zmatch=None)` | `POST /measurement/zero` | thickness back to 0 without touching the log; parameters left out keep the stored ones |
+| `materials()` | `GET /materials` | the material library, the selected material and Z-match mode, the film values in force, and the active crystal's quartz scale |
+| `set_material(name, zmatch=None)` | `POST /settings/material` | select the film for the next reference |
+| `save_custom_material(name, density, z_ratio)` / `delete_custom_material(name)` | `POST /materials/custom`, `DELETE /materials/custom/{name}` | your own materials; Z-ratio as tables give it, against AT-cut quartz |
+| `deposits(crystal)` | `GET /crystals/{name}/deposits` | the crystal's material log, with totals per material and per layer |
+| `add_deposit(crystal, material, thickness_nm, date=None, note="")` | `POST /crystals/{name}/deposits` | add a deposit by hand. `DELETE /crystals/{name}/deposits/{id}` removes one, `DELETE /crystals/{name}/deposits` empties the log |
 | `stop_measurement()` | `POST /measurement/stop` | closes the run log; the measurement carries on |
 | `state()` | `GET /state` | returns the state string |
 | `set_target_thickness(value)` | `POST /settings/target_thickness` | nm; 0 = no target |
@@ -298,7 +303,7 @@ qcm.set_freq_tracking(True, interval=10.0)
 | `set_coefficients(fM_0..fM_3, fT_0..fT_3)` | `POST /settings/coefficients` (compensation polynomial) |
 | `settings()` | `GET /settings` (everything at once) |
 | `get_coefficients()` | `GET /settings/coefficients` (from the active crystal) |
-| `set_measurement_params(ambient_temp, mat_dens, z_ratio, target_thickness=None)` | `POST /settings/measurement_params` (persist run parameters without starting a run) |
+| `set_measurement_params(ambient_temp, mat_dens=None, z_ratio=None, target_thickness=None, material=None, zmatch=None)` | `POST /settings/measurement_params` (persist run parameters without starting a run; film values left out keep the stored ones) |
 | `set_measurement_mode(mode)` | `POST /settings/measurement_mode` — `"compensated"` (default, both modes) or `"uncompensated"` (mass mode only, temp oscillator parked, no temperature) |
 
 ### Drive gain and AGC
@@ -570,7 +575,7 @@ The API is plain HTTP, so you can drive it from anything. Parameters are
 
 ```bash
 curl -X POST "http://192.168.1.50:8000/measurement/get_lock"
-curl -X POST "http://192.168.1.50:8000/measurement/start?ambient_temp=23&z_ratio=0.381"
+curl -X POST "http://192.168.1.50:8000/measurement/start?ambient_temp=23&material=Au"
 curl       "http://192.168.1.50:8000/state"
 curl -X POST "http://192.168.1.50:8000/measurement/stop"
 ```

@@ -134,6 +134,29 @@ class ZeroEvent(Event):
     t_source: str
 
 @dataclass
+class DepositEvent(Event):
+    """The film measured since one thickness reference, for the crystal's
+    material log: sent when a log opens on the reference, once a minute while
+    it is logged, and when the log stops or a ZERO takes a new reference
+    during it. A reference nothing was logged on is never sent. While no log
+    is open the entry does not change; a new log on the same reference brings
+    it up to the whole film since the reference. Times are Unix
+    seconds; thickness_nm is the film on the crystal (tooling ratio taken out);
+    f_start/f_end are the temperature-clean mass-mode frequency at the
+    reference and at the last sample with the mass mode locked."""
+    id: str
+    material: str
+    mat_dens: float
+    z_ratio: float
+    start: float
+    end: float
+    thickness_nm: float
+    f_start: float
+    f_end: float
+    compensated: bool
+    open: bool
+
+@dataclass
 class TargetReachedEvent(Event):
     """Target-thickness flag. Emitted when the target is crossed (reached=True)
     and again when it is cleared at the start of a run or on a target change

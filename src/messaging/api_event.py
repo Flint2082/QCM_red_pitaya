@@ -136,6 +136,23 @@ class ZeroEvent(ApiEvent):
     t_source: str
 
 @dataclass
+class DepositEvent(ApiEvent):
+    """The film measured since one logged thickness reference; see the
+    worker-side event. The server writes it into the active crystal's
+    material log, then passes it on to the browsers."""
+    id: str
+    material: str
+    mat_dens: float
+    z_ratio: float
+    start: float
+    end: float
+    thickness_nm: float
+    f_start: float
+    f_end: float
+    compensated: bool
+    open: bool
+
+@dataclass
 class TargetReachedEvent(ApiEvent):
     """Target-thickness flag: True when the target is crossed, False when it is
     cleared (run start / target change). Drives the UI popup, the REST flag and

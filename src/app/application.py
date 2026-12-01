@@ -154,15 +154,15 @@ class Application(threading.Thread):
         if isinstance(command, ac.StartMeasurementCommand):
             self.worker_command_queue.put(wc.StartMeasurementCommand(
                 ambient_temp=command.ambient_temp, mat_dens=command.mat_dens, z_ratio=command.z_ratio,
-                t_start_source=command.t_start_source, zero=command.zero))
+                t_start_source=command.t_start_source, zero=command.zero, material=command.material))
         elif isinstance(command, ac.ZeroCommand):
             self.worker_command_queue.put(wc.ZeroCommand(
                 ambient_temp=command.ambient_temp, mat_dens=command.mat_dens, z_ratio=command.z_ratio,
-                t_start_source=command.t_start_source))
+                t_start_source=command.t_start_source, material=command.material))
         elif isinstance(command, ac.SetReferenceParamsCommand):
             self.worker_command_queue.put(wc.SetReferenceParamsCommand(
                 ambient_temp=command.ambient_temp, mat_dens=command.mat_dens, z_ratio=command.z_ratio,
-                t_start_source=command.t_start_source))
+                t_start_source=command.t_start_source, material=command.material))
         elif isinstance(command, ac.StopMeasurementCommand):
             self.worker_command_queue.put(wc.StopMeasurementCommand())
         elif isinstance(command, ac.RetryRunLogCommand):
@@ -264,6 +264,13 @@ class Application(threading.Thread):
         elif isinstance(event, we.ZeroEvent):
             self._emit(ae.ZeroEvent(auto=event.auto, compensated=event.compensated,
                                     t_start=event.t_start, t_source=event.t_source))
+
+        elif isinstance(event, we.DepositEvent):
+            self._emit(ae.DepositEvent(
+                id=event.id, material=event.material, mat_dens=event.mat_dens,
+                z_ratio=event.z_ratio, start=event.start, end=event.end,
+                thickness_nm=event.thickness_nm, f_start=event.f_start, f_end=event.f_end,
+                compensated=event.compensated, open=event.open))
 
         elif isinstance(event, we.SweepPointEvent):
             self._emit(ae.SweepPointEvent(

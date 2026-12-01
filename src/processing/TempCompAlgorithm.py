@@ -49,8 +49,8 @@ class TempCompAlgorithm:
     def __init__(self, coefficients, T_start, fT_start, fM_start,
                  mat_dens=19320,            # kg/m^3 = Material density (e.g. gold)
                  sens_area=5.25e-5,         # m^2 = Sensor area (e.g. 5.25e-5 m^2 for 8.2 mm dia apature)
-                 mass_sensitivity=-13.3e-8, # kg/m^2/Hz = Mass sensitivity, negative: added mass lowers the frequency (-13.3 ng/(cm2*Hz) for ~6 MHz SC-cut, per Inficon)
-                 z_ratio=1.0,               # acoustic impedance ratio quartz/film (gold 0.381); 1.0 ~ plain Sauerbrey
+                 mass_sensitivity=-13.3e-8, # kg/m^2/Hz = Mass sensitivity, negative: added mass lowers the frequency (-13.3 ng/(cm2*Hz) for ~6 MHz SC-cut, per Inficon; -12.3 for AT-cut)
+                 z_ratio=1.0,               # Z_quartz/Z_film for THIS crystal's cut (domain/materials.py scales the AT-based tables: gold 0.381 on AT, 0.41 on SC); 1.0 = no Z-match, the period (1/f) formula
                  freq_virgin=None,          # Hz = pristine (uncoated) crystal frequency; None/0 = use fM_start
                  tooling_ratio=1.0          # proportional scaling of the reported thickness (sensor/substrate geometry); 1.0 = no scaling
                  ):
@@ -77,7 +77,7 @@ class TempCompAlgorithm:
         
         self.mat_dens = mat_dens        # kg/m^3 = Material density
         self.sens_area = sens_area      # m^2 = Sensor area
-        self.z_ratio = z_ratio          # quartz/film acoustic impedance ratio
+        self.z_ratio = z_ratio          # Z_quartz/Z_film, quartz of this crystal's cut
         self.f_virgin = freq_virgin or fM_start  # Hz = unloaded reference for the Z-match conversion
         self.tooling_ratio = tooling_ratio  # proportional scaling of the reported thickness
         
@@ -89,9 +89,13 @@ class TempCompAlgorithm:
 
     def _zmatch_areal_mass(self, f_loaded):
         """Z-match (Lu-Lewis) areal mass [kg/m^2] of the film between the virgin
-        crystal frequency and f_loaded. The quartz constant Nq*rho_q is expressed
-        through the crystal's calibrated mass sensitivity: Nq*rho_q = |ms| * f_v^2.
-        Reduces to linear Sauerbrey for small loads and Z=1 (arctan(tan(x)) = x)."""
+        crystal frequency and f_loaded. The quartz constant Nq*rho_q (= Z_q/2) is
+        expressed through the crystal's calibrated mass sensitivity:
+        Nq*rho_q = |ms| * f_v^2. z = 1 gives the period formula,
+        Nq*rho_q * (1/f_loaded - 1/f_v) (arctan(tan(x)) = x), not linear
+        Sauerbrey: the two agree for small loads, and the period formula stays
+        exact for a film whose impedance equals the quartz's. For the error
+        each choice makes at a given load see domain/materials.py."""
         Nq_rho_q = abs(self.mass_sensitivity) * self.f_virgin**2  # kg*Hz/m^2
         x = math.pi * (self.f_virgin - f_loaded) / self.f_virgin
         # math rather than numpy: four calls per sample, on scalars, where

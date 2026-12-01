@@ -31,9 +31,10 @@ class StartMeasurementCommand(ApiCommand):
     """Start logging; zero takes a new reference first with these parameters."""
     ambient_temp: float
     mat_dens: float = 19320.0  # kg/m^3 — deposited film density
-    z_ratio: float = 1.0       # quartz/film acoustic impedance ratio
+    z_ratio: float = 1.0       # Lu-Lewis z for this crystal's cut; 1.0 = no Z-match (period formula)
     t_start_source: str = "manual"  # T start from ambient_temp, "crystal", or an LTC2986 sensor key
     zero: bool = False
+    material: str = ""         # library name the film values came from, "" = set by hand
 
 @dataclass
 class ZeroCommand(ApiCommand):
@@ -42,6 +43,7 @@ class ZeroCommand(ApiCommand):
     mat_dens: float = 19320.0
     z_ratio: float = 1.0
     t_start_source: str = "manual"
+    material: str = ""
 
 @dataclass
 class SetReferenceParamsCommand(ApiCommand):
@@ -50,6 +52,7 @@ class SetReferenceParamsCommand(ApiCommand):
     mat_dens: float = 19320.0
     z_ratio: float = 1.0
     t_start_source: str = "manual"
+    material: str = ""
 
 @dataclass
 class StopMeasurementCommand(ApiCommand):

@@ -20,6 +20,8 @@ import sys
 import threading
 import time
 from contextlib import asynccontextmanager
+from dataclasses import asdict
+from datetime import datetime, timezone
 
 import app
 import uvicorn
@@ -31,7 +33,9 @@ from domain.calibration_recorder import CalibrationRecorder
 from domain.calibration_sequence import CalibrationSequence
 from domain import clock_correction as clk
 from domain import system_clock
-from domain.crystal import CrystalManager, CrystalProfile, sanitize_name
+from domain.crystal import (CrystalManager, CrystalProfile, areal_mass_ng_cm2, deposit_summary,
+                            profile_from_dict, sanitize_name)
+from domain import materials as mat
 from domain.qcm_interface import OUTPUT_GAIN_MAX, WINDOW_SIZE, is_parked
 from domain.run_logger import MIN_FREE_BYTES, RUNS_DIR, part_number, run_base
 from domain.sweep_logger import SWEEPS_DIR
@@ -177,6 +181,7 @@ _SETTING_KEYS = frozenset({
     "auto_relock", "temp_hold", "freq_tracking", "freq_track_interval", "measurement_mode",
     "prune_old_runs", "trim_current_run",
     "active_crystal", "ambient_temp", "t_start_source", "mat_dens", "z_ratio",
+    "material", "zmatch",
     "target_thickness", "rate_window", "sample_rate", "publish_rate", "log_rate",
     "lock_aim", "lock_aim_temp", "clock_tempco", "clock_lag_s", "ref_gain",
     "opc_enabled", "opc_url", "opc_user", "opc_password", "opc_base_node",
@@ -272,8 +277,14 @@ DEFAULT_SETTINGS = {
     "trim_current_run": True,       # drop the oldest parts of the run in progress
     "ambient_temp": 23.0,           # degC, room temperature
     "t_start_source": "manual",     # T start from ambient_temp, "crystal", or a sensor key (T_START_SOURCES)
+    # The film: a material from the library (domain/materials.py) gives the
+    # density and the Z-ratio, scaled to the active crystal's quartz. mat_dens
+    # and z_ratio are what is in force, worked out from the material; they are
+    # used as they stand only with no material (film values set by hand).
+    "material": mat.DEFAULT_MATERIAL,
+    "zmatch": "table",              # "table": the material's Z-ratio; "off": z = 1 (period formula)
     "mat_dens": 19320.0,            # kg/m3, gold
-    "z_ratio": 1.0,                 # 1.0 = plain Sauerbrey, no Z-match
+    "z_ratio": 1.0,                 # Lu-Lewis z in force; 1.0 = no Z-match (period formula)
     "target_thickness": 0.0,        # nm, 0 = no target
     "rate_window": RATE_WINDOW,     # s of thickness the deposition rate is fitted over
     # Acquisition timing (domain/acquisition.py): the worker samples at
@@ -427,6 +438,13 @@ class RestServer:
         # the reference subtracted whole as before the register existed. Not
         # in DEFAULT_SETTINGS, like the clock correction.
         self._ref_gain: float | None = None
+        # Film materials (domain/materials.py): the built-ins and this box's own.
+        # The selected one sets mat_dens and z_ratio (see _resolve_material).
+        self._materials = mat.MaterialLibrary()
+        # Which crystal each deposit id is being logged into, and the ids a
+        # calibration sequence started (not film; never logged). See _record_deposit.
+        self._deposit_crystal: dict[str, str] = {}
+        self._deposit_skip: set[str] = set()
         # Oscillator settings, output mode, lock-detect conditions, auto re-lock
         # and the per-run measurement parameters all start at DEFAULT_SETTINGS;
         # _load_settings then overrides whatever this box has saved. The
@@ -501,6 +519,8 @@ class RestServer:
             "t_start_source": self._t_start_source,
             "mat_dens":       self._mat_dens,
             "z_ratio":        self._z_ratio,
+            "material":       self._material,
+            "zmatch":         self._zmatch,
             "target_thickness": self._target_thickness,
             "rate_window":    self._rate_window,
             "sample_rate":    self._sample_rate,
@@ -569,6 +589,10 @@ class RestServer:
             self._mat_dens = float(d["mat_dens"])
         if "z_ratio" in d:
             self._z_ratio = float(d["z_ratio"])
+        if "material" in d:
+            self._material = str(d["material"] or "")
+        if d.get("zmatch") in mat.ZMATCH_MODES:
+            self._zmatch = d["zmatch"]
         if "target_thickness" in d:
             self._target_thickness = float(d["target_thickness"])
         if "rate_window" in d:
@@ -591,6 +615,12 @@ class RestServer:
             return
 
         self._apply_settings(d)
+        if "material" not in d:
+            # Saved before the material library: the film values stand as they
+            # were set, rather than turning into the default material's.
+            self._material = ""
+            print(f"[Settings] No film material saved: keeping {self._mat_dens:g} kg/m3, "
+                  f"z {self._z_ratio:g} as set; choose one under Settings -> Material")
 
         # Restore the OPC connection parameters. WagoClient is constructed — and
         # has usually already auto-connected using its compiled-in defaults —
@@ -684,6 +714,7 @@ class RestServer:
             "t_start_source": self._t_start_source,
             "mat_dens":       self._mat_dens,
             "z_ratio":        self._z_ratio,
+            "material":       self._material,
             # Aimed here, like GET LOCK, so a PLC lock lands on the same mode.
             # Quietly: the PLC's start reads these too, and locks nothing.
             **dict(zip(("lock_freq_mass", "lock_freq_temp"), self._lock_starts(announce=False))),
@@ -692,7 +723,140 @@ class RestServer:
     def _reference_defaults(self) -> dict:
         """The stored measurement parameters a reference is taken with."""
         return {"ambient_temp": self._ambient_temp, "mat_dens": self._mat_dens,
-                "z_ratio": self._z_ratio, "t_start_source": self._t_start_source}
+                "z_ratio": self._z_ratio, "t_start_source": self._t_start_source,
+                "material": self._material}
+
+    # --------------------------------------------------
+    # Film material
+    # --------------------------------------------------
+
+    def _crystal_quartz(self, profile: CrystalProfile | None = None) -> dict:
+        """The quartz impedance of a crystal (the active one by default), from
+        its profile's Sauerbrey constant: Z_q = 2 |mass_sensitivity| f^2, at the
+        virgin frequency (the lock frequency, or 6 MHz, when that is 0). scale
+        is Z_q over AT-cut quartz's, what a table Z-ratio is multiplied by; None
+        when the profile gives nothing plausible, and the table value is then
+        used as it stands."""
+        if profile is None:
+            profile = self._crystals.load(self._active_crystal) if self._active_crystal else None
+        if profile is None:
+            profile = CrystalProfile(name="")
+        f_ref = next((f for f in (profile.freq_virgin, profile.freq_mass) if f and f > 0), 6.0e6)
+        scale = mat.quartz_scale(profile.mass_sensitivity, f_ref)
+        if scale is not None and not 0.5 <= scale <= 2.0:
+            scale = None   # a mass sensitivity no quartz cut has
+        return {"crystal": profile.name or None, "scale": scale,
+                "zq": scale * mat.ZQ_AT if scale else None, "zq_at": mat.ZQ_AT,
+                "mass_sensitivity": profile.mass_sensitivity, "f_ref": f_ref}
+
+    def _resolve_material(self):
+        """Set mat_dens and z_ratio from the selected material, Z-match mode and
+        active crystal. With no material (film values set by hand) they stand."""
+        if not self._material:
+            return
+        m = self._materials.get(self._material)
+        if m is None:
+            print(f"[Material] '{self._material}' is not in the library; keeping "
+                  f"{self._mat_dens:g} kg/m3, z {self._z_ratio:g} as film values set by hand")
+            self._material = ""
+            return
+        self._material = m.name   # the library's spelling
+        self._mat_dens = m.density
+        self._z_ratio = mat.effective_z(m.z_ratio, self._crystal_quartz()["scale"], self._zmatch)
+
+    def _push_reference_params(self):
+        """Re-derive the film values and send them for the next reference.
+        The reference in force keeps the values it was taken with: ZERO."""
+        self._resolve_material()
+        self.command_queue.put(SetReferenceParamsCommand(**self._reference_defaults()))
+
+    def _material_state(self) -> dict:
+        quartz = self._crystal_quartz()
+        selected = self._materials.get(self._material)
+        return {
+            "materials": self._materials.as_dicts(),
+            "selected": self._material,
+            "zmatch": self._zmatch,
+            "zmatch_modes": list(mat.ZMATCH_MODES),
+            "z_table": selected.z_ratio if selected else None,
+            "in_force": {"mat_dens": self._mat_dens, "z_ratio": self._z_ratio},
+            "quartz": quartz,
+            "limits": {"density": list(mat.DENSITY_RANGE), "z_ratio": list(mat.Z_RANGE),
+                       "name_max": mat.NAME_MAX},
+        }
+
+    def _set_film(self, material: str | None, mat_dens: float | None = None,
+                  z_ratio: float | None = None, zmatch: str | None = None):
+        """Change the film parameters (None leaves each as it is). A material
+        sets density and z; mat_dens or z_ratio given as well, and different from
+        what the material gives, make them film values set by hand. Raises
+        HTTPException for an unknown material or mode."""
+        if zmatch is not None:
+            if zmatch not in mat.ZMATCH_MODES:
+                raise HTTPException(400, f"zmatch must be one of {', '.join(mat.ZMATCH_MODES)}")
+            self._zmatch = zmatch
+        if material is not None:
+            if material and self._materials.get(material) is None:
+                raise HTTPException(400, f"no material called '{material}' in the library")
+            self._material = material
+        self._resolve_material()
+        manual = {}
+        if mat_dens is not None and not math.isclose(mat_dens, self._mat_dens, rel_tol=1e-9):
+            manual["mat_dens"] = mat_dens
+        if z_ratio is not None and not math.isclose(z_ratio, self._z_ratio, rel_tol=1e-9):
+            manual["z_ratio"] = z_ratio
+        if manual:
+            self._material = ""
+            self._mat_dens = manual.get("mat_dens", self._mat_dens)
+            self._z_ratio = manual.get("z_ratio", self._z_ratio)
+
+    # --------------------------------------------------
+    # Material log (deposits on each crystal)
+    # --------------------------------------------------
+
+    @staticmethod
+    def _iso(ts) -> str | None:
+        try:
+            return datetime.fromtimestamp(float(ts), timezone.utc).isoformat(timespec="seconds")
+        except (TypeError, ValueError, OverflowError, OSError):
+            return None
+
+    def _record_deposit(self, msg: dict):
+        """Write a DepositEvent into a crystal's material log: the crystal that
+        was active when the deposit was first reported, so a profile switched
+        mid-run does not split it. A deposit first reported while a calibration
+        sequence runs is temperature steps, not film, and is never logged."""
+        dep_id = msg.get("id")
+        if not dep_id or dep_id in self._deposit_skip:
+            return
+        crystal = self._deposit_crystal.get(dep_id)
+        if crystal is None:
+            if self._sequence.state == "running":
+                self._deposit_skip.add(dep_id)
+                print(f"[Material log] Not logging the calibration sequence's reference {dep_id}")
+                return
+            crystal = self._active_crystal
+            if not crystal:
+                return
+            self._deposit_crystal[dep_id] = crystal
+        entry = {
+            "id": dep_id, "source": "run", "material": msg.get("material") or "",
+            "density": msg.get("mat_dens"), "z_ratio": msg.get("z_ratio"),
+            "start": self._iso(msg.get("start")), "end": self._iso(msg.get("end")),
+            "thickness_nm": msg.get("thickness_nm"),
+            "areal_mass_ng_cm2": areal_mass_ng_cm2(msg.get("thickness_nm"), msg.get("mat_dens")),
+            "f_start": msg.get("f_start"), "f_end": msg.get("f_end"),
+            "compensated": bool(msg.get("compensated")), "open": bool(msg.get("open")),
+            "runs": [run_base(self._current_run)] if self._recording and self._current_run else [],
+            "note": "",
+        }
+        try:
+            if self._crystals.record_deposit(crystal, entry) is None:
+                print(f"[Material log] Crystal '{crystal}' is gone; deposit {dep_id} not logged")
+        except Exception as e:
+            print(f"[Material log] Could not write deposit {dep_id} to '{crystal}': {e}")
+        if not msg.get("open"):
+            self._deposit_crystal.pop(dep_id, None)
 
     def _set_target_thickness(self, value: float):
         """Push a new target to the worker (which owns the comparison) and cache
@@ -787,10 +951,12 @@ class RestServer:
         self._lock_freq_mass = msg["freq_mass"]
         self._lock_freq_temp = msg["freq_temp"]
         if self._active_crystal:
-            profile = self._crystals.load(self._active_crystal)
+            with self._crystals.lock:
+                profile = self._crystals.load(self._active_crystal)
+                if profile:
+                    profile.freq_mass, profile.freq_temp = msg["freq_mass"], msg["freq_temp"]
+                    self._crystals.save(profile)
             if profile:
-                profile.freq_mass, profile.freq_temp = msg["freq_mass"], msg["freq_temp"]
-                self._crystals.save(profile)
                 print(f"[AutoConfig] Saved fM {msg['freq_mass']:.1f} Hz, fT {msg['freq_temp']:.1f} Hz "
                       f"into crystal '{self._active_crystal}'")
 
@@ -869,7 +1035,7 @@ class RestServer:
         self.command_queue.put(SetTargetThicknessCommand(self._target_thickness))
         self.command_queue.put(SetRateWindowCommand(self._rate_window))
         self.command_queue.put(SetAcquisitionCommand(self._sample_rate, self._publish_rate, self._log_rate))
-        self.command_queue.put(SetReferenceParamsCommand(**self._reference_defaults()))
+        self._push_reference_params()   # film values from the material, for the active crystal
 
         # Apply the active crystal's coefficients + lock frequencies, if any.
         if self._active_crystal:
@@ -1031,17 +1197,21 @@ class RestServer:
                         self._recording = False  # the worker closes the log when a run ends
                         if self._measurement_start_time is not None and self._active_crystal:
                             elapsed_h = (time.time() - self._measurement_start_time) / 3600
-                            profile = self._crystals.load(self._active_crystal)
-                            if profile:
-                                profile.hours_active    += elapsed_h
-                                profile.total_deposited += self._session_thickness
-                                self._crystals.save(profile)
+                            with self._crystals.lock:
+                                profile = self._crystals.load(self._active_crystal)
+                                if profile:
+                                    profile.hours_active    += elapsed_h
+                                    profile.total_deposited += self._session_thickness
+                                    self._crystals.save(profile)
                         self._measurement_start_time = None
 
                 elif msg.get("type") == "MeasurementEvent":
                     thickness = msg.get("calculated_thickness")
                     if thickness is not None:
                         self._session_thickness = max(self._session_thickness, float(thickness or 0))
+
+                elif msg.get("type") == "DepositEvent":
+                    self._record_deposit(msg)
 
                 elif msg.get("type") == "TargetReachedEvent":
                     self._target_reached = bool(msg.get("reached"))
@@ -1209,17 +1379,17 @@ class RestServer:
 
         # ---- Measurement control ----
 
-        def _reference_params(ambient_temp, mat_dens, z_ratio, t_start_source) -> dict:
+        def _reference_params(ambient_temp, mat_dens, z_ratio, t_start_source, material=None,
+                              zmatch=None) -> dict:
             """The parameters a reference is taken with: those given, the stored
             ones otherwise. Given ones are remembered (OPC-triggered starts and
-            automatic references reuse them) and persisted."""
+            automatic references reuse them) and persisted. A material sets the
+            density and z; mat_dens or z_ratio that differ from it make them
+            film values set by hand (see _set_film)."""
             self._set_t_start_source(t_start_source)
             if ambient_temp is not None:
                 self._ambient_temp = ambient_temp
-            if mat_dens is not None:
-                self._mat_dens = mat_dens
-            if z_ratio is not None:
-                self._z_ratio = z_ratio
+            self._set_film(material, mat_dens, z_ratio, zmatch)
             self._save_settings()
             self.command_queue.put(SetReferenceParamsCommand(**self._reference_defaults()))
             return self._reference_defaults()
@@ -1227,17 +1397,21 @@ class RestServer:
         @app.post("/measurement/start")
         def start_measurement(ambient_temp: float | None = None, mat_dens: float | None = None,
                               z_ratio: float | None = None, t_start_source: str | None = None,
-                              zero: bool = False):
+                              zero: bool = False, material: str | None = None,
+                              zmatch: str | None = None):
             """Start logging. The sensor measures whenever the mass mode is
             locked; this opens the run log. zero=true zeroes the thickness first
-            (what the PLC's start does), with the parameters given or stored."""
-            params = _reference_params(ambient_temp, mat_dens, z_ratio, t_start_source)
+            (what the PLC's start does), with the parameters given or stored.
+            `material` is a library name (GET /materials), `zmatch` "table" or
+            "off"."""
+            params = _reference_params(ambient_temp, mat_dens, z_ratio, t_start_source, material, zmatch)
             self.command_queue.put(StartMeasurementCommand(**params, zero=zero))
             return {"status": "ok"}
 
         @app.post("/measurement/zero")
         def zero_measurement(ambient_temp: float | None = None, mat_dens: float | None = None,
-                             z_ratio: float | None = None, t_start_source: str | None = None):
+                             z_ratio: float | None = None, t_start_source: str | None = None,
+                             material: str | None = None, zmatch: str | None = None):
             """Zero the thickness: take a new reference here, with these (or the
             stored) film parameters. Needs the mass mode locked; compensated if
             the temp mode is locked too. The temperature carries on as measured;
@@ -1246,7 +1420,7 @@ class RestServer:
             coefficients), or when the T start source (or, for "manual", the
             ambient temperature) differs from the one the temperature started
             from."""
-            params = _reference_params(ambient_temp, mat_dens, z_ratio, t_start_source)
+            params = _reference_params(ambient_temp, mat_dens, z_ratio, t_start_source, material, zmatch)
             self.command_queue.put(ZeroCommand(**params))
             return {"status": "ok"}
 
@@ -1529,20 +1703,75 @@ class RestServer:
             return {"status": "ok"}
 
         @app.post("/settings/measurement_params")
-        def set_measurement_params(ambient_temp: float, mat_dens: float, z_ratio: float,
+        def set_measurement_params(ambient_temp: float, mat_dens: float | None = None,
+                                   z_ratio: float | None = None,
                                    target_thickness: float | None = None,
-                                   t_start_source: str | None = None):
+                                   t_start_source: str | None = None,
+                                   material: str | None = None, zmatch: str | None = None):
             # Film/run parameters shown in the settings panel. /measurement/start
             # also captures these from the live form; persisting them on APPLY too
             # means an edit survives a restart even with no measurement in between.
+            # Film values left out keep the stored ones (see _set_film).
             self._set_t_start_source(t_start_source)
-            self._ambient_temp, self._mat_dens, self._z_ratio = ambient_temp, mat_dens, z_ratio
+            self._ambient_temp = ambient_temp
+            self._set_film(material, mat_dens, z_ratio, zmatch)
             if target_thickness is not None:
                 self._set_target_thickness(target_thickness)
             self._save_settings()
             # Automatic references (before any ZERO) take these from now on.
             self.command_queue.put(SetReferenceParamsCommand(**self._reference_defaults()))
             return {"status": "ok"}
+
+        # ---- Film materials ----
+
+        @app.get("/materials")
+        def get_materials():
+            """The material library (built-ins and this box's own), the material
+            and Z-match mode selected, the film values in force for the next
+            reference, and the active crystal's quartz impedance the table
+            Z-ratios are scaled with (domain/materials.py)."""
+            return self._material_state()
+
+        @app.post("/settings/material")
+        def set_material(name: str, zmatch: str | None = None):
+            """Select the film material (a library name) and, optionally, the
+            Z-match mode: "table" (the material's Z-ratio, scaled to the active
+            crystal's cut) or "off" (z = 1, the period formula). Applies to the
+            next reference: ZERO, or a start that zeroes."""
+            self._set_film(name, zmatch=zmatch)
+            self._save_settings()
+            self.command_queue.put(SetReferenceParamsCommand(**self._reference_defaults()))
+            return self._material_state()
+
+        @app.post("/materials/custom")
+        def save_custom_material(name: str, density: float, z_ratio: float):
+            """Add a material of your own, or change one: density in kg/m3 and the
+            Z-ratio as tables give it (against AT-cut quartz). Built-ins cannot
+            be changed. The selected material takes the new values at once, for
+            the next reference."""
+            try:
+                m = self._materials.save_custom(name, density, z_ratio)
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            except OSError as e:
+                raise HTTPException(500, f"could not save the material library: {e}")
+            if m.name == self._material:
+                self._push_reference_params()
+                self._save_settings()
+            return self._material_state()
+
+        @app.delete("/materials/custom/{name}")
+        def delete_custom_material(name: str):
+            """Delete one of your materials. The selected one cannot go: select
+            another first. Entries already in crystal logs keep their values."""
+            if name == self._material:
+                raise HTTPException(409, f"{name} is the selected material: select another first")
+            try:
+                if not self._materials.delete_custom(name):
+                    raise HTTPException(404, f"no custom material called '{name}'")
+            except OSError as e:
+                raise HTTPException(500, f"could not save the material library: {e}")
+            return self._material_state()
 
         @app.post("/settings/target_thickness")
         def set_target_thickness(value: float):
@@ -1627,6 +1856,8 @@ class RestServer:
                     "t_start_source":   self._t_start_source,
                     "mat_dens":         self._mat_dens,
                     "z_ratio":          self._z_ratio,
+                    "material":         self._material,
+                    "zmatch":           self._zmatch,
                     "target_thickness": self._target_thickness,
                     "rate_window":      self._rate_window,
                 },
@@ -1689,10 +1920,16 @@ class RestServer:
                 data = json.loads(raw)
             except Exception:
                 raise HTTPException(400, "Invalid JSON")
+            if not isinstance(data, dict):
+                raise HTTPException(400, "Invalid crystal profile")
             data["name"] = name
-            valid = {k: data[k] for k in CrystalProfile.__dataclass_fields__ if k in data}
-            profile = CrystalProfile(**valid)
+            try:
+                profile = profile_from_dict(data)
+            except TypeError as e:
+                raise HTTPException(400, f"Invalid crystal profile: {e}")
             self._crystals.save(profile)
+            if name == self._active_crystal:
+                self._push_reference_params()   # its quartz may have changed
             return {"status": "ok", "name": name}
 
         @app.get("/crystals/{name}")
@@ -1700,8 +1937,80 @@ class RestServer:
             profile = self._crystals.load(name)
             if not profile:
                 raise HTTPException(404, "Crystal not found")
-            from dataclasses import asdict
             return asdict(profile)
+
+        # ---- Material log: what has been deposited on each crystal ----
+
+        @app.get("/crystals/{name}/deposits")
+        def get_deposits(name: str):
+            """A crystal's material log, oldest first, with totals per material
+            and per layer (consecutive deposits of one material), the frequency
+            shift the logged deposits account for, and the crystal's quartz
+            scale (what a table Z-ratio is multiplied by on it)."""
+            profile = self._crystals.load(name)
+            if not profile:
+                raise HTTPException(404, "Crystal not found")
+            deposits = sorted(profile.deposits, key=lambda d: d.get("start") or "")
+            return {"crystal": name, "active": name == self._active_crystal,
+                    "deposits": deposits, "summary": deposit_summary(deposits),
+                    "freq_mass": profile.freq_mass, "freq_virgin": profile.freq_virgin,
+                    "quartz": self._crystal_quartz(profile)}
+
+        @app.post("/crystals/{name}/deposits")
+        def add_deposit(name: str, material: str, thickness_nm: float,
+                        date: str | None = None, note: str = ""):
+            """Add a deposit by hand, e.g. one made before the log existed:
+            `material` from the library, `thickness_nm` of film on the crystal,
+            `date` as ISO 8601 (default now). Its density and Z-ratio are the
+            material's, the Z-ratio scaled to this crystal and the Z-match mode."""
+            profile = self._crystals.load(name)
+            if not profile:
+                raise HTTPException(404, "Crystal not found")
+            m = self._materials.get(material)
+            if m is None:
+                raise HTTPException(400, f"no material called '{material}' in the library")
+            if not math.isfinite(thickness_nm) or abs(thickness_nm) > 1e6:
+                raise HTTPException(400, "thickness_nm must be a number of nm")
+            when = datetime.now(timezone.utc)
+            if date:
+                try:
+                    when = datetime.fromisoformat(date.strip().replace("Z", "+00:00"))
+                except ValueError:
+                    raise HTTPException(400, "date must be ISO 8601, e.g. 2026-03-14 or 2026-03-14T10:30")
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=timezone.utc)
+            stamp = when.isoformat(timespec="seconds")
+            entry = {
+                "id": "m" + str(int(time.time() * 1000)), "source": "manual", "material": m.name,
+                "density": m.density,
+                "z_ratio": mat.effective_z(m.z_ratio, self._crystal_quartz(profile)["scale"], self._zmatch),
+                "start": stamp, "end": stamp, "thickness_nm": float(thickness_nm),
+                "areal_mass_ng_cm2": areal_mass_ng_cm2(thickness_nm, m.density),
+                "f_start": None, "f_end": None, "compensated": None, "open": False,
+                "runs": [], "note": str(note)[:200],
+            }
+            self._crystals.record_deposit(name, entry)
+            return get_deposits(name)
+
+        @app.delete("/crystals/{name}/deposits/{deposit_id}")
+        def delete_deposit(name: str, deposit_id: str):
+            """Remove one entry from a crystal's material log."""
+            done = self._crystals.delete_deposit(name, deposit_id)
+            if done is None:
+                raise HTTPException(404, "Crystal not found")
+            if not done:
+                raise HTTPException(404, "No such entry in this crystal's log")
+            self._deposit_crystal.pop(deposit_id, None)
+            return get_deposits(name)
+
+        @app.delete("/crystals/{name}/deposits")
+        def clear_deposits(name: str):
+            """Empty a crystal's material log (e.g. after cleaning the crystal)."""
+            if self._crystals.clear_deposits(name) is None:
+                raise HTTPException(404, "Crystal not found")
+            for k in [k for k, v in self._deposit_crystal.items() if v == name]:
+                del self._deposit_crystal[k]
+            return get_deposits(name)
 
         @app.post("/crystals")
         def create_crystal(name: str):
@@ -1743,9 +2052,14 @@ class RestServer:
             profile.mass_sensitivity = mass_sensitivity
             profile.sens_area = sens_area
             profile.tooling_ratio = tooling_ratio
-            self._crystals.save(profile)
+            with self._crystals.lock:   # a deposit landing meanwhile is kept
+                stored = self._crystals.load(name)
+                if stored:
+                    profile.deposits = stored.deposits
+                self._crystals.save(profile)
             self._apply_crystal(profile)
             self._active_crystal = name
+            self._push_reference_params()   # the Z-ratio follows the crystal's cut
             self._save_settings()
             return {"status": "ok"}
 
@@ -1756,20 +2070,22 @@ class RestServer:
                 raise HTTPException(404, "Crystal not found")
             self._apply_crystal(profile)
             self._active_crystal = name
+            self._push_reference_params()   # the Z-ratio follows the crystal's cut
             self._save_settings()
             return {"status": "ok"}
 
         @app.post("/crystals/{name}/save_current")
         def save_current_to_crystal(name: str):
-            profile = self._crystals.load(name)
-            if not profile:
-                raise HTTPException(404, "Crystal not found")
-            profile.freq_mass = self._lock_freq_mass
-            profile.freq_temp = self._lock_freq_temp
-            if self._coefficients:
-                for k in ("fM_0","fM_1","fM_2","fM_3","fT_0","fT_1","fT_2","fT_3"):
-                    setattr(profile, k, self._coefficients.get(k, 0))
-            self._crystals.save(profile)
+            with self._crystals.lock:   # not between a deposit's load and save
+                profile = self._crystals.load(name)
+                if not profile:
+                    raise HTTPException(404, "Crystal not found")
+                profile.freq_mass = self._lock_freq_mass
+                profile.freq_temp = self._lock_freq_temp
+                if self._coefficients:
+                    for k in ("fM_0","fM_1","fM_2","fM_3","fT_0","fT_1","fT_2","fT_3"):
+                        setattr(profile, k, self._coefficients.get(k, 0))
+                self._crystals.save(profile)
             return {"status": "ok"}
 
         @app.delete("/crystals/{name}")
@@ -1778,6 +2094,7 @@ class RestServer:
                 raise HTTPException(404, "Crystal not found")
             if self._active_crystal == name:
                 self._active_crystal = None
+                self._push_reference_params()
                 self._save_settings()
             return {"status": "ok"}
 

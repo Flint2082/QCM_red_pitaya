@@ -34,6 +34,13 @@ What it does, per session:
   * continuous: one cubic per leg (the longest heating and cooling runs of
     points, >= 20 °C each) plus a shared ramp-rate term, fitted to every 1 s
     sample of both legs; the branch gap at 30/40/50 °C and the rate term.
+- Residual cubic: a cubic in the crystal's temperature fitted to the continuous
+  residual on the settled stretches (|dT/dt| < 0.1 °C/min over 60 s), alone and
+  with a linear drift term. A smooth shape that the points missed shows up as a
+  large cubic and a large drop in rms. Hysteresis, drift and transients are what
+  a cubic cannot take out. The coefficients are a ready correction: fM_i += c_i
+  and fT_i += rho*c_i (i = 1..3), which leaves fT - rho*fM, and so the
+  thermometer, unchanged.
 - Curves: dfM(T) and dfT(T) relative to 25 °C on a 5 °C grid inside the points'
   range, for comparing crystals by curve rather than by coefficients.
 - Checks: the stored profile against the refit, the B-mode against the
@@ -87,6 +94,8 @@ END_MARGIN_S = 10.0          # stop this far before the next move shows in fT
 MAX_DRIFT_HZ_MIN = 5.0       # a derived point's fT drift limit (the loosest recorder setting used)
 QUIET_MIN_S = 45.0           # a quiet stretch shorter than this is an overshoot turning, not a plateau
 EDGE_TOL_C = 1.0             # plateau temperatures sit up to ~0.7 degC off the setpoint
+RESID_SETTLED_C_MIN = 0.1    # residual cubic: |dT/dt| below this counts as settled (0.05 and 0.2 agree)
+RESID_SMOOTH_S = 60          # ... dT/dt from a running mean over this many 1 s samples
 COLS = ("timestamp_s", "freq_mass_hz", "freq_temp_hz", "pt100_c", "zynq_die_c", "amp_mass", "amp_temp",
         "lock_mass", "lock_temp")
 
@@ -431,6 +440,10 @@ def analyse(sdir, tempco, lag, points_mode, plot, refit_t_start="pt100", refit_r
     else:
         notes.append("no heating and cooling leg of >= 20 degC: no branch fit")
 
+    rcub, _, _ = residual_cubic(t, Tc, rc, span, T.min(), T.max(), prof["fT"][3] / prof["fM"][3])
+    if rcub is None:
+        notes.append("fewer than 100 settled seconds: no residual cubic")
+
     # curves relative to 25 degC
     grid = np.arange(math.ceil(T.min() / GRID_STEP) * GRID_STEP, math.floor(T.max() / GRID_STEP) * GRID_STEP + 0.1,
                      GRID_STEP)
@@ -503,7 +516,7 @@ def analyse(sdir, tempco, lag, points_mode, plot, refit_t_start="pt100", refit_r
         "hysteresis_points_hz": {"crystal": hc_cx, "pt100_only": hc_pt, "heating_ids": [P[i].get("id", round(T[i], 1)) for i in H],
                                  "cooling_ids": [P[i].get("id", round(T[i], 1)) for i in C]},
         "hysteresis_gap_hz": gaps, "rate_term_hz_per_c_per_min": rate_coef, "max_rate_c_per_min": max_rate,
-        "branch_rms_hz": branch_rms, "continuous": cont,
+        "branch_rms_hz": branch_rms, "continuous": cont, "residual_cubic": rcub,
         "ref25_spread_hz": ref_spread, "max_fM_drift_hz_min": max(drift_fM) if drift_fM else None,
         "max_fT_drift_hz_min": max(drift_fT) if drift_fT else None,
         "recorded_vs_derived": ({"n": len(match), "max_dfM_hz": float(max(abs(m[0]) for m in match)),
@@ -525,6 +538,42 @@ def analyse(sdir, tempco, lag, points_mode, plot, refit_t_start="pt100", refit_r
         if refit:
             draw_refit(sdir, s, keep)
     return s, None
+
+
+def residual_cubic(t, Tc, rc, span, T_lo, T_hi, rho):
+    """Cubic in the crystal's temperature Tc fitted to the continuous residual rc
+    on the settled 1 s samples inside span. The residual's mean is removed first:
+    a constant is only the reference. Also fitted with a linear drift term, since
+    a run's time order follows its temperature order. The cubic is evaluated over
+    the points' range (T_lo..T_hi) for its peak-to-peak.
+    Returns (summary or None, settled mask, coefficients in powers of Tc - 40)."""
+    ok = span & np.isfinite(Tc) & np.isfinite(rc)
+    with np.errstate(invalid="ignore"):
+        rate = np.gradient(smooth(Tc, RESID_SMOOTH_S), t) * 60.0
+        settled = ok & np.isfinite(rate) & (np.abs(rate) < RESID_SETTLED_C_MIN)
+    if settled.sum() < 100:
+        return None, settled, None
+    x = Tc[settled] - 40.0
+    y = rc[settled] - np.mean(rc[settled])
+    h = (t[settled] - t[settled][0]) / 3600.0
+    V = np.column_stack([x ** 3, x ** 2, x, np.ones_like(x)])
+    c, *_ = np.linalg.lstsq(V, y, rcond=None)
+    cd, *_ = np.linalg.lstsq(np.column_stack([V, h]), y, rcond=None)
+    Tg = np.linspace(T_lo, T_hi, 201)
+    cub, cubd = np.polyval(c, Tg - 40.0), np.polyval(cd[:4], Tg - 40.0)
+    plain = np.polyfit(Tg, cub, 3)          # the same cubic in powers of T
+    out = {
+        "settled_c_per_min": RESID_SETTLED_C_MIN, "settled_frac": float(settled.sum() / max(ok.sum(), 1)),
+        "n_settled_s": int(settled.sum()),
+        "rms_hz": float(np.std(y)), "rms_after_cubic_hz": float(np.std(y - V @ c)),
+        "cubic_p2p_hz": float(np.ptp(cub)),
+        "rms_after_cubic_drift_hz": float(np.std(y - np.column_stack([V, h]) @ cd)),
+        "drift_hz_per_h": float(cd[4]), "cubic_with_drift_p2p_hz": float(np.ptp(cubd)),
+        "cubic_in_T_minus_40": [float(v) for v in c],
+        "correction": {f"fM_{k}": float(plain[3 - k]) for k in (1, 2, 3)} |
+                      {f"fT_{k}": float(rho * plain[3 - k]) for k in (1, 2, 3)},
+    }
+    return out, settled, c
 
 
 def draw(sdir, s, t, Tc, rc, mH, mC, P, Tx, r, d):
@@ -809,6 +858,10 @@ SUMMARY_COLS = [
     ("uncomp_p2p_nm", ("refit", "thickness_uncomp_p2p_nm")), ("comp_rms_nm", ("refit", "thickness_comp_rms_nm")),
     ("comp_p2p_nm", ("refit", "thickness_comp_p2p_nm")), ("suppression", ("refit", "suppression")),
     ("comp_p2p_hz", ("refit", "comp_freq_p2p_hz")), ("live_comp_rms_nm", ("refit", "live_thickness_comp_rms_nm")),
+    ("resid_settled_rms_hz", ("residual_cubic", "rms_hz")),
+    ("resid_after_cubic_hz", ("residual_cubic", "rms_after_cubic_hz")),
+    ("resid_cubic_p2p_hz", ("residual_cubic", "cubic_p2p_hz")),
+    ("resid_drift_hz_h", ("residual_cubic", "drift_hz_per_h")),
 ]
 
 
@@ -891,6 +944,11 @@ def main():
                   f"{fmt(rf['thickness_comp_p2p_nm']) or '-'} nm p2p / {fmt(rf['thickness_comp_rms_nm']) or '-'} nm rms "
                   f"({fmt(rf['comp_freq_p2p_hz']) or '-'} Hz p2p; {fmt(rf['suppression']) or '-'}x); as logged "
                   f"{fmt(rf['live_thickness_comp_p2p_nm']) or '-'} nm p2p")
+        rcub = s.get("residual_cubic")
+        if rcub:
+            print(f"  residual cubic over the settled {rcub['settled_frac']:.0%}: rms {rcub['rms_hz']:.2f} -> "
+                  f"{rcub['rms_after_cubic_hz']:.2f} Hz, cubic {rcub['cubic_p2p_hz']:.2f} Hz p2p; with drift "
+                  f"({rcub['drift_hz_per_h']:+.2f} Hz/h) {rcub['rms_after_cubic_drift_hz']:.2f} Hz")
         for n in s["notes"]:
             print(f"  note: {n}")
     summaries = []

@@ -1,0 +1,107 @@
+{
+ "settings": {
+  "pwm_freq": 100.0,
+  "kp": 45.3,
+  "ki": 0.5,
+  "kd": 1000.0,
+  "source": "pt100_crystal_d",
+  "max_output": 100.0,
+  "heat_dir": 0,
+  "setpoint": 25.0,
+  "t_min": 5.0,
+  "t_max": 75.0,
+  "at_amplitude": 30.0,
+  "at_hysteresis": 0.1,
+  "at_rule": "tyreus_luyben",
+  "i_band": 1.0
+ },
+ "status": {
+  "available": true,
+  "reason": null,
+  "enabled": false,
+  "mode": "off",
+  "fault": null,
+  "message": null,
+  "save_error": null,
+  "source": "pt100_crystal_d",
+  "source_name": "PT100 + crystal for D",
+  "temperature": 24.826171875,
+  "reading_problem": null,
+  "setpoint": 25.0,
+  "output": 0.0,
+  "p": 0.9732421874999999,
+  "i": 0.7569391869474202,
+  "d": -0.006341801064767599,
+  "crystal_d": {
+   "in_use": true,
+   "dropped": null,
+   "crystal": 7.297525925357678,
+   "scale": 0.6166086522958991
+  },
+  "d_on": "crystal",
+  "registers": {
+   "PWM_en": 0,
+   "PWM_thresh": 0,
+   "PWM_freq": 107,
+   "PWM_dir": 0
+  },
+  "autotune": null,
+  "last_tune": null,
+  "timestamp": 1795094450.5599687
+ },
+ "sources": {
+  "pt100": "PT100",
+  "pt100_crystal_d": "PT100 + crystal for D"
+ },
+ "rules": {
+  "tyreus_luyben": "Tyreus-Luyben (gentle)",
+  "no_overshoot": "Ziegler-Nichols, no overshoot",
+  "ziegler_nichols": "Ziegler-Nichols (fast)"
+ },
+ "limits": {
+  "pwm_freq": [
+   100.0,
+   100000.0
+  ],
+  "kp": [
+   0.0,
+   1000.0
+  ],
+  "ki": [
+   0.0,
+   100.0
+  ],
+  "kd": [
+   0.0,
+   100000.0
+  ],
+  "max_output": [
+   0.0,
+   100.0
+  ],
+  "setpoint": [
+   -20.0,
+   100.0
+  ],
+  "t_min": [
+   -20.0,
+   100.0
+  ],
+  "t_max": [
+   -20.0,
+   100.0
+  ],
+  "at_amplitude": [
+   1.0,
+   100.0
+  ],
+  "at_hysteresis": [
+   0.0,
+   5.0
+  ],
+  "i_band": [
+   0.0,
+   100.0
+  ]
+ }
+}

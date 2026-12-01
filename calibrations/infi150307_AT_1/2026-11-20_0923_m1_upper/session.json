@@ -1,0 +1,67 @@
+{
+ "crystal": "infi150307_AT_1",
+ "mount": 1,
+ "mode": "upper",
+ "holder": null,
+ "run": "qcm_run_2026-11-20_092332",
+ "start_utc": "2026-11-20T09:23:32+00:00",
+ "end_utc": "2026-11-20T11:24:53+00:00",
+ "log_rows": 72814,
+ "complete": true,
+ "points": {
+  "count": 13,
+  "ids": [
+   202,
+   203,
+   204,
+   205,
+   206,
+   207,
+   208,
+   209,
+   210,
+   211,
+   212,
+   213,
+   214
+  ],
+  "sources": [
+   "http://rp-f0ea58.local:8000/calibration"
+  ]
+ },
+ "events": [
+  {
+   "time": "2026-11-20T09:23:32+00:00",
+   "event": "RUN_START",
+   "detail": "T=24.8802 mat_dens=12020.0 z_ratio=1.0 mode=compensated T_source=carried from pt100"
+  },
+  {
+   "time": "2026-11-20T11:21:01+00:00",
+   "event": "ZERO",
+   "detail": "T=24.7354 T_source=pt100 mat_dens=12020.0 z_ratio=1.0 mode=compensated auto=False"
+  },
+  {
+   "time": "2026-11-20T11:24:53+00:00",
+   "event": "RUN_STOP",
+   "detail": ""
+  }
+ ],
+ "profile": "infi150307_AT_1_upper_B_mode",
+ "config": "taken from the Pitaya 0.6 h after the run ended",
+ "notes": [
+  "AT-cut crystal (the first AT in the archive). Temperature mode: the mode near 6568 kHz (-22 Hz/degC at 25 degC), called the upper B-mode by the user.",
+  "Mount number assumed (first archived seating); contact pressure not recorded.",
+  "tec.json and sequence.json are the copies taken 2.4 min after the run ended; the TEC gains were changed later (kp 48 -> 60)."
+ ],
+ "archived_utc": "2026-11-20T12:01:17+00:00",
+ "archive_tool": "v1.0.0-54-gbb0a630-dirty",
+ "files": {
+  "points.json": "127fd2e9765bc80cfe53c08078ee10df3344023486c96c891222a07e018112f5",
+  "profile.json": "abe4f4e39f0524b54359a150ed2f39a12175f2f5cb6b4cd0dac4f7e5e345d66d",
+  "run.csv.gz": "e74d191f467711afa730a7343a6d2ae626bf6741a0f9aa9403dfea38f26be3c3",
+  "sequence.json": "7e0e671368b83c3d16497436d9282d464f1a1d67c56b8e539545033df3e25b59",
+  "settings.json": "ce01ca53f6d09de9d0a6305f76a2e87dcfb185f728728297f863c482ae64672b",
+  "settings_at_start.json": "4988e782ec4f0a4d9511588d246be39da6381268239926bad99043e324fadfdf",
+  "tec.json": "73481459081df4d32dd700442b15ea690ba608c5fdaf2de06b3f925c2a689be9"
+ }
+}

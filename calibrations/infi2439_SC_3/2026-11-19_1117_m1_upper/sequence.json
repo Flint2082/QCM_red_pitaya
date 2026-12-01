@@ -1,0 +1,206 @@
+{
+ "config": {
+  "steps": [
+   {
+    "kind": "soak",
+    "setpoint": 60.0,
+    "minutes": 30.0,
+    "max_fm_drift": 0.02
+   },
+   {
+    "kind": "point",
+    "setpoint": 25.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 15.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 25.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 35.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 45.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 55.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 65.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 60.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 50.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 40.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 30.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 20.0
+   },
+   {
+    "kind": "point",
+    "setpoint": 25.0
+   }
+  ],
+  "timeout_min": 90.0,
+  "on_timeout": "skip",
+  "tolerance": 0.5,
+  "at_end": "off",
+  "reference": 25.0,
+  "clear_points": true,
+  "generator": {
+   "tmin": "15",
+   "tmax": "65",
+   "step": "5",
+   "pattern": "interleaved",
+   "reference": "25",
+   "anneal_t": "60",
+   "anneal_min": "30",
+   "breakin_drift": "0.02",
+   "refpoints": "1"
+  }
+ },
+ "status": {
+  "state": "done",
+  "message": "13 points in 122:24; TEC switched off",
+  "save_error": null,
+  "index": null,
+  "total": null,
+  "step": null,
+  "description": null,
+  "elapsed": null,
+  "started": 1795087028.558852,
+  "waiting": null,
+  "points": 13,
+  "history": [
+   {
+    "index": 4,
+    "step": {
+     "kind": "point",
+     "setpoint": 35.0
+    },
+    "outcome": "point taken",
+    "point": 179,
+    "start": 1795090535.3380759,
+    "end": 1795090911.362362
+   },
+   {
+    "index": 5,
+    "step": {
+     "kind": "point",
+     "setpoint": 45.0
+    },
+    "outcome": "point taken",
+    "point": 180,
+    "start": 1795090911.362362,
+    "end": 1795091290.471674
+   },
+   {
+    "index": 6,
+    "step": {
+     "kind": "point",
+     "setpoint": 55.0
+    },
+    "outcome": "point taken",
+    "point": 181,
+    "start": 1795091290.471674,
+    "end": 1795091667.4412196
+   },
+   {
+    "index": 7,
+    "step": {
+     "kind": "point",
+     "setpoint": 65.0
+    },
+    "outcome": "point taken",
+    "point": 182,
+    "start": 1795091667.4412196,
+    "end": 1795092093.6908906
+   },
+   {
+    "index": 8,
+    "step": {
+     "kind": "point",
+     "setpoint": 60.0
+    },
+    "outcome": "point taken",
+    "point": 183,
+    "start": 1795092093.6908906,
+    "end": 1795092391.2746427
+   },
+   {
+    "index": 9,
+    "step": {
+     "kind": "point",
+     "setpoint": 50.0
+    },
+    "outcome": "point taken",
+    "point": 184,
+    "start": 1795092391.2746427,
+    "end": 1795092730.0095856
+   },
+   {
+    "index": 10,
+    "step": {
+     "kind": "point",
+     "setpoint": 40.0
+    },
+    "outcome": "point taken",
+    "point": 185,
+    "start": 1795092730.0095856,
+    "end": 1795093110.0776837
+   },
+   {
+    "index": 11,
+    "step": {
+     "kind": "point",
+     "setpoint": 30.0
+    },
+    "outcome": "point taken",
+    "point": 186,
+    "start": 1795093110.0776837,
+    "end": 1795093562.4958522
+   },
+   {
+    "index": 12,
+    "step": {
+     "kind": "point",
+     "setpoint": 20.0
+    },
+    "outcome": "point taken",
+    "point": 187,
+    "start": 1795093562.4958522,
+    "end": 1795094083.3659167
+   },
+   {
+    "index": 13,
+    "step": {
+     "kind": "point",
+     "setpoint": 25.0
+    },
+    "outcome": "point taken",
+    "point": 188,
+    "start": 1795094083.3659167,
+    "end": 1795094372.8842597
+   }
+  ]
+ }
+}

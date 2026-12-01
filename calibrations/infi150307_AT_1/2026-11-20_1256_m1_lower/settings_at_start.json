@@ -1,0 +1,84 @@
+{
+ "acquisition": {
+  "log_rate": 10.0,
+  "publish_rate": 10.0,
+  "sample_rate": 100.0
+ },
+ "agc": {
+  "available": true,
+  "loop_gain": 0.2,
+  "max_step": 1.1,
+  "min_gain": 0.00390625
+ },
+ "auto_relock": false,
+ "clock_correction": {
+  "lag_s": 480.0,
+  "tempco_ppm_per_c": 0.25
+ },
+ "freq_tracking": {
+  "enabled": true,
+  "interval": 10.0
+ },
+ "lock_detect": {
+  "loss_samples": 20,
+  "min_samples": 40,
+  "phase_std": 0.1,
+  "phase_tolerance": 0.2,
+  "sample_limit": 0.30000000000000004,
+  "window": 120
+ },
+ "measurement": {
+  "ambient_temp": 29.8281,
+  "mat_dens": 12020.0,
+  "mode": "compensated",
+  "rate_window": 5.0,
+  "reference": "zero",
+  "t_start_source": "pt100",
+  "target_thickness": 0.0,
+  "z_ratio": 1.0
+ },
+ "oscillators": {
+  "1": {
+   "agc_enabled": false,
+   "int_gain": 1e-07,
+   "inverted": true,
+   "lpf_freq": 200.0,
+   "manual_gain": 0.25,
+   "output_gain": 0.25,
+   "phase_lock_target": -1.5707963267948966,
+   "target_amp": 1024.0
+  },
+  "2": {
+   "agc_enabled": false,
+   "int_gain": 1e-07,
+   "inverted": true,
+   "lpf_freq": 200.0,
+   "manual_gain": 0.25,
+   "output_gain": 0.25,
+   "phase_lock_target": -1.5707963267948966,
+   "target_amp": 1024.0
+  }
+ },
+ "parked": [],
+ "storage_reclaim": {
+  "prune_old_runs": true,
+  "trim_current_run": true
+ },
+ "temp_hold": true,
+ "version": {
+  "fpga": {
+   "bitstream_sha256": "41becb737534b7beda53636f1a4bd2972a4c56ad8ba151f6913f877cd240ef00",
+   "build_date": "2026-11-16T14:34:07",
+   "fabric_build_time": null,
+   "fpg": "qcm_rp_2026-11-16_1439.fpg"
+  },
+  "software": {
+   "commit": "2ebeb962a81c17643b66883f9205656aa3232365",
+   "commit_date": "2026-11-20T08:20:51+00:00",
+   "dirty": false,
+   "restart_needed": false,
+   "version": "v1.0.0-69-g2ebeb96"
+  }
+ },
+ "window_size": 4096
+}

@@ -47,3 +47,11 @@ Hardware/**/Project Outputs for */*
 calibrations/**/run.csv.gz
 calibrations/**/run_refit.csv.gz
 calibrations/**/*.tmp
+
+# Analysis folders: reports, figures and scripts are tracked; raw recordings
+# copied in for an analysis and simulator output are large and stay out of git,
+# like the calibration run logs
+Claude outputs/**/ws.jsonl.gz
+Claude outputs/**/monitor.log
+Claude outputs/**/qcm_run_*.csv
+Claude outputs/**/*.raw

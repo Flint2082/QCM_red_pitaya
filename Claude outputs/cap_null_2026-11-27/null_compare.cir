@@ -1,0 +1,89 @@
+* null_compare.cir - V2 front end: matched reference capacitor vs fixed
+* reference scaled in the FPGA. Open in LTspice (File > Open, *.cir) and run.
+*
+* Arms (all OPA656-like: GBW 230 MHz; the default UniversalOpAmp is 10 MHz,
+* which at 6 MHz makes each arm's phase depend on its noise gain):
+*   out_x  crystal arm: 3 m RG58 as a transmission line, crystal at the far end
+*   out_x0 the same arm without the motional branches (background only)
+*   out_m  reference arm with a matched capacitor  Cm_ref
+*   out_r  reference arm with a fixed 180 pF; rk = out_r * (k0 + k1*z^-D),
+*          the FPGA's IN2 weighting (z^-D = D ADC samples of 8 ns; Tz = D*8n),
+*          done with an ideal Laplace source - an op-amp scaler adds its own
+*          phase lag, which the FPGA's multiply does not have.
+* Signals to plot (each is what the PLL would see):
+*   V(d_ideal) = out_x - out_x0   perfect background removal
+*   V(d_match) = out_x - out_m    matched capacitor (today's trimmer)
+*   V(d_k)     = out_x - rk       fixed 180 pF + FPGA weighting
+* Success parameter = lock offset: the PLL locks where the phase of DELTA is
+* -90 deg (real part crosses zero). offset_match and offset_k (the .meas lines
+* at the bottom) are each variant's lock frequency minus that of d_ideal, in
+* Hz. Read them in View > SPICE Error Log. Target: 0 at both modes. Keep the
+* .ac window narrow (+-2 kHz) so WHEN finds the crossing at the mode.
+* Real gain only (null between the modes):    k0=1.35068  k1=0
+* Two taps, 5 samples apart (null at both):    k0=1.3448  k1=-0.13074  Tz=40n
+* Move the .ac window to the other mode with fc (fm or ft). Motional values
+* (Rm ~30 ohm, Q 114k/161k) put a 22 pF step at 0.55 Hz with this 3 m cable
+* and 0.70 Hz with 1.5 m; measured on the instrument: 0.6 Hz.
+*
+.param fc=fm
+.param k0=1.3448 k1=-0.13074 Tz=40n
+.param Cm_ref=359.856p
+.param fm=5.979Meg Qm=114k Rmm=30
+.param Lmm={Qm*Rmm/(2*pi*fm)} Cmm={1/(4*pi*pi*fm*fm*Lmm)}
+.param ft=6.569Meg Qt=161k Rmt=30
+.param Lmt={Qt*Rmt/(2*pi*ft)} Cmt={1/(4*pi*pi*ft*ft*Lmt)}
+*
+V1 drv 0 AC 1
+C7 vp drv 22u
+R6 9V vp 10k
+R7 vp 0 10k
+V2 9V 0 9
+*
+* crystal arm
+XU1 vp nx 9V 0 out_x level1 Avol=1Meg GBW=230Meg Vos=0 En=0 Enk=0 In=0 Ink=0 Rin=500Meg
+R1 out_x nx 390k
+C1 out_x nx 330p
+T1 nx 0 xt 0 Z0=50 Td=15.15n
+C0 xt 0 10p
+Rm1 xt m1 {Rmm}
+Lm1 m1 m2 {Lmm}
+Cm1 m2 0 {Cmm}
+Rm2 xt t1 {Rmt}
+Lm2 t1 t2 {Lmt}
+Cm2 t2 0 {Cmt}
+*
+* same arm, background only
+XU2 vp nx0 9V 0 out_x0 level1 Avol=1Meg GBW=230Meg Vos=0 En=0 Enk=0 In=0 Ink=0 Rin=500Meg
+R2 out_x0 nx0 390k
+C2 out_x0 nx0 330p
+T2 nx0 0 xt0 0 Z0=50 Td=15.15n
+C00 xt0 0 10p
+*
+* matched reference arm
+XU3 vp nm 9V 0 out_m level1 Avol=1Meg GBW=230Meg Vos=0 En=0 Enk=0 In=0 Ink=0 Rin=500Meg
+R3 out_m nm 390k
+C3 out_m nm 330p
+C9m nm 0 {Cm_ref}
+*
+* fixed reference arm + FPGA weighting
+XU4 vp nr 9V 0 out_r level1 Avol=1Meg GBW=230Meg Vos=0 En=0 Enk=0 In=0 Ink=0 Rin=500Meg
+R4 out_r nr 390k
+C4 out_r nr 330p
+C9r nr 0 180p
+E1 rk 0 out_r 0 Laplace=k0+k1*exp(-s*Tz)
+*
+B1 d_ideal 0 V=V(out_x)-V(out_x0)
+B2 d_match 0 V=V(out_x)-V(out_m)
+B3 d_k 0 V=V(out_x)-V(rk)
+*
+.ac lin 4001 {fc-2000} {fc+2000}
+.options meascplxfmt=cartesian numdgt=12
+.meas AC f_ideal WHEN re(V(d_ideal))=0
+.meas AC f_match WHEN re(V(d_match))=0
+.meas AC f_k WHEN re(V(d_k))=0
+.meas AC offset_match PARAM f_match-f_ideal
+.meas AC offset_k PARAM f_k-f_ideal
+.lib UniversalOpAmp1.lib
+.end
+
+

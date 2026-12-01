@@ -1105,3 +1105,16 @@ For a fair comparison:
 - The 10 Hz stream is every tenth sample of the 100 Hz loop, not an average,
   so noise above 5 Hz folds into it, including tones from a fan or a switching
   supply.
+
+## 12. Diffing Altium files
+
+[`altium_text.py`](altium_text.py) prints a SchDoc or PcbDoc as text (parts
+with values and footprints, notes, netlist; footprint placement and which kind
+of layout primitive changed), so `git diff` and `git log -p` show schematic and
+PCB changes. Enable it once per clone:
+
+```bash
+git config diff.altium.textconv "python tools/altium_text.py"
+```
+
+See [Hardware/README.md](../Hardware/README.md#seeing-what-changed) for examples.

@@ -1726,7 +1726,7 @@ class RestServer:
 
         @app.get("/materials")
         def get_materials():
-            """The material library (built-ins and this box's own), the material
+            """The material list (data/materials.json), the material
             and Z-match mode selected, the film values in force for the next
             reference, and the active crystal's quartz impedance the table
             Z-ratios are scaled with (domain/materials.py)."""
@@ -1743,34 +1743,35 @@ class RestServer:
             self.command_queue.put(SetReferenceParamsCommand(**self._reference_defaults()))
             return self._material_state()
 
-        @app.post("/materials/custom")
-        def save_custom_material(name: str, density: float, z_ratio: float):
-            """Add a material of your own, or change one: density in kg/m3 and the
-            Z-ratio as tables give it (against AT-cut quartz). Built-ins cannot
-            be changed. The selected material takes the new values at once, for
+        @app.post("/materials")
+        def save_material(name: str, density: float, z_ratio: float):
+            """Add a material to the list, or change the one with this name (any
+            case): density in kg/m3 and the Z-ratio as tables give it (against
+            AT-cut quartz). The selected material takes new values at once, for
             the next reference."""
             try:
-                m = self._materials.save_custom(name, density, z_ratio)
+                m = self._materials.save(name, density, z_ratio)
             except ValueError as e:
                 raise HTTPException(400, str(e))
             except OSError as e:
-                raise HTTPException(500, f"could not save the material library: {e}")
-            if m.name == self._material:
+                raise HTTPException(500, f"could not save the material list: {e}")
+            if self._material and m.name.lower() == self._material.lower():
                 self._push_reference_params()
                 self._save_settings()
             return self._material_state()
 
-        @app.delete("/materials/custom/{name}")
-        def delete_custom_material(name: str):
-            """Delete one of your materials. The selected one cannot go: select
-            another first. Entries already in crystal logs keep their values."""
-            if name == self._material:
+        @app.delete("/materials/{name}")
+        def delete_material(name: str):
+            """Remove a material from the list, a standard one included. The
+            selected one cannot go: select another first. Entries already in
+            crystal logs keep their values."""
+            if self._material and name.lower() == self._material.lower():
                 raise HTTPException(409, f"{name} is the selected material: select another first")
             try:
-                if not self._materials.delete_custom(name):
-                    raise HTTPException(404, f"no custom material called '{name}'")
+                if not self._materials.delete(name):
+                    raise HTTPException(404, f"no material called '{name}'")
             except OSError as e:
-                raise HTTPException(500, f"could not save the material library: {e}")
+                raise HTTPException(500, f"could not save the material list: {e}")
             return self._material_state()
 
         @app.post("/settings/target_thickness")

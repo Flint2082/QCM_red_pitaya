@@ -1,8 +1,8 @@
 """Film materials: the density and Z-ratio a thickness is worked out with.
 
-The library is a short list of built-in elements plus the operator's own
-materials, kept in data/materials.json. Built-ins cannot be edited; to use other
-values for one, add a custom material.
+The library is one list, kept in data/materials.json. A box starts with ten
+standard elements (STANDARD); the operator adds materials to it, changes them
+and removes them, the standard ones included.
 
 Z-ratio convention
 ------------------
@@ -56,26 +56,27 @@ _NAME_RE = re.compile(r"^[A-Za-z0-9 ._+\-()/%,]+$")
 @dataclass(frozen=True)
 class Material:
     name: str
-    density: float      # kg/m^3, bulk
+    density: float      # kg/m^3
     z_ratio: float      # Z_q(AT) / Z_f, as published
-    label: str = ""     # what it is, for a built-in ("gold")
-    builtin: bool = False
+    label: str = ""     # what it is ("gold"), for the standard elements
 
 
-# Bulk densities (CRC Handbook) and Z-ratios from the Inficon material table.
-# A thin film can be less dense than the bulk metal; where that is known, add a
-# custom material with the film's own density.
-BUILTIN = (
-    Material("Ag", 10490.0, 0.529, "silver", True),
-    Material("Al", 2700.0, 1.080, "aluminium", True),
-    Material("Au", 19320.0, 0.381, "gold", True),
-    Material("Cr", 7190.0, 0.305, "chromium", True),
-    Material("Cu", 8960.0, 0.437, "copper", True),
-    Material("Ni", 8908.0, 0.331, "nickel", True),
-    Material("Pd", 12023.0, 0.357, "palladium", True),
-    Material("Pt", 21450.0, 0.245, "platinum", True),
-    Material("Ti", 4506.0, 0.628, "titanium", True),
-    Material("W", 19250.0, 0.163, "tungsten", True),
+# The list a box starts with: bulk densities (CRC Handbook) and Z-ratios from
+# the Inficon material table. They are ordinary entries: the operator can
+# change or remove any of them. A thin film can be less dense than the bulk
+# metal; where that is known, change the density or add the film under its
+# own name.
+STANDARD = (
+    Material("Ag", 10490.0, 0.529, "silver"),
+    Material("Al", 2700.0, 1.080, "aluminium"),
+    Material("Au", 19320.0, 0.381, "gold"),
+    Material("Cr", 7190.0, 0.305, "chromium"),
+    Material("Cu", 8960.0, 0.437, "copper"),
+    Material("Ni", 8908.0, 0.331, "nickel"),
+    Material("Pd", 12023.0, 0.357, "palladium"),
+    Material("Pt", 21450.0, 0.245, "platinum"),
+    Material("Ti", 4506.0, 0.628, "titanium"),
+    Material("W", 19250.0, 0.163, "tungsten"),
 )
 
 DEFAULT_MATERIAL = "Au"
@@ -132,12 +133,14 @@ def _default_path() -> str:
 
 
 class MaterialLibrary:
-    """The built-in materials and the custom ones in data/materials.json."""
+    """The materials this box knows, in data/materials.json: one list, which
+    starts as STANDARD and which the operator adds to, changes and prunes.
+    Names are matched without regard to case."""
 
     def __init__(self, path: str | None = None):
         self.path = path or _default_path()
         self._lock = threading.Lock()
-        self._custom: dict[str, Material] = {}
+        self._items: dict[str, Material] = {m.name.lower(): m for m in STANDARD}
         self._load()
 
     def _load(self):
@@ -145,23 +148,26 @@ class MaterialLibrary:
             with open(self.path) as f:
                 data = json.load(f)
         except FileNotFoundError:
-            return
+            return   # a new box: the standard list
         except Exception as e:
-            print(f"[Materials] Could not read {self.path}: {e}")
+            print(f"[Materials] Could not read {self.path}: {e}; using the standard list")
             return
-        for item in data.get("custom", []):
+        if "materials" in data:
+            self._items = {}
+            entries = data["materials"]
+        else:
+            entries = data.get("custom", [])   # 1 Dec 2026 format: the standard list + these
+        for item in entries:
             try:
                 name = validate_name(item["name"])
                 density, z = validate_values(item["density"], item["z_ratio"])
             except (KeyError, TypeError, ValueError) as e:
-                print(f"[Materials] Skipping a custom material: {e}")
+                print(f"[Materials] Skipping a material in {self.path}: {e}")
                 continue
-            if self._builtin(name) is None:
-                self._custom[name] = Material(name, density, z)
+            self._items[name.lower()] = Material(name, density, z, str(item.get("label") or ""))
 
     def _save(self) -> None:
-        data = {"custom": [{"name": m.name, "density": m.density, "z_ratio": m.z_ratio}
-                           for m in sorted(self._custom.values(), key=lambda m: m.name.lower())]}
+        data = {"materials": [asdict(m) for m in self._sorted()]}
         tmp = self.path + ".tmp"
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         with open(tmp, "w") as f:
@@ -170,56 +176,53 @@ class MaterialLibrary:
             os.fsync(f.fileno())
         os.replace(tmp, self.path)
 
-    @staticmethod
-    def _builtin(name: str) -> Material | None:
-        for m in BUILTIN:
-            if m.name.lower() == name.lower():
-                return m
-        return None
+    def _sorted(self) -> list[Material]:
+        return sorted(self._items.values(), key=lambda m: m.name.lower())
 
     def get(self, name: str) -> Material | None:
         if not name:
             return None
         with self._lock:
-            return self._builtin(name) or self._custom.get(name)
+            return self._items.get(name.lower())
 
     def all(self) -> list[Material]:
         with self._lock:
-            custom = sorted(self._custom.values(), key=lambda m: m.name.lower())
-        return list(BUILTIN) + custom
+            return self._sorted()
 
     def as_dicts(self) -> list[dict]:
         return [asdict(m) for m in self.all()]
 
-    def save_custom(self, name: str, density: float, z_ratio: float) -> Material:
-        """Add a custom material, or change one. Raises ValueError for a bad
-        name or value, or a name a built-in already has."""
+    def save(self, name: str, density: float, z_ratio: float) -> Material:
+        """Add a material, or change the values of the one with this name in
+        any case (it keeps its spelling and label). Raises ValueError for a
+        bad name or value, OSError when the file cannot be written."""
         name = validate_name(name)
         density, z_ratio = validate_values(density, z_ratio)
-        if self._builtin(name) is not None:
-            raise ValueError(f"{name} is a built-in material; give yours another name")
-        material = Material(name, density, z_ratio)
+        key = name.lower()
         with self._lock:
-            old = self._custom.get(name)
-            self._custom[name] = material
+            old = self._items.get(key)
+            if old is not None:
+                name = old.name
+            self._items[key] = Material(name, density, z_ratio, old.label if old else "")
             try:
                 self._save()
             except Exception:
                 if old is None:
-                    del self._custom[name]
+                    del self._items[key]
                 else:
-                    self._custom[name] = old
+                    self._items[key] = old
                 raise
-        return material
+            return self._items[key]
 
-    def delete_custom(self, name: str) -> bool:
+    def delete(self, name: str) -> bool:
+        key = (name or "").lower()
         with self._lock:
-            old = self._custom.pop(name, None)
+            old = self._items.pop(key, None)
             if old is None:
                 return False
             try:
                 self._save()
             except Exception:
-                self._custom[name] = old
+                self._items[key] = old
                 raise
             return True

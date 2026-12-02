@@ -209,16 +209,47 @@ A sweep or a capacitor adjustment can be run while the sensor measures, as long
 as nothing is being logged; both open the loops, so measuring resumes at the
 next GET LOCK. A new sample rate waits for a log in progress to end.
 
+## The settings page and the MAIN tab
+
+- **Settings → Measurement** holds what a deposition usually needs: crystal,
+  material and Z-match, target, T start, rate window and measurement mode.
+  The crystal and the film are also on their own pages, and a change on either
+  page shows on both.
+- **ADVANCED** (switch in the settings toolbar, remembered per browser) shows
+  the settings that are rarely changed:
+  - sampling, PLL loops, lock detection and recovery, board clock, output and
+    capacitor adjust (System);
+  - PWM and PID (TEC Control), and the autotune's relay settings;
+  - temp-lock aim, virgin frequency, sensor parameters and calibration
+    coefficients (Crystal).
+
+  Hidden, they still apply. The toolbar says how many of them are not at
+  their defaults; clicking that shows them.
+- **An orange dot** before a setting means it differs from what RESTORE
+  DEFAULTS would put back (`GET /settings/defaults`); hovering it says the
+  default. The crystal, the TEC gains, the board clock and the OPC link
+  belong to the instrument and have no default.
+- **A triangle** marks what acts at once (ACTIVATE, SAVE, CAP ADJUST, NULL
+  REFERENCE, AUTOTUNE, the TEC and OPC switches, …); everything else waits
+  for APPLY. The legend is under the page list.
+- **The MAIN tab** has the crystal, material and target of the next deposition
+  under its toolbar. They act at once, without APPLY: a crystal is activated
+  (after a confirmation), the material applies from the next ZERO, and the
+  target is set. Settings follows.
+
 ## Film material and Z-match
 
 **Settings → Material** sets the film the thickness is worked out for
-([`domain/materials.py`](domain/materials.py)). Like the other film
-parameters it applies at the next reference (ZERO, or a start that zeroes).
+([`domain/materials.py`](domain/materials.py)); the material and Z-match are
+also on **Settings → Measurement**, with the other settings a deposition
+usually needs. Like the other film parameters it applies at the next
+reference (ZERO, or a start that zeroes).
 
-- **Material**: ten built-in elements (Ag, Al, Au, Cr, Cu, Ni, Pd, Pt, Ti, W;
-  bulk densities, Z-ratios from Inficon's table) and your own, which SAVE
-  writes to `data/materials.json` at once. Built-ins cannot be edited; to use
-  a film density for one, add it under another name.
+- **Material**: picked from one list in `data/materials.json`. A box starts
+  with ten elements (Ag, Al, Au, Cr, Cu, Ni, Pd, Pt, Ti, W; bulk densities,
+  Z-ratios from Inficon's table). SAVE adds a material or changes the one with
+  that name, and × removes one, the starting ten included; both act at once.
+  The material in use cannot be removed.
 - **Z-Match**: **Table** runs the Lu-Lewis equation with the material's
   Z-ratio. **Off** runs it with z = 1, the period formula
   (thickness ∝ 1/f − 1/f_virgin), which is not linear Sauerbrey: it agrees
@@ -245,12 +276,13 @@ hand, and `z_ratio` is then used as it stands. A `settings.json` from before
 the library keeps its density and Z-ratio as set by hand until a material is
 chosen. RESTORE DEFAULTS selects gold with Z-match from the table. The same is
 `GET /materials`, `POST /settings/material?name=…&zmatch=…`,
-`POST /materials/custom` and `DELETE /materials/custom/{name}`.
+`POST /materials?name=…&density=…&z_ratio=…` and `DELETE /materials/{name}`.
 
 ### Material log
 
 Each crystal profile carries a log of what has been deposited on it
-(`deposits` in its JSON), shown under the material settings for any profile.
+(`deposits` in its JSON). It is under **Settings → Crystal → MATERIAL LOG**,
+folded away by default, for the profile selected there.
 
 - **What makes an entry:** a thickness reference becomes an entry once a run
   log has been open on it (START LOG, or the PLC's start). The automatic
@@ -436,7 +468,7 @@ before these columns existed, by the same rule.
 
 The FPGA updates its frequency registers far faster than the software reads
 them, so how often the instrument samples is a software setting:
-**Settings → Measurement → Sample Rate**, 1–100 Hz (default 100). Every sample
+**Settings → System → Sample Rate**, 1–100 Hz (default 100). Every sample
 goes into the deposition rate, the target check and the lock automation. Two
 slower streams take a subset of them, each on its own schedule
 ([`domain/acquisition.py`](domain/acquisition.py)):

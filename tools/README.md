@@ -200,7 +200,7 @@ All methods are on `QCMClient`. Frequencies are in Hz unless noted.
 | `zero(ambient_temp=None, mat_dens=None, z_ratio=None, material=None, zmatch=None)` | `POST /measurement/zero` | thickness back to 0 without touching the log; parameters left out keep the stored ones |
 | `materials()` | `GET /materials` | the material library, the selected material and Z-match mode, the film values in force, and the active crystal's quartz scale |
 | `set_material(name, zmatch=None)` | `POST /settings/material` | select the film for the next reference |
-| `save_custom_material(name, density, z_ratio)` / `delete_custom_material(name)` | `POST /materials/custom`, `DELETE /materials/custom/{name}` | your own materials; Z-ratio as tables give it, against AT-cut quartz |
+| `save_material(name, density, z_ratio)` / `delete_material(name)` | `POST /materials`, `DELETE /materials/{name}` | add, change or remove a material in the list (not the selected one); Z-ratio as tables give it, against AT-cut quartz |
 | `deposits(crystal)` | `GET /crystals/{name}/deposits` | the crystal's material log, with totals per material and per layer |
 | `add_deposit(crystal, material, thickness_nm, date=None, note="")` | `POST /crystals/{name}/deposits` | add a deposit by hand. `DELETE /crystals/{name}/deposits/{id}` removes one, `DELETE /crystals/{name}/deposits` empties the log |
 | `stop_measurement()` | `POST /measurement/stop` | closes the run log; the measurement carries on |

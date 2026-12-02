@@ -85,13 +85,14 @@ class QCMClient:
         the next reference."""
         return self._post("/settings/material", name=name, zmatch=zmatch)
 
-    def save_custom_material(self, name: str, density: float, z_ratio: float) -> dict:
-        """Add or change one of your own materials: density in kg/m3, the
-        Z-ratio as tables give it (against AT-cut quartz)."""
-        return self._post("/materials/custom", name=name, density=density, z_ratio=z_ratio)
+    def save_material(self, name: str, density: float, z_ratio: float) -> dict:
+        """Add a material to the list, or change the one with this name:
+        density in kg/m3, the Z-ratio as tables give it (against AT-cut quartz)."""
+        return self._post("/materials", name=name, density=density, z_ratio=z_ratio)
 
-    def delete_custom_material(self, name: str) -> dict:
-        return self._delete(f"/materials/custom/{requests.utils.quote(name, safe='')}")
+    def delete_material(self, name: str) -> dict:
+        """Remove a material from the list (not the selected one)."""
+        return self._delete(f"/materials/{requests.utils.quote(name, safe='')}")
 
     def deposits(self, crystal: str) -> dict:
         """A crystal's material log: entries oldest first, plus totals."""

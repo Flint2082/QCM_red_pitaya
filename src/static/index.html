@@ -116,6 +116,7 @@ header { height: var(--header-h); background: var(--surface); border-bottom: 1px
 /* Material tab: read-only values, the custom materials and the per-crystal log */
 .mat-value { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-mid); text-align: right; }
 .mat-name { width: 150px; color: var(--text); }
+.mat-label { width: 90px; }
 .mat-num { width: 120px; text-align: right; }
 .matlog-summary { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-dim); line-height: 1.7; margin-bottom: 8px; }
 .matlog-summary b { color: var(--text-mid); font-weight: normal; }
@@ -214,8 +215,21 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 .notif-desc  { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
 
 /* Coefficient polynomial graphs */
-#crystal-advanced { display: none; }
-#crystal-advanced.open { display: block; }
+/* Settings that are rarely changed: shown only with the ADVANCED switch on */
+.settings-content:not(.show-adv) .adv { display: none !important; }
+.adv-hint { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--orange); letter-spacing: .06em; cursor: pointer; }
+/* Not at its default (what RESTORE DEFAULTS would put back) */
+.settings-row.nondefault .settings-row-label::before, .legend-nd { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); flex-shrink: 0; }
+/* Acts the moment it is pressed or changed, without APPLY */
+.btn[data-act-now]::before, .settings-row-label.act-now::before, .notif-label.act-now::before, .legend-act { content: ''; display: inline-block; width: 0; height: 0; border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; flex-shrink: 0; }
+.settings-row-label.act-now::before, .notif-label.act-now::before { border-left-color: var(--blue); }
+.notif-label.act-now::before { margin-right: 7px; vertical-align: 1px; }
+.settings-legend { margin: 22px 16px 8px; padding-top: 10px; border-top: 1px solid var(--border); font-family: 'DM Mono', monospace; font-size: 9.5px; color: var(--text-dim); line-height: 1.9; letter-spacing: .04em; }
+.settings-legend div { display: flex; align-items: center; gap: 7px; }
+.legend-act { color: var(--text-mid); }
+/* MAIN tab: the crystal, film and target of the next deposition */
+.setup-bar { background: var(--surface); }
+.setup-input { width: auto; max-width: 230px; text-align: left; height: 26px; padding: 0 8px; }
 .coeff-graphs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 24px; }
 .coeff-graph-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .coeff-graph-header { padding: 5px 10px; border-bottom: 1px solid var(--border); font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
@@ -289,6 +303,23 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
       <button class="btn btn-green" id="btn-start-stop" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
       <div class="header-spacer"></div>
       <button class="btn" onclick="clearCharts()">CLEAR</button>
+    </div>
+    <!-- The next deposition's crystal, film and target. Each acts at once, like
+         its twin in Settings → Measurement after APPLY. -->
+    <div class="toolbar setup-bar">
+      <span class="toolbar-label">CRYSTAL</span>
+      <select class="settings-input setup-input" id="main-crystal" onchange="mainSetCrystal(this.value)"
+              title="The active crystal profile. Choosing another activates it at once: its calibration and start frequencies take over"></select>
+      <div class="toolbar-sep"></div>
+      <span class="toolbar-label">MATERIAL</span>
+      <select class="settings-input setup-input" id="main-material" onchange="mainSetMaterial(this.value)"
+              title="The film. Applies from the next ZERO, or a start that zeroes; the Z-match setting is in Settings → Material"></select>
+      <div class="toolbar-sep"></div>
+      <span class="toolbar-label">TARGET</span>
+      <div class="num-input-wrap" title="Compensated thickness at which the target flag is raised; 0 = no target. Takes effect at once">
+        <input id="main-target" type="number" min="0" step="1" onchange="mainSetTarget(this.value)">
+        <span class="num-input-unit">nm</span>
+      </div>
     </div>
     <div class="stat-bar">
       <div class="stat"><div class="stat-label comp-label" data-uncomp="Thickness (Uncomp.)">Comp. Thickness</div><div class="stat-value" id="val-comp" style="color:var(--green)">—</div><div class="stat-unit">nm</div></div>
@@ -520,6 +551,10 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
               title="Put the standard settings that ship with the software back into force">RESTORE DEFAULTS</button>
       <div class="toolbar-sep"></div>
       <span id="settings-dirty-hint" style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);letter-spacing:.06em">No pending changes</span>
+      <div class="header-spacer"></div>
+      <span id="adv-hint" class="adv-hint"></span>
+      <span class="toolbar-label" title="Show the settings that are rarely changed: loop gains, lock detection, sampling, board clock, PWM and PID, sensor parameters and calibration coefficients. Remembered by this browser">ADVANCED</span>
+      <label class="toggle-switch"><input type="checkbox" id="settings-advanced" onchange="setAdvanced(this.checked)"><span class="toggle-slider"></span></label>
     </div>
     <div class="settings-layout">
       <div class="settings-nav">
@@ -527,25 +562,29 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
         <div class="settings-nav-item active" onclick="switchSettings('meas',this)">Measurement</div>
         <div class="settings-nav-item" onclick="switchSettings('material',this)">Material</div>
         <div class="settings-nav-item" onclick="switchSettings('crystals',this)">Crystal</div>
+        <div class="settings-nav-section">CALIBRATION</div>
         <div class="settings-nav-item" onclick="switchSettings('tec',this)">TEC Control</div>
         <div class="settings-nav-item" onclick="switchSettings('calseq',this)">Calibration Sequence</div>
         <div class="settings-nav-section">SYSTEM</div>
         <div class="settings-nav-item" onclick="switchSettings('system',this)">System</div>
         <div class="settings-nav-item" onclick="switchSettings('opc',this)">OPC-UA</div>
         <div class="settings-nav-item" onclick="switchSettings('notif',this)">Notifications</div>
+        <div class="settings-legend">
+          <div><span class="legend-act"></span>acts at once</div>
+          <div><span class="legend-nd"></span>not the default</div>
+          <div>other changes wait for APPLY</div>
+        </div>
       </div>
       <div class="settings-content">
 
         <div class="settings-panel active" id="spanel-meas">
-          <div class="settings-section-title">MODE</div>
+          <div class="settings-row-desc" style="margin-bottom:18px">What a deposition usually needs, on one page. The crystal and the film are also on their own pages, with the rest of their settings; a change on either page shows on both.</div>
+          <div class="settings-section-title">CRYSTAL &amp; FILM</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Measurement Mode</div><div class="settings-row-desc"><b>Compensated</b> locks both modes and solves the crystal temperature from the temp mode, so the thickness is corrected for it. <b>Uncompensated</b> locks the mass mode only — GET LOCK parks the temp oscillator at 0 Hz — and reports the plain thickness from the mass-mode shift, with no temperature: every frequency change is taken as film, so it is only as good as the crystal's temperature is steady. For a crystal with no usable temp mode or no calibration. GET LOCK uses the new mode straight away. Switched to Uncompensated, the thickness is the uncompensated one from the current reference at once; back to Compensated, GET LOCK (to lock the temp mode) and ZERO for a compensated reference. Either mode is also parked by setting its lock frequency to 0 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-meas-mode" style="width:150px;text-align:left"><option value="compensated">Compensated</option><option value="uncompensated">Uncompensated</option></select></div></div>
-          </div>
-
-          <div class="settings-section-title">TEMPERATURE</div>
-          <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">T Start Source</div><div class="settings-row-desc">Where the temperature starts from (T start), read the moment a reference is taken where there is no measured temperature to carry over: after a lock before any ZERO, at the first ZERO after GET LOCK or new coefficients, and at a ZERO with the temp mode unlocked. Any other ZERO, and the PLC's start, keeps the temperature as measured. Crystal solves it from the two locked modes with the active crystal's calibration, constants fM_0/fT_0 included, so it needs a profile calibrated on this crystal. A thermometer is read directly. Without a current reading T start is Ambient Temperature instead, and the log says so</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><span id="s-tstart-live" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)"></span><select class="settings-input" id="s-tstart-source" onchange="updateTStartLive()" style="width:150px;text-align:left"><option value="manual">Manual</option><option value="crystal">Crystal</option><option value="pt100">PT100</option><option value="thermocouple">Thermocouple</option><option value="cold_junction">Cold junction</option></select></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Ambient Temperature</div><div class="settings-row-desc">Starting reference temperature when T Start Source is Manual, and the fallback for the other sources</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-amb-temp" value="23" step="0.5"><span class="settings-unit">°C</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Crystal</div><div class="settings-row-desc">The crystal profile to measure with: select one and ACTIVATE. It is then also the one used after a restart. Its calibration, start frequencies and material log are on the Crystal page</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="meas-crystal-select" data-mirror="s-crystal-select" style="width:220px;text-align:left"></select><button class="btn btn-blue" onclick="activateSelectedCrystal()" title="Apply this profile to the instrument and remember it as the active crystal">ACTIVATE</button></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Material</div><div class="settings-row-desc">The film being deposited. Its density turns areal mass into thickness, and its Z-ratio goes into the Z-match (Lu-Lewis) equation. Pick it from the material list (Material page). The choice applies at the next ZERO, or at a start that zeroes; the reference in force keeps the values it was taken with, and so does its entry in the material log</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="meas-material" data-mirror="s-material" style="width:220px;text-align:left"></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Z-Match</div><div class="settings-row-desc"><b>Table</b> runs the Lu-Lewis equation with the material's Z-ratio, scaled to this crystal's quartz (see below). <b>Off</b> runs it with z = 1. That is the period formula, thickness ∝ 1/f − 1/f<sub>virgin</sub>, not plain linear Sauerbrey: it is exact for a film whose acoustic impedance equals the quartz's, and it agrees with Sauerbrey for small loads. What decides whether the Z-ratio matters is the crystal's total load, not one deposit. For gold, Off is 0.1 % out at a 1.9 % frequency shift (about 0.7 µm on a 6 MHz crystal) and 1 % out at 6 %. For films with z close to 1 (Al), Off is hardly ever out. For soft films (z ≈ 3), Off is 1 % out from about 2 %. A table value that is 10 % wrong for the film costs gold 0.1 % only at a 10 % shift. Tens of nm on a fresh crystal is far below all of these</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="meas-zmatch" data-mirror="s-zmatch" style="width:220px;text-align:left"><option value="table">Table (material Z-ratio)</option><option value="off">Off (z = 1)</option></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">In Force</div><div class="settings-row-desc">What the Pitaya will take the next reference with. The material list, and the Z-ratio on this crystal, are on the Material page</div></div><div></div><span class="mat-value" id="meas-mat-inforce">—</span></div>
           </div>
 
           <div class="settings-section-title">TARGET</div>
@@ -554,21 +593,28 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
             <div class="settings-row"><div><div class="settings-row-label">Target Status</div><div class="settings-row-desc">Live state of the flag for the current run</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><span id="s-target-status" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text-dim)">NO TARGET</span></div></div>
           </div>
 
-          <div class="settings-section-title">SAMPLING &amp; RATE</div>
+          <div class="settings-section-title">TEMPERATURE</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Sample Rate</div><div class="settings-row-desc">How often the frequencies are read and the thickness and deposition rate worked out. The FPGA updates its frequency registers far faster, so this is the software's pace only. A higher rate puts more samples into each rate window, which is what keeps a short, quick-reacting window usable; for a given window it hardly changes the noise, which comes from slow frequency wander. Lock detection and the drive-gain servo keep the same timing at any rate. 100 Hz takes about half of one CPU core; that load warms the board and shifts its reference clock by a few tens of ppb, which reads as thickness, so change the rate a few minutes before a run rather than just before. A change waits for a run in progress to end. The rate actually achieved shows at the bottom of the page, and a run that falls behind says so in its log. 1–100 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-sample-rate" value="100" step="1" min="1" max="100"><span class="settings-unit">Hz</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">T Start Source</div><div class="settings-row-desc">Where the temperature starts from (T start), read the moment a reference is taken where there is no measured temperature to carry over: after a lock before any ZERO, at the first ZERO after GET LOCK or new coefficients, and at a ZERO with the temp mode unlocked. Any other ZERO, and the PLC's start, keeps the temperature as measured. Crystal solves it from the two locked modes with the active crystal's calibration, constants fM_0/fT_0 included, so it needs a profile calibrated on this crystal. A thermometer is read directly. Without a current reading T start is Ambient Temperature instead, and the log says so</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><span id="s-tstart-live" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)"></span><select class="settings-input" id="s-tstart-source" onchange="updateTStartLive()" style="width:150px;text-align:left"><option value="manual">Manual</option><option value="crystal">Crystal</option><option value="pt100">PT100</option><option value="thermocouple">Thermocouple</option><option value="cold_junction">Cold junction</option></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Ambient Temperature</div><div class="settings-row-desc">Starting reference temperature when T Start Source is Manual, and the fallback for the other sources</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-amb-temp" value="23" step="0.5"><span class="settings-unit">°C</span></div></div>
+          </div>
+
+          <div class="settings-section-title">DEPOSITION RATE</div>
+          <div class="settings-group">
             <div class="settings-row"><div><div class="settings-row-label">Rate Window</div><div class="settings-row-desc">The deposition rate is the slope of a straight line fitted through this much of the latest thickness, every sample of it, for both the compensated and the uncompensated rate. A longer window gives a quieter rate that follows a change more slowly, lagging it by about half the window. It needs two samples in half a window, so at 10 Hz keep it at 0.2 s or more. The rate stays blank until half a window of the run has been taken. Takes effect immediately, a run in progress included, where a longer window blanks the rate again until half of it has been taken; the run log records the window in its SETTINGS row. 0.1–300 s</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-rate-window" value="1" step="0.1" min="0.1" max="300"><span class="settings-unit">s</span></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Display / PLC Rate</div><div class="settings-row-desc">How often a sample is sent to this page, and every other open browser, and written to the PLC. Each one is the newest sample, its rate fitted to every sample before it. Old lab PCs draw 10 Hz comfortably. Takes effect immediately. 1–25 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-publish-rate" value="10" step="1" min="1" max="25"><span class="settings-unit">Hz</span></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Log Rate</div><div class="settings-row-desc">How often the run log takes a sample; 0 logs every sample. Each row carries the deposition rate fitted to every sample, whatever this is set to. A row is about 300 bytes: about 250 MB a day at 10 Hz, 2.6 GB if every sample at 100 Hz is logged, so mind the free space on the SD card (System → Storage) before a long run. Takes effect immediately; a change during a run is noted in its log. 0–100 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-log-rate" value="10" step="1" min="0" max="100"><span class="settings-unit">Hz</span></div></div>
+          </div>
+
+          <div class="settings-section-title">MODE</div>
+          <div class="settings-group">
+            <div class="settings-row"><div><div class="settings-row-label">Measurement Mode</div><div class="settings-row-desc"><b>Compensated</b> locks both modes and solves the crystal temperature from the temp mode, so the thickness is corrected for it. <b>Uncompensated</b> locks the mass mode only — GET LOCK parks the temp oscillator at 0 Hz — and reports the plain thickness from the mass-mode shift, with no temperature: every frequency change is taken as film, so it is only as good as the crystal's temperature is steady. For a crystal with no usable temp mode or no calibration. GET LOCK uses the new mode straight away. Switched to Uncompensated, the thickness is the uncompensated one from the current reference at once; back to Compensated, GET LOCK (to lock the temp mode) and ZERO for a compensated reference. Either mode is also parked by setting its lock frequency to 0 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-meas-mode" style="width:150px;text-align:left"><option value="compensated">Compensated</option><option value="uncompensated">Uncompensated</option></select></div></div>
           </div>
         </div>
 
-        <!-- MATERIAL: the film the thickness is worked out for (domain/materials.py),
-             and the log of what has been deposited on each crystal. -->
+        <!-- MATERIAL: the film the thickness is worked out for (domain/materials.py). -->
         <div class="settings-panel" id="spanel-material">
           <div class="settings-section-title">FILM MATERIAL</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Material</div><div class="settings-row-desc">The film being deposited. Its density turns areal mass into thickness, and its Z-ratio goes into the Z-match (Lu-Lewis) equation. Pick a built-in element or one of your own materials (below). The choice applies at the next ZERO, or at a start that zeroes; the reference in force keeps the values it was taken with, and so does its entry in the material log</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-material" onchange="updateMaterialInfo()" style="width:220px;text-align:left"></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Material</div><div class="settings-row-desc">The film being deposited. Its density turns areal mass into thickness, and its Z-ratio goes into the Z-match (Lu-Lewis) equation. Pick it from the list below. The choice applies at the next ZERO, or at a start that zeroes; the reference in force keeps the values it was taken with, and so does its entry in the material log</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-material" onchange="updateMaterialInfo()" style="width:220px;text-align:left"></select></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Z-Match</div><div class="settings-row-desc"><b>Table</b> runs the Lu-Lewis equation with the material's Z-ratio, scaled to this crystal's quartz (see below). <b>Off</b> runs it with z = 1. That is the period formula, thickness ∝ 1/f − 1/f<sub>virgin</sub>, not plain linear Sauerbrey: it is exact for a film whose acoustic impedance equals the quartz's, and it agrees with Sauerbrey for small loads. What decides whether the Z-ratio matters is the crystal's total load, not one deposit. For gold, Off is 0.1 % out at a 1.9 % frequency shift (about 0.7 µm on a 6 MHz crystal) and 1 % out at 6 %. For films with z close to 1 (Al), Off is hardly ever out. For soft films (z ≈ 3), Off is 1 % out from about 2 %. A table value that is 10 % wrong for the film costs gold 0.1 % only at a 10 % shift. Tens of nm on a fresh crystal is far below all of these</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-zmatch" onchange="updateMaterialInfo()" style="width:220px;text-align:left"><option value="table">Table (material Z-ratio)</option><option value="off">Off (z = 1)</option></select></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Density</div><div class="settings-row-desc">Of the selected material</div></div><div></div><span class="mat-value" id="mat-density">—</span></div>
             <div class="settings-row"><div><div class="settings-row-label">Z-ratio (table)</div><div class="settings-row-desc">As published: the acoustic impedance of AT-cut quartz over the film's (Inficon's table)</div></div><div></div><span class="mat-value" id="mat-ztable">—</span></div>
@@ -576,37 +622,25 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
             <div class="settings-row"><div><div class="settings-row-label">In Force</div><div class="settings-row-desc">What the Pitaya will take the next reference with</div></div><div></div><span class="mat-value" id="mat-inforce">—</span></div>
           </div>
 
-          <div class="settings-section-title">YOUR MATERIALS</div>
-          <div class="settings-row-desc" style="margin-bottom:8px">Kept on the Pitaya in data/materials.json. SAVE writes them at once; they do not wait for APPLY. Give the Z-ratio as tables give it, against AT-cut quartz: it is scaled to each crystal. To use other values for a built-in element, for example a film less dense than the bulk metal, add it under another name. A material in use cannot be deleted; select another first</div>
-          <div id="mat-custom-list" class="cs-steps"></div>
+          <div class="settings-section-title">MATERIALS</div>
+          <div class="settings-row-desc" style="margin-bottom:8px">The list the Material menus offer, kept on the Pitaya in data/materials.json. It starts with ten elements (bulk densities, Z-ratios from Inficon's table). SAVE adds a material, or changes the one with that name; × removes one. Both act at once, not with APPLY. Give the Z-ratio as tables give it, against AT-cut quartz: it is scaled to each crystal. The material in use cannot be removed</div>
+          <div id="mat-list" class="cs-steps"></div>
           <div style="display:flex;gap:6px;align-items:center;margin-bottom:28px;flex-wrap:wrap">
             <input class="settings-input" type="text" id="mat-new-name" placeholder="name" maxlength="32" style="width:150px;text-align:left">
             <input class="settings-input" type="number" id="mat-new-density" placeholder="density" step="1" min="1" style="width:100px"><span class="settings-unit">kg/m³</span>
             <input class="settings-input" type="number" id="mat-new-z" placeholder="Z-ratio" step="0.001" min="0.01" style="width:90px">
-            <button class="btn btn-blue" onclick="saveCustomMaterial()" title="Add this material, or change the one with this name">SAVE</button>
-          </div>
-
-          <div class="settings-section-title">MATERIAL LOG</div>
-          <div class="settings-row-desc" style="margin-bottom:8px">What has been deposited on each crystal, kept in its profile on the Pitaya. A thickness reference becomes an entry once a run log has been open on it: START LOG, or the PLC's start. The entry holds the film from the reference to the next ZERO or STOP LOG; a later START LOG on the same reference brings it up to date again. Its thickness is the film on the crystal itself, with the tooling ratio taken out. Δf is the drop of the temperature-clean mass-mode frequency over the entry. An entry is updated every minute while it is being logged. References taken while a calibration sequence runs are not logged. ADD records a deposit by hand, for example one made before this log existed</div>
-          <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px">
-            <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)">CRYSTAL</span>
-            <select class="settings-input" id="matlog-crystal" onchange="refreshMaterialLog()" style="width:200px;text-align:left"></select>
-            <button class="btn" onclick="refreshMaterialLog()" title="Read the log again">↻</button>
-          </div>
-          <div id="matlog-summary" class="matlog-summary">—</div>
-          <div id="matlog-list" class="cs-steps"></div>
-          <div style="display:flex;gap:6px;align-items:center;margin-bottom:28px;flex-wrap:wrap">
-            <select class="settings-input" id="matlog-add-material" style="width:120px;text-align:left"></select>
-            <input class="settings-input" type="number" id="matlog-add-thickness" placeholder="thickness" step="any" style="width:100px"><span class="settings-unit">nm</span>
-            <input class="settings-input" type="date" id="matlog-add-date" style="width:150px">
-            <input class="settings-input" type="text" id="matlog-add-note" placeholder="note" maxlength="200" style="width:200px;text-align:left">
-            <button class="btn" onclick="addMaterialLogEntry()" title="Add a deposit to this crystal's log by hand">ADD</button>
-            <div class="toolbar-sep"></div>
-            <button class="btn btn-red" onclick="clearMaterialLog()" title="Empty this crystal's log, e.g. after cleaning it">CLEAR LOG</button>
+            <button class="btn btn-blue" onclick="saveMaterial()" title="Add this material, or change the one with this name">SAVE</button>
           </div>
         </div>
 
         <div class="settings-panel" id="spanel-system">
+          <div class="settings-section-title">SAMPLING</div>
+          <div class="settings-group">
+            <div class="settings-row"><div><div class="settings-row-label">Sample Rate</div><div class="settings-row-desc">How often the frequencies are read and the thickness and deposition rate worked out. The FPGA updates its frequency registers far faster, so this is the software's pace only. A higher rate puts more samples into each rate window, which is what keeps a short, quick-reacting window usable; for a given window it hardly changes the noise, which comes from slow frequency wander. Lock detection and the drive-gain servo keep the same timing at any rate. 100 Hz takes about half of one CPU core; that load warms the board and shifts its reference clock by a few tens of ppb, which reads as thickness, so change the rate a few minutes before a run rather than just before. A change waits for a run in progress to end. The rate actually achieved shows at the bottom of the page, and a run that falls behind says so in its log. 1–100 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-sample-rate" value="100" step="1" min="1" max="100"><span class="settings-unit">Hz</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Display / PLC Rate</div><div class="settings-row-desc">How often a sample is sent to this page, and every other open browser, and written to the PLC. Each one is the newest sample, its rate fitted to every sample before it. Old lab PCs draw 10 Hz comfortably. Takes effect immediately. 1–25 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-publish-rate" value="10" step="1" min="1" max="25"><span class="settings-unit">Hz</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Log Rate</div><div class="settings-row-desc">How often the run log takes a sample; 0 logs every sample. Each row carries the deposition rate fitted to every sample, whatever this is set to. A row is about 300 bytes: about 250 MB a day at 10 Hz, 2.6 GB if every sample at 100 Hz is logged, so mind the free space on the SD card (System → Storage) before a long run. Takes effect immediately; a change during a run is noted in its log. 0–100 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-log-rate" value="10" step="1" min="0" max="100"><span class="settings-unit">Hz</span></div></div>
+          </div>
+
           <div class="settings-section-title">PLL — OSCILLATOR 1 (MASS MODE)</div>
           <div class="settings-group">
             <div class="settings-row"><div><div class="settings-row-label">Integrator Gain</div><div class="settings-row-desc">PLL loop integrator coefficient</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-osc1-int" value="0.00001" step="0.000001"><span class="settings-unit"></span></div></div>
@@ -763,6 +797,22 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
             </div>
           </div>
 
+          <button class="btn" id="btn-matlog" onclick="toggleMaterialLog()" style="margin-bottom:24px"><span id="matlog-caret">▸</span>&nbsp; MATERIAL LOG</button>
+          <div id="matlog-section" style="display:none">
+          <div class="settings-row-desc" style="margin-bottom:8px">What has been deposited on the crystal selected above, kept in its profile on the Pitaya. A thickness reference becomes an entry once a run log has been open on it: START LOG, or the PLC's start. The entry holds the film from the reference to the next ZERO or STOP LOG; a later START LOG on the same reference brings it up to date again. Its thickness is the film on the crystal itself, with the tooling ratio taken out. Δf is the drop of the temperature-clean mass-mode frequency over the entry. An entry is updated every minute while it is being logged. References taken while a calibration sequence runs are not logged. ADD records a deposit by hand, for example one made before this log existed</div>
+          <div id="matlog-summary" class="matlog-summary">—</div>
+          <div id="matlog-list" class="cs-steps"></div>
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:28px;flex-wrap:wrap">
+            <select class="settings-input" id="matlog-add-material" style="width:120px;text-align:left"></select>
+            <input class="settings-input" type="number" id="matlog-add-thickness" placeholder="thickness" step="any" style="width:100px"><span class="settings-unit">nm</span>
+            <input class="settings-input" type="date" id="matlog-add-date" style="width:150px">
+            <input class="settings-input" type="text" id="matlog-add-note" placeholder="note" maxlength="200" style="width:200px;text-align:left">
+            <button class="btn" onclick="addMaterialLogEntry()" title="Add a deposit to this crystal's log by hand">ADD</button>
+            <div class="toolbar-sep"></div>
+            <button class="btn btn-red" onclick="clearMaterialLog()" title="Empty this crystal's log, e.g. after cleaning it">CLEAR LOG</button>
+          </div>
+          </div>
+
           <div class="settings-section-title">START FREQUENCIES</div>
           <div class="settings-group">
             <div class="settings-row"><div><div class="settings-row-label">Mass Lock Freq</div><div class="settings-row-desc">PLL start frequency — OSC 1</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-crystal-freq-mass" value="5983000" step="1000" oninput="updateAimHint()"><span class="settings-unit">Hz</span></div></div>
@@ -772,8 +822,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
             <div class="settings-row"><div><div class="settings-row-label">Virgin Frequency</div><div class="settings-row-desc">Pristine uncoated crystal mass-mode frequency — Z-match &amp; usage reference (default 6 MHz; set 0 to use run start)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-crystal-freq-virgin" value="6000000" step="1000"><span class="settings-unit">Hz</span></div></div>
           </div>
 
-          <button class="btn" id="btn-crystal-advanced" onclick="toggleCrystalAdvanced(this)" style="margin-bottom:24px"><span id="crystal-advanced-caret">▸</span>&nbsp; ADVANCED — SENSOR &amp; CALIBRATION</button>
-          <div id="crystal-advanced">
+          <div id="crystal-advanced" class="adv">
           <div class="settings-section-title">SENSOR PARAMETERS</div>
           <div class="settings-group">
             <div class="settings-row"><div><div class="settings-row-label">Mass Sensitivity</div><div class="settings-row-desc">Areal mass per unit frequency shift, the Sauerbrey constant Z<sub>q</sub>/(2f²) at the Virgin Frequency: −13.3e-8 kg/m²/Hz for a 6 MHz SC-cut, −12.3e-8 for an AT-cut. The quartz impedance it gives also scales the material's Z-ratio to this crystal (Material tab)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-crystal-mass-sens" value="-1.33e-7" step="any" style="width:180px"><span class="settings-unit">kg/m²/Hz</span></div></div>
@@ -808,7 +857,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
           </div><!-- /crystal-advanced -->
 
-          <div style="display:flex;gap:8px">
+          <div class="adv" style="display:flex;gap:8px">
             <button class="btn" onclick="revertCrystalDefaults()"
                     title="Refill this form with the reference crystal values — does not touch the saved profile until APPLY">RESET FORM TO REFERENCE VALUES</button>
           </div>
@@ -1161,10 +1210,8 @@ function switchSettings(name, el) {
   document.querySelectorAll('.settings-panel').forEach(p => p.classList.toggle('active', p.id === 'spanel-' + name));
   if (name === 'crystals') initCoeffChartsIfNeeded();
   if (name === 'system') refreshVersion();
-  if (name === 'material') {
-    refreshMaterials(true);
-    refreshMatlogCrystals().then(refreshMaterialLog);
-  }
+  if (name === 'material' || name === 'meas') refreshMaterials(true);
+  if (name === 'crystals' && matlogOpen()) refreshMaterialLog();
 }
 
 // ---- Chart factory ----
@@ -3083,6 +3130,7 @@ async function refreshCrystalList(select = null) {
       ? names.map(n => `<option value="${n}"${n === chosen ? ' selected' : ''}>${n === _activeCrystal ? '● ' : ''}${n}</option>`).join('')
       : '<option value="">— no profiles —</option>';
     setText('s-crystal-active', _activeCrystal || 'none');
+    syncMirrors();
   } catch(e) { /* crystals endpoint may not be available on a test server */ }
 }
 
@@ -3091,6 +3139,7 @@ async function refreshCrystalList(select = null) {
 async function onCrystalSelect(name) {
   if (!name) return;
   await loadCrystalForm(name);
+  if (matlogOpen()) refreshMaterialLog();
   showToast(`Loaded "${name}" — ACTIVATE to apply it`);
 }
 
@@ -3100,12 +3149,21 @@ async function activateSelectedCrystal() {
   try {
     const r = await fetch(`${API_URL}/crystals/${encodeURIComponent(name)}/activate`, { method: 'POST' });
     if (!r.ok) { showToast('Activate failed', true); return; }
-    await loadCrystalForm(name);
-    await refreshCrystalList(name);
-    await refreshMaterials(true);   // its quartz scales the Z-ratio
-    snapshotBaseline();   // the form now matches what the instrument is using
+    await crystalActivated(name);
     showToast(`Crystal "${name}" is now active`);
   } catch(e) { showToast('Activate failed', true); }
+}
+
+// After a crystal was activated (Settings or the MAIN tab): its profile fills
+// the crystal form, which is then the clean baseline for the crystal fields.
+// Pending edits anywhere else stay pending; a full snapshot used to mark them
+// as applied without sending them.
+async function crystalActivated(name) {
+  await loadCrystalForm(name);
+  await refreshCrystalList(name);
+  await refreshMaterials(true);   // its quartz scales the Z-ratio
+  for (const id of CRYSTAL_SETTING_IDS) _baseline[id] = fieldValue(id);
+  updateDirtyState();
 }
 
 async function deleteSelectedCrystal() {
@@ -3278,7 +3336,10 @@ async function loadInitialSettings() {
   updateTargetStatus();
   await loadTecSettings();
   await refreshMaterials(false);   // after the crystal: its quartz scales the Z-ratio
-  await refreshMatlogCrystals();
+  try {   // what RESTORE DEFAULTS would put back, for the dots (markNonDefaults)
+    const d = await fetch(`${API_URL}/settings/defaults`).then(r => r.json());
+    _defaults = d.settings || null;
+  } catch(e) { /* older backend */ }
   snapshotBaseline();   // everything just loaded is the clean baseline
 }
 loadInitialSettings();
@@ -3896,12 +3957,9 @@ function materialOptionsHtml(list, selected, withManual) {
     const f = _matState ? _matState.in_force : null;
     html += `<option value="">Set by hand: ${f ? `${f.mat_dens} kg/m³, z ${f.z_ratio}` : '—'}</option>`;
   }
-  const group = (label, items) => items.length
-    ? `<optgroup label="${label}">` + items.map(m =>
-        `<option value="${escHtml(m.name)}"${m.name === selected ? ' selected' : ''}>`
-        + `${escHtml(m.name)}${m.label ? ' — ' + escHtml(m.label) : ''}</option>`).join('') + '</optgroup>'
-    : '';
-  return html + group('Built-in', list.filter(m => m.builtin)) + group('Yours', list.filter(m => !m.builtin));
+  return html + list.map(m =>
+    `<option value="${escHtml(m.name)}"${m.name === selected ? ' selected' : ''}>`
+    + `${escHtml(m.name)}${m.label ? ' — ' + escHtml(m.label) : ''}</option>`).join('');
 }
 
 // Re-read the library. keepForm: leave the operator's pending choice in the
@@ -3938,7 +3996,7 @@ function renderMaterials(keepForm) {
     add.innerHTML = materialOptionsHtml(list, prev, false);
     if (prev) add.value = prev;
   }
-  renderCustomMaterials();
+  renderMaterialList();
   updateMaterialInfo();
 }
 
@@ -3961,8 +4019,11 @@ function updateMaterialInfo() {
     setText('mat-zcrystal', `${f.z_ratio} (set by hand, used as it stands)`);
   }
   const pending = (name || '') !== (_matState.selected || '') || zmatch !== _matState.zmatch;
-  setText('mat-inforce', `${_matState.selected || 'set by hand'}: ${f.mat_dens} kg/m³, z ${f.z_ratio}`
-    + (pending ? ' · APPLY (or ZERO) to change' : ''));
+  const inForce = `${_matState.selected || 'set by hand'}: ${f.mat_dens} kg/m³, z ${f.z_ratio}`
+    + (pending ? ' · APPLY (or ZERO) to change' : '');
+  setText('mat-inforce', inForce);
+  setText('meas-mat-inforce', inForce);
+  syncMirrors();
 }
 
 // APPLY: only when the selection changed. It applies to the next reference.
@@ -3977,51 +4038,43 @@ async function applyMaterial() {
   if (_measuring) _applyNote = 'Settings applied; the new film values apply from the next ZERO';
 }
 
-function renderCustomMaterials() {
-  const el = document.getElementById('mat-custom-list');
+function renderMaterialList() {
+  const el = document.getElementById('mat-list');
   if (!el || !_matState) return;
-  const mine = (_matState.materials || []).filter(m => !m.builtin);
-  if (!mine.length) { el.innerHTML = '<div class="cs-empty">None yet: add one below</div>'; return; }
-  el.innerHTML = mine.map(m => {
+  const list = _matState.materials || [];
+  if (!list.length) { el.innerHTML = '<div class="cs-empty">The list is empty: add a material below</div>'; return; }
+  el.innerHTML = list.map(m => {
     const n = escHtml(m.name);
-    const inUse = m.name === _matState.selected;
-    return `<div class="cs-row"><span class="mat-name">${n}</span>`
+    const inUse = _matState.selected && m.name.toLowerCase() === _matState.selected.toLowerCase();
+    return `<div class="cs-row"><span class="mat-name">${n}</span><span class="mat-label">${escHtml(m.label || '')}</span>`
       + `<span class="mat-num">${m.density} kg/m³</span><span class="mat-num">z ${m.z_ratio}</span>`
       + `<span class="cs-note">${inUse ? 'in use' : ''}</span>`
-      + `<button class="cs-btn" title="Put it in the form below to change it" data-mat="${n}" onclick="editCustomMaterial(this.dataset.mat)">✎</button>`
-      + `<button class="cs-btn" title="Delete ${n}" data-mat="${n}" onclick="deleteCustomMaterial(this.dataset.mat)"${inUse ? ' disabled' : ''}>×</button></div>`;
+      + `<button class="cs-btn" title="${inUse ? 'In use: select another material first' : 'Remove ' + n + ' from the list'}" data-mat="${n}" onclick="deleteMaterial(this.dataset.mat)"${inUse ? ' disabled' : ''}>×</button></div>`;
   }).join('');
 }
 
-function editCustomMaterial(name) {
-  const m = findMaterial(name);
-  if (!m) return;
-  document.getElementById('mat-new-name').value = m.name;
-  document.getElementById('mat-new-density').value = m.density;
-  document.getElementById('mat-new-z').value = m.z_ratio;
-}
-
-async function saveCustomMaterial() {
+async function saveMaterial() {
   const name = (fieldValue('mat-new-name') || '').trim();
   const density = parseFloat(fieldValue('mat-new-density'));
   const z = parseFloat(fieldValue('mat-new-z'));
   if (!name) { showToast('Give the material a name', true); return; }
   if (!(density > 0)) { showToast('Density must be a positive number of kg/m³', true); return; }
   if (!(z > 0)) { showToast('The Z-ratio must be a positive number', true); return; }
-  const existed = !!findMaterial(name);
+  const old = ((_matState && _matState.materials) || []).filter(m => m.name.toLowerCase() === name.toLowerCase())[0];
+  if (old && !confirm(`Change ${old.name} from ${old.density} kg/m³, z ${old.z_ratio} to ${density} kg/m³, z ${z}?`)) return;
   try {
-    const r = await postOrThrow(`${API_URL}/materials/custom?name=${encodeURIComponent(name)}&density=${density}&z_ratio=${z}`);
+    const r = await postOrThrow(`${API_URL}/materials?name=${encodeURIComponent(name)}&density=${density}&z_ratio=${z}`);
     _matState = await r.json();
     renderMaterials(true);
     ['mat-new-name', 'mat-new-density', 'mat-new-z'].forEach(id => { document.getElementById(id).value = ''; });
-    showToast(`${existed ? 'Changed' : 'Added'} material ${name}`);
+    showToast(`${old ? 'Changed' : 'Added'} ${name}`);
   } catch(e) { showToast(`Not saved — ${e.message || e}`, true); }
 }
 
-async function deleteCustomMaterial(name) {
-  if (!confirm(`Delete the material "${name}"?\n\nEntries already in crystal logs keep their values.`)) return;
+async function deleteMaterial(name) {
+  if (!confirm(`Remove ${name} from the material list?\n\nEntries already in crystal logs keep their values.`)) return;
   try {
-    const r = await fetch(`${API_URL}/materials/custom/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    const r = await fetch(`${API_URL}/materials/${encodeURIComponent(name)}`, { method: 'DELETE' });
     if (!r.ok) {
       let detail = '';
       try { detail = (await r.json()).detail || ''; } catch(e) {}
@@ -4029,9 +4082,35 @@ async function deleteCustomMaterial(name) {
     }
     _matState = await r.json();
     renderMaterials(true);
-    showToast(`Deleted material ${name}`);
-  } catch(e) { showToast(`Not deleted — ${e.message || e}`, true); }
+    showToast(`Removed ${name}`);
+  } catch(e) { showToast(`Not removed — ${e.message || e}`, true); }
 }
+
+// ---- Mirrored controls ----
+// The Measurement page gathers the settings a deposition usually needs; the
+// crystal and the film also stay on their own pages. A mirror carries
+// data-mirror="<id of the control it copies>": that control is the one APPLY,
+// UNDO and the dirty check use, and the two are kept the same both ways.
+function syncMirrors() {
+  document.querySelectorAll('[data-mirror]').forEach(m => {
+    const c = document.getElementById(m.dataset.mirror);
+    if (!c) return;
+    if (m.tagName === 'SELECT' && m.innerHTML !== c.innerHTML) m.innerHTML = c.innerHTML;
+    if (m.value !== c.value) m.value = c.value;
+  });
+  syncMainSetup();
+}
+// In the capture phase, so the control it copies holds the new value before the
+// dirty check (which re-syncs every mirror) sees this event. A select fires
+// input before change; change then also runs the original's own handlers.
+['input', 'change'].forEach(type => document.addEventListener(type, e => {
+  const m = e.target && e.target.closest ? e.target.closest('[data-mirror]') : null;
+  if (!m) return;
+  const c = document.getElementById(m.dataset.mirror);
+  if (!c) return;
+  if (c.value !== m.value) c.value = m.value;
+  if (type === 'change') c.dispatchEvent(new Event('change', { bubbles: true }));
+}, true));
 
 // ---- Material log: what has been deposited on each crystal ----
 let _matlogTimer = null;
@@ -4052,25 +4131,23 @@ function fmtLocal(iso) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-async function refreshMatlogCrystals() {
-  const sel = document.getElementById('matlog-crystal');
-  if (!sel) return;
-  try {
-    const d = await fetch(`${API_URL}/crystals`).then(r => r.json());
-    const names = d.crystals || [];
-    const want = names.indexOf(sel.value) >= 0 ? sel.value : (d.active || names[0] || '');
-    sel.innerHTML = names.length
-      ? names.map(n => `<option value="${escHtml(n)}">${n === d.active ? '● ' : ''}${escHtml(n)}</option>`).join('')
-      : '<option value="">— no profiles —</option>';
-    sel.value = want;
-  } catch(e) { /* crystals endpoint may not be available on a test server */ }
+// The crystal the log is shown for: the one selected on the Crystal page.
+function matlogCrystal() { return fieldValue('s-crystal-select') || _activeCrystal || ''; }
+function matlogOpen() {
+  const sec = document.getElementById('matlog-section');
+  return !!sec && sec.style.display !== 'none';
+}
+
+function toggleMaterialLog() {
+  const sec = document.getElementById('matlog-section');
+  const open = sec.style.display === 'none';
+  sec.style.display = open ? '' : 'none';
+  document.getElementById('matlog-caret').textContent = open ? '▾' : '▸';
+  if (open) refreshMaterialLog();
 }
 
 async function refreshMaterialLog() {
-  const sel = document.getElementById('matlog-crystal');
-  if (!sel) return;
-  if (!sel.options.length) await refreshMatlogCrystals();
-  const name = sel.value;
+  const name = matlogCrystal();
   if (!name) { renderMaterialLog(null); return; }
   try {
     const r = await fetch(`${API_URL}/crystals/${encodeURIComponent(name)}/deposits`);
@@ -4133,14 +4210,13 @@ function renderMaterialLog(d) {
 // re-read straight after sees it. Bunched: an entry updates once a minute, and
 // a ZERO sends one closing and one opening.
 function onDeposit(ev) {
-  const panel = document.getElementById('spanel-material');
-  if (!panel || !panel.classList.contains('active')) return;
+  if (!matlogOpen()) return;
   clearTimeout(_matlogTimer);
   _matlogTimer = setTimeout(refreshMaterialLog, 1000);
 }
 
 async function addMaterialLogEntry() {
-  const crystal = fieldValue('matlog-crystal');
+  const crystal = matlogCrystal();
   const material = fieldValue('matlog-add-material');
   const t = parseFloat(fieldValue('matlog-add-thickness'));
   const date = fieldValue('matlog-add-date');
@@ -4166,7 +4242,7 @@ async function addMaterialLogEntry() {
 }
 
 async function deleteMaterialLogEntry(id) {
-  const crystal = fieldValue('matlog-crystal');
+  const crystal = matlogCrystal();
   if (!crystal || !confirm(`Remove this entry from ${crystal}'s material log?`)) return;
   try {
     const r = await fetch(`${API_URL}/crystals/${encodeURIComponent(crystal)}/deposits/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -4176,7 +4252,7 @@ async function deleteMaterialLogEntry(id) {
 }
 
 async function clearMaterialLog() {
-  const crystal = fieldValue('matlog-crystal');
+  const crystal = matlogCrystal();
   if (!crystal) return;
   if (!confirm(`Empty ${crystal}'s material log?\n\nEvery entry goes and cannot be recovered. For a crystal that has been cleaned, or a log full of test runs.`)) return;
   try {
@@ -4756,6 +4832,240 @@ function updateDirtyState() {
   // parameters are the ones that wait for the next START), so don't promise
   // otherwise here.
   if (hint) hint.textContent = dirty ? 'Pending changes — not applied yet' : 'No pending changes';
+  syncMirrors();
+  markNonDefaults();
+}
+
+// ---- Advanced settings ----
+// Settings that are rarely changed are shown only with the toolbar's ADVANCED
+// switch on (remembered per browser). They stay on their own page, next to
+// the settings they belong with; hidden, they still apply, still count for
+// APPLY and UNDO, and the switch's hint says how many of them are not at
+// their defaults. Marked here rather than in the markup, so the list is in
+// one place: whole sections (a title and everything up to the next title),
+// and single rows by the id of their control.
+const ADVANCED_SECTIONS = {
+  'spanel-system': ['SAMPLING', 'PLL — OSCILLATOR 1', 'PLL — OSCILLATOR 2', 'LOCK DETECTION',
+                    'LOCK RECOVERY', 'BOARD CLOCK', 'OUTPUT', 'CAPACITOR ADJUST'],
+  'spanel-tec': ['PWM', 'PID'],
+};
+const ADVANCED_ROWS = ['s-lock-aim', 's-lock-aim-temp', 's-crystal-freq-virgin',
+                       's-tec-at-amp', 's-tec-at-hyst', 's-tec-at-rule'];
+let _showAdvanced = false;
+
+function markAdvanced() {
+  Object.keys(ADVANCED_SECTIONS).forEach(panelId => {
+    const panel = document.getElementById(panelId);
+    if (!panel) return;
+    panel.querySelectorAll('.settings-section-title').forEach(title => {
+      const text = title.textContent.trim();
+      if (!ADVANCED_SECTIONS[panelId].some(t => text.indexOf(t) === 0)) return;
+      for (let el = title; el && (el === title || !el.classList.contains('settings-section-title'));
+           el = el.nextElementSibling) el.classList.add('adv');
+    });
+  });
+  ADVANCED_ROWS.forEach(id => {
+    const el = document.getElementById(id);
+    const row = el && el.closest('.settings-row');
+    if (row) row.classList.add('adv');
+  });
+}
+
+function setAdvanced(on) {
+  _showAdvanced = !!on;
+  const content = document.querySelector('.settings-content');
+  if (content) content.classList.toggle('show-adv', _showAdvanced);
+  const sw = document.getElementById('settings-advanced');
+  if (sw) sw.checked = _showAdvanced;
+  try { localStorage.setItem('qcm.settings.advanced', _showAdvanced ? '1' : '0'); } catch(e) {}
+  const crystals = document.getElementById('spanel-crystals');
+  if (_showAdvanced && crystals && crystals.classList.contains('active')) initCoeffChartsIfNeeded();
+  markNonDefaults();
+}
+
+// ---- Settings that are not at their defaults ----
+// A dot before the label, for every setting RESTORE DEFAULTS covers that
+// differs from the value it would put back (DEFAULT_SETTINGS on the Pitaya,
+// GET /settings/defaults), judged on the field as it stands. The crystal, the
+// TEC gains, the board clock and the OPC link belong to this instrument and
+// have no default.
+let _defaults = null;
+const DEFAULT_KEYS = {   // settings field -> its path in DEFAULT_SETTINGS
+  's-meas-mode': 'measurement_mode', 's-material': 'material', 's-zmatch': 'zmatch',
+  's-amb-temp': 'ambient_temp', 's-tstart-source': 't_start_source',
+  's-target-thickness': 'target_thickness', 's-rate-window': 'rate_window',
+  's-sample-rate': 'sample_rate', 's-publish-rate': 'publish_rate', 's-log-rate': 'log_rate',
+  's-output-mode': 'output_mode', 's-lock-phase': 'lock_phase_tolerance', 's-lock-std': 'lock_phase_std',
+  's-auto-relock': 'auto_relock', 's-temp-hold': 'temp_hold', 's-freq-track': 'freq_tracking',
+  's-freq-track-interval': 'freq_track_interval', 's-lock-aim': 'lock_aim', 's-lock-aim-temp': 'lock_aim_temp',
+  's-prune-runs': 'prune_old_runs', 's-trim-run': 'trim_current_run',
+};
+['1', '2'].forEach(n => {
+  const osc = { int: 'int_gain', lpf: 'lpf_freq', inv: 'inverted', agc: 'agc_enabled', gain: 'manual_gain', amp: 'target_amp' };
+  Object.keys(osc).forEach(k => { DEFAULT_KEYS[`s-osc${n}-${k}`] = ['osc_settings', n, osc[k]]; });
+});
+
+function defaultFor(id) {
+  let v = _defaults;
+  for (const k of [].concat(DEFAULT_KEYS[id])) {
+    if (v == null) return undefined;
+    v = v[k];
+  }
+  return v;
+}
+
+function isAtDefault(el, d) {
+  if (typeof d === 'boolean') return el.value === (d ? '1' : '0');
+  if (typeof d === 'number') {
+    const x = parseFloat(el.value);
+    return isFinite(x) && Math.abs(x - d) <= 1e-9 * Math.max(1, Math.abs(d));
+  }
+  return String(el.value) === String(d);
+}
+
+function defaultText(el, d) {
+  const v = typeof d === 'boolean' ? (d ? '1' : '0') : String(d);
+  if (el.tagName === 'SELECT') {
+    for (const o of el.options) if (o.value === v) return o.textContent.trim();
+  }
+  return v;
+}
+
+function markNonDefaults() {
+  if (!_defaults) return;
+  let hidden = 0;
+  Object.keys(DEFAULT_KEYS).forEach(id => {
+    const el = document.getElementById(id);
+    const row = el && el.closest('.settings-row');
+    if (!row) return;
+    const d = defaultFor(id);
+    const off = d != null && !isAtDefault(el, d);
+    row.classList.toggle('nondefault', off);
+    const label = row.querySelector('.settings-row-label');
+    if (label) label.title = off ? `Not the default, which is ${defaultText(el, d)}; RESTORE DEFAULTS puts it back` : '';
+    if (off && row.closest('.adv')) hidden++;
+  });
+  document.querySelectorAll('[data-mirror]').forEach(m => {
+    const row = m.closest('.settings-row');
+    const c = document.getElementById(m.dataset.mirror);
+    const crow = c && c.closest('.settings-row');
+    if (!row || !crow) return;
+    row.classList.toggle('nondefault', crow.classList.contains('nondefault'));
+    const l = row.querySelector('.settings-row-label'), cl = crow.querySelector('.settings-row-label');
+    if (l && cl) l.title = cl.title;
+  });
+  const hint = document.getElementById('adv-hint');
+  if (hint) {
+    hint.textContent = (!_showAdvanced && hidden)
+      ? `${hidden} hidden setting${hidden === 1 ? '' : 's'} not at the default` : '';
+    hint.title = hint.textContent ? 'Show the advanced settings' : '';
+  }
+}
+
+// ---- What acts at once ----
+// Most of the panel waits for APPLY. These act the moment they are pressed or
+// changed, and carry a small triangle (see the legend under the page list).
+const ACT_NOW_CALLS = ['activateSelectedCrystal', 'deleteSelectedCrystal',
+  "document.getElementById('crystal-upload-input')", 'saveMaterial', 'addMaterialLogEntry',
+  'clearMaterialLog', 'toggleCapAdjust', 'startRefNull', 'connectOpc', 'toggleTecAutotune',
+  'saveCalSequence', 'restoreDefaults'];
+const ACT_NOW_FIELDS = ['s-tec-enabled', 's-opc-enabled'];
+
+function markActNow() {
+  // An attribute, not a class: some of these buttons have their className
+  // rewritten as their state changes (START/STOP CAP ADJUST, AUTOTUNE).
+  document.querySelectorAll('#panel-settings .btn[onclick]').forEach(b => {
+    const call = b.getAttribute('onclick') || '';
+    if (!ACT_NOW_CALLS.some(f => call.indexOf(f) === 0)) return;
+    b.setAttribute('data-act-now', '');
+    b.title = (b.title ? b.title.replace(/\.?\s*$/, '. ') : '') + 'Acts at once, without APPLY';
+  });
+  ACT_NOW_FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    const row = el && el.closest('.settings-row');
+    const label = row && row.querySelector('.settings-row-label');
+    if (!label) return;
+    label.classList.add('act-now');
+    label.title = 'Acts at once, without APPLY';
+  });
+  // The notification switches keep to this browser and save as they are flicked.
+  document.querySelectorAll('#spanel-notif .notif-label').forEach(l => {
+    l.classList.add('act-now');
+    l.title = 'Acts at once, without APPLY';
+  });
+}
+
+markAdvanced();
+markActNow();
+(function () {
+  let saved = '0';
+  try { saved = localStorage.getItem('qcm.settings.advanced') || '0'; } catch(e) {}
+  setAdvanced(saved === '1');
+  const hint = document.getElementById('adv-hint');
+  if (hint) hint.addEventListener('click', () => setAdvanced(true));
+})();
+
+// ---- MAIN tab: the next deposition's crystal, film and target ----
+// Each acts at once: a crystal is activated, the material is selected for the
+// next reference, the target is set. Settings follows, and its baseline with
+// it, so none of them shows there as a pending change.
+let _mainMaterialHtml = '';
+function syncMainSetup() {
+  const mc = document.getElementById('main-crystal');
+  const sc = document.getElementById('s-crystal-select');
+  if (mc && sc && document.activeElement !== mc) {
+    if (mc.innerHTML !== sc.innerHTML) mc.innerHTML = sc.innerHTML;
+    mc.value = _activeCrystal || '';
+  }
+  const mm = document.getElementById('main-material');
+  if (mm && _matState && document.activeElement !== mm) {
+    const html = materialOptionsHtml(_matState.materials || [], _matState.selected, !_matState.selected);
+    if (html !== _mainMaterialHtml) { mm.innerHTML = html; _mainMaterialHtml = html; }
+    mm.value = _matState.selected || '';
+  }
+  const mt = document.getElementById('main-target');
+  if (mt && document.activeElement !== mt) {
+    const v = _baselineReady ? _baseline['s-target-thickness'] : fieldValue('s-target-thickness');
+    if (v != null) mt.value = v;
+  }
+}
+
+async function mainSetCrystal(name) {
+  if (!name || name === _activeCrystal) { syncMainSetup(); return; }
+  if (!confirm(`Activate crystal "${name}"?\n\nIts calibration and start frequencies take over at once. `
+             + 'The thickness reference in force was taken with the old ones: ZERO before the next deposition.')) {
+    syncMainSetup();
+    return;
+  }
+  try {
+    await postOrThrow(`${API_URL}/crystals/${encodeURIComponent(name)}/activate`);
+    await crystalActivated(name);
+    showToast(`Crystal "${name}" is now active`);
+  } catch(e) { syncMainSetup(); showToast(`Not activated — ${e.message || e}`, true); }
+}
+
+async function mainSetMaterial(name) {
+  if (!name) { syncMainSetup(); return; }
+  try {
+    const r = await postOrThrow(`${API_URL}/settings/material?name=${encodeURIComponent(name)}`);
+    _matState = await r.json();
+    renderMaterials(false);   // Settings shows it as applied
+    showToast(_measuring ? `${name} from the next ZERO` : `Material ${name}`);
+  } catch(e) { syncMainSetup(); showToast(`Material not set — ${e.message || e}`, true); }
+}
+
+async function mainSetTarget(value) {
+  const t = parseFloat(value);
+  if (!(t >= 0)) { syncMainSetup(); showToast('The target is 0 nm (none) or more', true); return; }
+  try {
+    await postOrThrow(`${API_URL}/settings/target_thickness?value=${t}`);
+    const el = document.getElementById('s-target-thickness');
+    el.value = t;
+    if (_baselineReady) _baseline['s-target-thickness'] = el.value;
+    updateTargetStatus();
+    updateDirtyState();
+    showToast(t > 0 ? `Target ${t} nm` : 'No target');
+  } catch(e) { syncMainSetup(); showToast(`Target not set — ${e.message || e}`, true); }
 }
 
 // ---- Defaults ----
@@ -4770,7 +5080,7 @@ async function restoreDefaults() {
   if (!confirm(
       'Restore the standard settings?\n\n'
     + 'Oscillator gains, LPF cutoffs, feedback inversion, drive gain control (back to '
-    + 'manual at 1.0), output mode, lock detection, '
+    + 'manual at 0.25), sampling rates, output mode, lock detection, '
     + 'auto re-lock, the measurement mode (compensated), the film material (gold, Z-match from the table), the T start source (manual) and the target thickness go back to the values '
     + 'that ship with the software, immediately. Unapplied edits in this panel are discarded.\n\n'
     + 'The active crystal and the OPC connection describe this instrument, so they are '
@@ -4817,13 +5127,6 @@ if (settingsContent) {
 // reflects what is in the box even before APPLY commits it.
 const targetThicknessInput = document.getElementById('s-target-thickness');
 if (targetThicknessInput) targetThicknessInput.addEventListener('input', updateTargetStatus);
-
-function toggleCrystalAdvanced(btn) {
-  const adv = document.getElementById('crystal-advanced');
-  const open = adv.classList.toggle('open');
-  document.getElementById('crystal-advanced-caret').textContent = open ? '▾' : '▸';
-  if (open) initCoeffChartsIfNeeded();
-}
 
 // ---- Coefficient polynomial charts ----
 let _coeffCharts = { fM: null, fT: null };

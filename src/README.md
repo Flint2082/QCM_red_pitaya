@@ -225,10 +225,21 @@ next GET LOCK. A new sample rate waits for a log in progress to end.
 
   Hidden, they still apply. The toolbar says how many of them are not at
   their defaults; clicking that shows them.
+
+  The calibration tools sit at the end and are greyed while ADVANCED is off:
+  the CALIBRATE and TEMP SENSORS tabs at the right of the tab bar, and the
+  CALIBRATION pages (TEC Control, Calibration Sequence) at the bottom of the
+  settings list. Greyed, they do not open (hovering says how to switch
+  ADVANCED on), and switching ADVANCED off leaves any of them that is open.
+  What they control keeps running: the TEC, a calibration sequence and the
+  sensors carry on, and the TEC and sequence are also reachable over the REST
+  API.
 - **An orange dot** before a setting means it differs from what RESTORE
   DEFAULTS would put back (`GET /settings/defaults`); hovering it says the
-  default. The crystal, the TEC gains, the board clock and the OPC link
-  belong to the instrument and have no default.
+  default, and clicking it puts the default back in that field alone. That
+  is an edit like any other: APPLY sends it, UNDO takes it back. The crystal,
+  the TEC gains, the board clock and the OPC link belong to the instrument and
+  have no default.
 - **A triangle** marks what acts at once (ACTIVATE, SAVE, CAP ADJUST, NULL
   REFERENCE, AUTOTUNE, the TEC and OPC switches, …); everything else waits
   for APPLY. The legend is under the page list.

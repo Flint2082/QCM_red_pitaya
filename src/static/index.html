@@ -217,9 +217,20 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 /* Coefficient polynomial graphs */
 /* Settings that are rarely changed: shown only with the ADVANCED switch on */
 .settings-content:not(.show-adv) .adv { display: none !important; }
+/* The calibration tabs and settings pages: at the end, greyed and closed with
+   ADVANCED off (advLocked) */
+.tab.adv-first { margin-left: auto; }
+body.basic .adv-item { opacity: 0.35; }
+body.basic .tab.adv-item, body.basic .settings-nav-item.adv-item { cursor: not-allowed; }
+body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { color: var(--text-dim); background: transparent; }
 .adv-hint { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--orange); letter-spacing: .06em; cursor: pointer; }
-/* Not at its default (what RESTORE DEFAULTS would put back) */
-.settings-row.nondefault .settings-row-label::before, .legend-nd { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); flex-shrink: 0; }
+/* Not at its default (what RESTORE DEFAULTS would put back); the dot is a
+   button that puts the default in the field (resetToDefault) */
+.legend-nd { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); flex-shrink: 0; }
+.nd-reset { display: none; position: relative; width: 6px; height: 6px; padding: 0; margin: 0; border: 0; border-radius: 50%; background: var(--orange); flex-shrink: 0; cursor: pointer; }
+.nd-reset::after { content: ''; position: absolute; top: -5px; right: -5px; bottom: -5px; left: -5px; }   /* a target bigger than the dot */
+.settings-row.nondefault .nd-reset { display: inline-block; }
+.nd-reset:hover, .nd-reset:focus { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--orange); }
 /* Acts the moment it is pressed or changed, without APPLY */
 .btn[data-act-now]::before, .settings-row-label.act-now::before, .notif-label.act-now::before, .legend-act { content: ''; display: inline-block; width: 0; height: 0; border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; flex-shrink: 0; }
 .settings-row-label.act-now::before, .notif-label.act-now::before { border-left-color: var(--blue); }
@@ -280,10 +291,11 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
   <button class="tab active" onclick="switchTab('main',this)"><div class="tab-dot" style="background:var(--green)"></div>MAIN</button>
   <button class="tab" onclick="switchTab('monitor',this)"><div class="tab-dot" style="background:var(--blue)"></div>MONITOR</button>
   <button class="tab" onclick="switchTab('analysis',this)"><div class="tab-dot" style="background:var(--purple)"></div>ANALYSIS</button>
-  <button class="tab" onclick="switchTab('calibrate',this)"><div class="tab-dot" style="background:#26d0ce"></div>CALIBRATE</button>
   <button class="tab" onclick="switchTab('settings',this)"><div class="tab-dot" style="background:var(--orange)"></div>SETTINGS</button>
   <button class="tab" onclick="switchTab('logs',this)"><div class="tab-dot" id="log-tab-dot" style="background:var(--border-2)"></div>LOGS</button>
-  <button class="tab" onclick="switchTab('temps',this)"><div class="tab-dot" id="temps-tab-dot" style="background:var(--border-2)"></div>TEMP SENSORS</button>
+  <!-- Calibration tools, at the right end; greyed while ADVANCED is off (setAdvanced) -->
+  <button class="tab adv-item adv-first" onclick="switchTab('calibrate',this)"><div class="tab-dot" style="background:#26d0ce"></div>CALIBRATE</button>
+  <button class="tab adv-item" onclick="switchTab('temps',this)"><div class="tab-dot" id="temps-tab-dot" style="background:var(--border-2)"></div>TEMP SENSORS</button>
 </div>
 
 <div class="content">
@@ -562,16 +574,16 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
         <div class="settings-nav-item active" onclick="switchSettings('meas',this)">Measurement</div>
         <div class="settings-nav-item" onclick="switchSettings('material',this)">Material</div>
         <div class="settings-nav-item" onclick="switchSettings('crystals',this)">Crystal</div>
-        <div class="settings-nav-section">CALIBRATION</div>
-        <div class="settings-nav-item" onclick="switchSettings('tec',this)">TEC Control</div>
-        <div class="settings-nav-item" onclick="switchSettings('calseq',this)">Calibration Sequence</div>
         <div class="settings-nav-section">SYSTEM</div>
         <div class="settings-nav-item" onclick="switchSettings('system',this)">System</div>
         <div class="settings-nav-item" onclick="switchSettings('opc',this)">OPC-UA</div>
         <div class="settings-nav-item" onclick="switchSettings('notif',this)">Notifications</div>
+        <div class="settings-nav-section adv-item">CALIBRATION</div>
+        <div class="settings-nav-item adv-item" onclick="switchSettings('tec',this)">TEC Control</div>
+        <div class="settings-nav-item adv-item" onclick="switchSettings('calseq',this)">Calibration Sequence</div>
         <div class="settings-legend">
           <div><span class="legend-act"></span>acts at once</div>
-          <div><span class="legend-nd"></span>not the default</div>
+          <div title="Click a setting's dot to put its default back in the field; APPLY sends it, UNDO takes it back"><span class="legend-nd"></span>not the default: click to reset</div>
           <div>other changes wait for APPLY</div>
         </div>
       </div>
@@ -1094,7 +1106,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
 <footer>
   <span class="footer-text" id="footer-left">n = 0</span>
-  <span class="footer-text" id="footer-rate" title="Samples a second the instrument actually takes, against the Sample Rate set (Settings → Measurement)"></span>
+  <span class="footer-text" id="footer-rate" title="Samples a second the instrument actually takes, against the Sample Rate set (Settings → System, ADVANCED)"></span>
   <span class="footer-text" id="footer-right">—</span>
 </footer>
 
@@ -1189,7 +1201,14 @@ let _runPoints = 0;  // measurement points received this run (drives the downloa
 let _runStartFm = null;  // first mass-mode freq of the current run — virgin reference when Virgin Freq is 0
 
 // ---- Tab switching ----
+// The calibration tabs and settings pages (class adv-item) open only with the
+// ADVANCED switch on; with it off they are greyed and say so (setAdvanced).
+function advLocked(el) {
+  return !_showAdvanced && !!el && el.classList.contains('adv-item');
+}
+
 function switchTab(name, el) {
+  if (advLocked(el)) return;
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   el.classList.add('active');
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
@@ -1205,6 +1224,7 @@ function switchTab(name, el) {
 }
 
 function switchSettings(name, el) {
+  if (advLocked(el)) return;
   document.querySelectorAll('.settings-nav-item').forEach(i => i.classList.remove('active'));
   el.classList.add('active');
   document.querySelectorAll('.settings-panel').forEach(p => p.classList.toggle('active', p.id === 'spanel-' + name));
@@ -4875,6 +4895,18 @@ function setAdvanced(on) {
   _showAdvanced = !!on;
   const content = document.querySelector('.settings-content');
   if (content) content.classList.toggle('show-adv', _showAdvanced);
+  document.body.classList.toggle('basic', !_showAdvanced);   // greys the calibration tabs and pages
+  document.querySelectorAll('.tab.adv-item, .settings-nav-item.adv-item').forEach(el => {
+    el.title = _showAdvanced ? ''
+      : 'For calibration. To use it, open SETTINGS and switch ADVANCED on (top right of the settings page)';
+    if (_showAdvanced) el.removeAttribute('aria-disabled'); else el.setAttribute('aria-disabled', 'true');
+  });
+  if (!_showAdvanced) {   // leave a calibration page that is open
+    const tab = document.querySelector('.tab.adv-item.active');
+    if (tab) switchTab('main', document.querySelector('.tab[onclick*="\'main\'"]'));
+    const page = document.querySelector('.settings-nav-item.adv-item.active');
+    if (page) switchSettings('meas', document.querySelector('.settings-nav-item[onclick*="\'meas\'"]'));
+  }
   const sw = document.getElementById('settings-advanced');
   if (sw) sw.checked = _showAdvanced;
   try { localStorage.setItem('qcm.settings.advanced', _showAdvanced ? '1' : '0'); } catch(e) {}
@@ -4931,6 +4963,58 @@ function defaultText(el, d) {
   return v;
 }
 
+// The dot is a button: clicking it puts the default in the field, and from
+// there it is an edit like any other, sent by APPLY and taken back by UNDO.
+// A mirror's dot resets the control it copies.
+function defaultDot(row, id) {
+  const label = row.querySelector('.settings-row-label');
+  if (!label) return null;
+  let dot = label.querySelector('.nd-reset');
+  if (!dot) {
+    dot = document.createElement('button');
+    dot.type = 'button';            // never a form submit
+    dot.className = 'nd-reset';
+    dot.dataset.setting = id;
+    dot.addEventListener('click', e => { e.stopPropagation(); resetToDefault(dot.dataset.setting); });
+    label.insertBefore(dot, label.firstChild);
+  }
+  return dot;
+}
+
+function settingName(el) {
+  const row = el.closest('.settings-row');
+  const label = row && row.querySelector('.settings-row-label');
+  if (!label) return el.id;
+  const copy = label.cloneNode(true);   // without the dot and the info button
+  copy.querySelectorAll('button').forEach(b => b.remove());
+  return copy.textContent.trim();
+}
+
+function defaultWithUnit(el, d) {
+  const row = el.closest('.settings-row');
+  const unit = row && row.querySelector('.settings-unit');
+  const u = unit ? unit.textContent.trim() : '';
+  return defaultText(el, d) + (u ? ' ' + u : '');
+}
+
+function resetToDefault(id) {
+  const el = document.getElementById(id);
+  const d = defaultFor(id);
+  if (!el || d == null) return;
+  const old = el.value;
+  el.value = typeof d === 'boolean' ? (d ? '1' : '0') : String(d);
+  if (!isAtDefault(el, d)) {        // a list without it: the material taken off the list
+    el.value = old;
+    showToast(`${settingName(el)}: the default, ${d}, is not in the list`, true);
+    return;
+  }
+  // Through the field's own handlers (the material info, the aim hint, the
+  // target readout) and the dirty check, as if it had been picked by hand.
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  showToast(`${settingName(el)} back to the default, ${defaultWithUnit(el, d)}: APPLY to send it`);
+}
+
 function markNonDefaults() {
   if (!_defaults) return;
   let hidden = 0;
@@ -4941,8 +5025,11 @@ function markNonDefaults() {
     const d = defaultFor(id);
     const off = d != null && !isAtDefault(el, d);
     row.classList.toggle('nondefault', off);
+    const tip = off ? `Not the default, which is ${defaultWithUnit(el, d)}. Click the dot to put it back, then APPLY` : '';
     const label = row.querySelector('.settings-row-label');
-    if (label) label.title = off ? `Not the default, which is ${defaultText(el, d)}; RESTORE DEFAULTS puts it back` : '';
+    if (label) label.title = tip;
+    const dot = defaultDot(row, id);
+    if (dot) { dot.title = tip; dot.setAttribute('aria-label', off ? `Put ${settingName(el)} back to its default` : ''); }
     if (off && row.closest('.adv')) hidden++;
   });
   document.querySelectorAll('[data-mirror]').forEach(m => {
@@ -4953,6 +5040,9 @@ function markNonDefaults() {
     row.classList.toggle('nondefault', crow.classList.contains('nondefault'));
     const l = row.querySelector('.settings-row-label'), cl = crow.querySelector('.settings-row-label');
     if (l && cl) l.title = cl.title;
+    if (!DEFAULT_KEYS[m.dataset.mirror]) return;
+    const dot = defaultDot(row, m.dataset.mirror), cdot = crow.querySelector('.nd-reset');
+    if (dot && cdot) { dot.title = cdot.title; dot.setAttribute('aria-label', cdot.getAttribute('aria-label')); }
   });
   const hint = document.getElementById('adv-hint');
   if (hint) {

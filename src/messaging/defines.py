@@ -21,5 +21,8 @@ class OutputMode(Enum):
     MODE_2_MULTIPLIER = 9
     MODE_2_LPF_MAG = 10
     MODE_2_LPF_PHASE = 11
-    
+    # Software only, not an FPGA mux input: selects MOCK_SINE and holds the mock
+    # NCO at 0 Hz, so the output stops moving (see QCMInterface.setOutputMode).
+    OFF = 12
+
     

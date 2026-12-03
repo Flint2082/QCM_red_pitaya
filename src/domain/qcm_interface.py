@@ -209,6 +209,9 @@ class QCMInterface:
         self.board_c = None
         # False for a run taken on the mass mode alone (see setMeasurementReference).
         self.compensated = True
+        # True while the analog output is OFF (setOutputMode): the mock NCO is
+        # held at 0 Hz, so getMeasurement must not write a frequency into it.
+        self.output_off = False
         # Oscillators the last lock attempt parked (0 Hz, integrator off) instead
         # of locking: a 0 Hz start frequency, or the temp mode of an
         # uncompensated run. A parked channel never reads as locked, and its
@@ -500,7 +503,17 @@ class QCMInterface:
             print("9: The temp mode multiplier output")
             print("10: The temp mode LPF magnitude")
             print("11: The temp mode LPF phase")
+            print("12: Off (mock sine held at 0 Hz)")
+        elif mode == 12:
+            # Off. The FPGA mux has no zero input, so select the mock sine and
+            # stop its NCO: at 0 Hz the phase accumulator stands still and the
+            # output is a constant level. The NCO has no reset, so that level is
+            # wherever the sine was when it stopped, not 0 V.
+            self.output_off = True
+            self.setMockSigFreq(0)
+            self.fpga.write_register(register_name='output_select', value=1)
         else:
+            self.output_off = False
             self.fpga.write_register(register_name='output_select', value=mode)
         
     # ===========================
@@ -1057,7 +1070,7 @@ class QCMInterface:
         clock = dict(clock_ppm=self.clock_ppm, board_c=self.board_c)
         if not (self.compensated and compensated):
             thickness = self.temp_comp.FreqToThickness(fM)
-            if np.isfinite(fM):
+            if np.isfinite(fM) and not self.output_off:
                 self.setMockSigFreq(fM)
             return MeasurementData(
                 **vars(t),
@@ -1072,7 +1085,7 @@ class QCMInterface:
         T_calc, uncompensated_thickness_nm, compensated_thickness_nm, compensated_m_freq = \
             self.temp_comp.FreqToTemp(fT, fM, hold_temp=hold_temp)
         # None when the solve failed (FreqToTemp reports that itself).
-        if compensated_m_freq is not None and np.isfinite(compensated_m_freq):
+        if compensated_m_freq is not None and np.isfinite(compensated_m_freq) and not self.output_off:
             self.setMockSigFreq(compensated_m_freq)
         return MeasurementData(
             **vars(t),

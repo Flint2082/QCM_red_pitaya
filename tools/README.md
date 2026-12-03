@@ -293,7 +293,7 @@ qcm.set_freq_tracking(True, interval=10.0)
 | `set_lpf_freq(oscillator_idx, freq)` | `POST /settings/lpf_freq` (demod low-pass cutoff) |
 | `set_inverted(oscillator_idx, inverted)` | `POST /settings/inverted` |
 | `set_agc(oscillator_idx, enabled, manual_gain=0.25, target_amp=1024.0)` | `POST /settings/agc` (drive gain: servo the amplitude while locked, or a fixed manual gain — default off at gain 0.25) |
-| `set_output_mode(mode)` | `POST /settings/output_mode` (DAC debug tap, int 0–11) |
+| `set_output_mode(mode)` | `POST /settings/output_mode` (DAC debug tap, int 0–11; 12 = off) |
 | `set_lock_detect(phase_tolerance, phase_std)` | `POST /settings/lock_detect` (both rad: max mean phase error, max phase-error σ) |
 | `set_auto_relock(enabled)` | `POST /settings/auto_relock` (auto re-acquire on lost lock, default on) |
 | `set_temp_hold(enabled)` | `POST /settings/temp_hold` (hold the last temperature while temp lock is lost, default on) |

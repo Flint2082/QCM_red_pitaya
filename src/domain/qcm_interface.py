@@ -125,6 +125,18 @@ OUTPUT_GAIN_RAW_MAX = 2 ** 31 - 1      # largest word that is positive read eith
 # subtracts IN2 at unity, as before.
 REF_GAIN_REGISTER = "ref_gain"
 
+# The PLL frequency word (loop_filter AddSub4, which also drives the NCO) is
+# UFix 42.16 from the 2026-12-08 bitstreams on: 1/65536 Hz. Before that it was
+# 36.10 (1/1024 Hz). It reaches software as frequency_out_lsb_N (bits 0-31) and
+# frequency_out_msb_N (bits 32 up): 10 bits from the 17:38 build, so the whole
+# word. The 17:04 build sliced only bits 32-35, which made the reading wrap every
+# 2**(32 + 4 - 16) Hz = 1.048576 MHz. getFreq puts any such wrap back using the
+# start frequency last written for the oscillator (the loop never sits half a
+# wrap away from it), with the msb width read from the .fpg; with the whole word
+# the span is 67 MHz and the correction does nothing.
+FREQ_OUT_BIN_PT = 16
+FREQ_OUT_MSB_BITS_DEFAULT = 4          # used when the .fpg does not describe the register
+
 
 class QCMInterface:
     def __init__(self, fpga):
@@ -316,6 +328,15 @@ class QCMInterface:
             print("[QCM] Bitstream has no output_gain registers — drive gain "
                   "control and AGC are inactive (fixed hardware drive)")
 
+        # Frequency readout wrap (see FREQ_OUT_BIN_PT): the span the lsb + msb
+        # registers can hold, and the start frequency last written per oscillator.
+        fmt = getattr(self.fpga, "register_format", lambda name: None)("frequency_out_msb_1")
+        msb_bits = fmt["bits"] if fmt else FREQ_OUT_MSB_BITS_DEFAULT
+        self._freq_span = float(2 ** (32 + msb_bits - FREQ_OUT_BIN_PT))
+        self._freq_cmd = {1: None, 2: None}
+        print(f"[QCM] Frequency readout: 1/{2 ** FREQ_OUT_BIN_PT} Hz, {32 + msb_bits} bits read back, "
+              f"wraps every {self._freq_span:.0f} Hz (unwrapped against the start frequency)")
+
         # Reference-arm weight (see REF_GAIN_REGISTER). None when this bitstream
         # has no such register, or the .fpg does not say how to write it.
         self._ref_gain_fmt = None
@@ -359,6 +380,7 @@ class QCMInterface:
         # wrap, it raises — which used to leave GET LOCK on a parked (0 Hz) mode
         # stuck in LOCKING until the service was restarted.
         self.fpga.write_register(register_name='freq_'+str(osc_index),value=int(max(0.0, freq)*2**6)) # multiplication to account for fixed-point (32F6) representation in FPGA
+        self._freq_cmd[osc_index] = max(0.0, float(freq))   # getFreq unwraps against it
 
     def setInt(self, osc_index, gain):
         self.fpga.write_register(register_name='integral_'+str(osc_index),value=int(gain*2**32)) # multiplication to account for fixed-point (32F32) representation in FPGA
@@ -529,9 +551,12 @@ class QCMInterface:
         lsb = self.fpga.read_register(f'frequency_out_lsb_{osc_index}') & 0xFFFFFFFF
         msb = self.fpga.read_register(f'frequency_out_msb_{osc_index}') & 0xFFFFFFFF
 
-        raw = (msb << 32) | lsb      # reconstruct full fixed-point integer
-        freq = raw / (1 << 10)       # apply fixed-point scaling
-
+        raw = (msb << 32) | lsb      # reconstruct the fixed-point integer
+        freq = raw / (1 << FREQ_OUT_BIN_PT)
+        # Put back the bits the msb register does not carry (FREQ_OUT_BIN_PT).
+        ref = self._freq_cmd.get(osc_index)
+        if ref is not None:
+            freq += self._freq_span * round((ref - freq) / self._freq_span)
         return freq
 
     def getMag(self, osc_index):

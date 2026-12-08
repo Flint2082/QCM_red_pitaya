@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from messaging.defines import OutputMode
 
 @dataclass
@@ -30,12 +31,17 @@ class ReferenceParams(WorkerCommand):
     """What a thickness reference is taken with (QCMWorker._take_reference)."""
     ambient_temp: float
     mat_dens: float = 19320.0  # kg/m^3 — deposited film density
-    z_ratio: float = 1.0       # quartz/film acoustic impedance ratio
+    # z in the Lu-Lewis equation, Z_quartz/Z_film for this crystal's cut
+    # (domain/materials.py); 1.0 = no Z-match, the period (1/f) formula
+    z_ratio: float = 1.0
     # "manual": T start is ambient_temp. An LTC2986 sensor key: T start is that
     # sensor's reading when the reference is taken, ambient_temp if it has none.
     # "crystal": the crystal's own absolute temperature from its two modes at
     # that moment, ambient_temp if they do not give one.
     t_start_source: str = "manual"
+    # Library name of the film material mat_dens and z_ratio came from, for the
+    # run log and the crystal's material log; "" = film values set by hand.
+    material: str = ""
 
 @dataclass
 class StartMeasurementCommand(ReferenceParams):
@@ -75,7 +81,36 @@ class StartSweepCommand(WorkerCommand):
 
 @dataclass
 class AbortSweepCommand(WorkerCommand):
-    pass
+    pass  # also stops an AUTO-CONFIG, which runs as a sweep
+
+@dataclass
+class StartAutoSetCommand(WorkerCommand):
+    """Find both modes, null the reference arm and lock (domain/autoset.py)."""
+    start_freq: float       # Hz, mass-mode search from here upward
+    stop_freq: float        # Hz
+    step_size: float        # Hz
+    ratio: float            # fT/fM the temperature-mode search is centred on
+    span: float             # Hz, full width of the temperature-mode search
+    b_step: float           # Hz
+    settle_time: float      # s per point
+    pick: str = "upper"     # of the two strongest temperature-area modes
+    pick_min_ratio: float = 0.0
+    null: bool = True       # set ref_gain
+
+@dataclass
+class StartRefNullCommand(WorkerCommand):
+    """NULL REFERENCE: set ref_gain at the temperature mode the instrument locks
+    to, without searching for the modes, then re-lock (domain/autoset.run_null)."""
+    freq_mass: float      # Hz, start frequencies the loops are re-locked on
+    freq_temp: float      # Hz, the mode the null is for
+    span: float           # Hz, window around freq_temp scanned for the modes
+    b_step: float         # Hz
+    settle_time: float    # s per point
+
+@dataclass
+class SetRefGainCommand(WorkerCommand):
+    """Weight of the reference arm in DELTA = IN1 - gain * IN2."""
+    gain: float
 
 # ===========================================
 # Setting commands
@@ -194,3 +229,12 @@ class StartCapAdjustCommand(WorkerCommand):
 @dataclass
 class StopCapAdjustCommand(WorkerCommand):
     pass
+
+@dataclass
+class StepClockCommand(WorkerCommand):
+    """Step the wall clock forward to `target` (Unix seconds at `requested_mono`,
+    a time.monotonic()), between two samples (QCMWorker._step_clock)."""
+    target: float
+    requested_mono: float
+    done: threading.Event = field(default_factory=threading.Event)
+    result: dict = field(default_factory=dict)

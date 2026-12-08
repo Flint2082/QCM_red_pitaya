@@ -19,6 +19,11 @@ tolerance of the setpoint. Each point step re-arms the recorder, so a
 temperature can be taken again after a soak with no point in between (the
 reference points around an anneal).
 
+START clears the CALIBRATE tab's points first when `clear_points` is set (the
+default), keeping a copy beside the points file, so a sequence's points are
+its own. The server then zeroes the thickness and opens a run log, as the
+PLC's start does (see api/server.py).
+
 A step that has not finished within `timeout_min` (for a soak: beyond its
 minutes) is skipped, taken as it stands, or ends the sequence, as `on_timeout`
 says. At the end the TEC switches off, holds the last setpoint, or goes to the
@@ -63,6 +68,7 @@ DEFAULT_CONFIG = {
     "tolerance": 0.5,
     "at_end": "off",
     "reference": 25.0,
+    "clear_points": True,   # START clears the CALIBRATE points first (a copy is kept)
     "generator": {},    # the GUI's generator inputs, kept for it verbatim
 }
 
@@ -107,6 +113,8 @@ def validated(config: dict) -> dict:
         raise ValueError(f"on_timeout must be one of {', '.join(ON_TIMEOUT)}")
     if out["at_end"] not in AT_END:
         raise ValueError(f"at_end must be one of {', '.join(AT_END)}")
+    if not isinstance(out["clear_points"], bool):
+        raise ValueError("clear_points must be true or false")
     if not isinstance(out["generator"], dict) or len(json.dumps(out["generator"])) > 4000:
         raise ValueError("generator must be a small object")
     return out
@@ -196,6 +204,10 @@ class CalibrationSequence:
             if outside:
                 raise RuntimeError(f"{', '.join(f'{t:g}' for t in outside)} °C lie outside the TEC's "
                                    f"safety limits ({t_min:g} to {t_max:g} °C)")
+            if self.config["clear_points"] and recorder.points:
+                count = len(recorder.points)
+                copy = recorder.clear(keep_copy=True)   # RuntimeError: nothing has started
+                print(f"[SEQ] Cleared {count} calibration point(s); a copy is in {copy}")
             # Hold automatic points back before anything else, so the recorder
             # cannot take one at the old temperature in between.
             recorder.hold_auto("calibration sequence starting")

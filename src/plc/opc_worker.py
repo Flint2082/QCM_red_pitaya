@@ -192,6 +192,7 @@ class OPCUAWorker(threading.Thread):
             z_ratio=float(p.get("z_ratio", 1.0)),
             t_start_source=str(p.get("t_start_source", "manual")),
             zero=True,
+            material=str(p.get("material", "")),
         )
 
     def make_lock_command(self) -> StartupPLLCommand:

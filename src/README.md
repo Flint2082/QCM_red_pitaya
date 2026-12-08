@@ -60,6 +60,54 @@ unit accordingly. It runs as `root` (required for `/dev/mem` and the FPGA
 bitstream load), waits for the network, and restarts automatically if the
 process exits.
 
+### Open the interface at the plain address
+
+The server listens on port 8000 and, when it is free, on port 80, so
+`http://rp-f0ea58.local/` opens the interface too. On a stock Red Pitaya OS,
+port 80 belongs to its own web interface (`redpitaya_nginx`), and the server
+then logs `Port 80 not available` and stays on 8000 alone. That web interface
+is worth switching off on an instrument anyway: starting one of its apps loads
+that app's bitstream and stops the measurement.
+
+On rp-f0ea58 (24 Nov 2026) these were disabled, together with other Red Pitaya
+OS extras the QCM does not use:
+
+- the RP web interface (`redpitaya_nginx`, `sockproc`)
+- `jupyter`, `shellinabox`, `ntp`
+- WiFi (`wpa_supplicant`, `hostapd@wlan0`, `wireless-mode-*`)
+- the apt, motd, fstrim, dpkg-db-backup and e2scrub timers
+
+To do the same on another box:
+
+1. Delete the units' links under `/etc/systemd/system/*.wants/`. For
+   shellinabox, which is a SysV script, rename `S01shellinabox` to
+   `K01shellinabox` in `/etc/rc[2-5].d`.
+2. Stop the units with `systemctl stop`, or reboot.
+
+Avoid `systemctl list-unit-files`, `disable` and `daemon-reload` while
+measuring: they keep PID 1 busy for seconds, and with the stock 5 s hardware
+watchdog that reset the Pitaya (see below). The device keeps a restore script
+at `/root/restore_services_2026-11-24.sh`.
+
+### Hardware watchdog
+
+Red Pitaya OS sets systemd's hardware watchdog to 5 s (`RuntimeWatchdogSec=5s`
+in `/etc/systemd/system.conf`). That is too short for this board: answering
+`systemctl list-unit-files` costs PID 1 about 5 s of CPU on the Zynq, and it
+cannot pet the watchdog meanwhile. On 24 Nov 2026 this reset rp-f0ea58 three
+times. Install the drop-in that raises the timeout to 60 s, then reboot while
+nothing is measuring:
+
+```bash
+mkdir -p /etc/systemd/system.conf.d
+cp /root/QCM_red_pitaya/deploy/90-qcm-watchdog.conf /etc/systemd/system.conf.d/
+systemctl reboot
+journalctl -b | grep 'hardware watchdog'   # after the boot: "Set hardware watchdog to 1min."
+```
+
+The trade-off is that a box that really hangs now takes up to 60 s, instead of
+5 s, to reboot itself. rp-f0ea58 has had the drop-in since 24 Nov 2026.
+
 ### What a start does
 
 On every start the service writes the saved settings to the FPGA, applies the
@@ -138,9 +186,9 @@ What is shown depends on the locks:
   uncompensated thickness, with no temperature, until the next ZERO.
 
 **ZERO** sets the thickness back to 0: the mass-mode frequency now becomes the
-reference, T start is read from the T Start Source, and the film parameters are
-those in Settings. It is compensated when the temp mode is locked at that
-moment. Logging never moves the reference, so a log can start or stop mid-
+reference, and the film parameters are those in Settings. It is compensated
+when the temp mode is locked at that moment. The temperature is left as it is
+(see [T start](#t-start) below). Logging never moves the reference, so a log can start or stop mid-
 deposition; a ZERO during a log is written to it as a `ZERO` row. Before the
 first ZERO the reference is taken automatically after every successful lock
 (and retaken, compensated, once the temp mode locks), so the readout starts
@@ -160,6 +208,118 @@ log (`zero=true` zeroes first), `POST /measurement/zero` zeroes, and
 A sweep or a capacitor adjustment can be run while the sensor measures, as long
 as nothing is being logged; both open the loops, so measuring resumes at the
 next GET LOCK. A new sample rate waits for a log in progress to end.
+
+## The settings page and the MAIN tab
+
+- **Settings → Measurement** holds what a deposition usually needs: crystal,
+  material and Z-match, target, T start, rate window and measurement mode.
+  The crystal and the film are also on their own pages, and a change on either
+  page shows on both.
+- **ADVANCED** (switch in the settings toolbar, remembered per browser) shows
+  the settings that are rarely changed:
+  - sampling, PLL loops, lock detection and recovery, board clock, output and
+    capacitor adjust (System);
+  - PWM and PID (TEC Control), and the autotune's relay settings;
+  - temp-lock aim, virgin frequency, sensor parameters and calibration
+    coefficients (Crystal).
+
+  Hidden, they still apply. The toolbar says how many of them are not at
+  their defaults; clicking that shows them.
+
+  The calibration tools sit at the end and are greyed while ADVANCED is off:
+  the CALIBRATE and TEMP SENSORS tabs at the right of the tab bar, and the
+  CALIBRATION pages (TEC Control, Calibration Sequence) at the bottom of the
+  settings list. Greyed, they do not open (hovering says how to switch
+  ADVANCED on), and switching ADVANCED off leaves any of them that is open.
+  What they control keeps running: the TEC, a calibration sequence and the
+  sensors carry on, and the TEC and sequence are also reachable over the REST
+  API.
+- **An orange dot** before a setting means it differs from what RESTORE
+  DEFAULTS would put back (`GET /settings/defaults`); hovering it says the
+  default, and clicking it puts the default back in that field alone. That
+  is an edit like any other: APPLY sends it, UNDO takes it back. The crystal,
+  the TEC gains, the board clock and the OPC link belong to the instrument and
+  have no default.
+- **A triangle** marks what acts at once (ACTIVATE, SAVE, CAP ADJUST, NULL
+  REFERENCE, AUTOTUNE, the TEC and OPC switches, …); everything else waits
+  for APPLY. The legend is under the page list.
+- **The MAIN tab** has the crystal, material and target of the next deposition
+  under its toolbar. They act at once, without APPLY: a crystal is activated
+  (after a confirmation), the material applies from the next ZERO, and the
+  target is set. Settings follows.
+
+## Film material and Z-match
+
+**Settings → Material** sets the film the thickness is worked out for
+([`domain/materials.py`](domain/materials.py)); the material and Z-match are
+also on **Settings → Measurement**, with the other settings a deposition
+usually needs. Like the other film parameters it applies at the next
+reference (ZERO, or a start that zeroes).
+
+- **Material**: picked from one list in `data/materials.json`. A box starts
+  with ten elements (Ag, Al, Au, Cr, Cu, Ni, Pd, Pt, Ti, W; bulk densities,
+  Z-ratios from Inficon's table). SAVE adds a material or changes the one with
+  that name, and × removes one, the starting ten included; both act at once.
+  The material in use cannot be removed.
+- **Z-Match**: **Table** runs the Lu-Lewis equation with the material's
+  Z-ratio. **Off** runs it with z = 1, the period formula
+  (thickness ∝ 1/f − 1/f_virgin), which is not linear Sauerbrey: it agrees
+  with Sauerbrey for small loads and stays exact for a film whose acoustic
+  impedance equals the quartz's.
+- **The cut matters.** Published Z-ratios are against AT-cut quartz. The
+  quartz impedance of the crystal in use comes from its profile's Mass
+  Sensitivity, the Sauerbrey constant Z_q/(2f²) at the virgin frequency, and
+  the table value is scaled by Z_q/Z_q,AT. That is ×1.08 for an SC-cut profile
+  (−13.3e-8 kg/m²/Hz), so gold runs at 0.413 there, and ×1.00 for an AT-cut
+  one (−12.3e-8). Activating another crystal re-scales it.
+- **When it matters** is set by the crystal's total load, not one deposit.
+  For gold, Off is 0.1 % out at a 1.9 % frequency shift (about 0.7 µm on a
+  6 MHz crystal) and 1 % out at 6 %. A table value 10 % wrong for the film
+  costs 0.1 % only at a 10 % shift. Soft films (z ≈ 3) need Z-match from
+  about 2 %.
+
+`mat_dens` and `z_ratio` in the settings, the run log's `RUN_START`/`ZERO`
+rows and the API are the values in force, worked out from the material;
+the rows also say `material=`. Given explicitly over REST (`mat_dens`,
+`z_ratio` on `/measurement/start`, `/zero` or `/settings/measurement_params`)
+and different from what the material gives, they become film values set by
+hand, and `z_ratio` is then used as it stands. A `settings.json` from before
+the library keeps its density and Z-ratio as set by hand until a material is
+chosen. RESTORE DEFAULTS selects gold with Z-match from the table. The same is
+`GET /materials`, `POST /settings/material?name=…&zmatch=…`,
+`POST /materials?name=…&density=…&z_ratio=…` and `DELETE /materials/{name}`.
+
+### Material log
+
+Each crystal profile carries a log of what has been deposited on it
+(`deposits` in its JSON). It is under **Settings → Crystal → MATERIAL LOG**,
+folded away by default, for the profile selected there.
+
+- **What makes an entry:** a thickness reference becomes an entry once a run
+  log has been open on it (START LOG, or the PLC's start). The automatic
+  references after a lock, and a ZERO nothing was logged under, leave none.
+- **What it holds:** the film from the reference to the next ZERO or STOP LOG,
+  with the material, density and z it was taken with.
+  - The thickness is the film on the crystal itself, with the tooling ratio
+    taken out.
+  - `f_start`/`f_end` are the temperature-clean mass-mode frequency at the
+    reference and at the last sample.
+- **While no log is open** the entry does not change. A new START LOG on the
+  same reference brings it up to the whole film since the reference, and
+  lists both runs.
+- **When it is written:** the worker sends it (`DepositEvent`) when the log
+  opens, once a minute while it is open, and when it ends. A power cut costs
+  at most a minute of it.
+- **Calibration sequences** are left out: a reference first reported while a
+  sequence runs is temperature steps, not film.
+- **By hand:** ADD records a deposit made before the log existed. The totals
+  per material and per layer, and the logged frequency shift (with the
+  Z-ratio's effect at that load), are worked out from the entries.
+
+Over REST: `GET /crystals/{name}/deposits`, `POST
+/crystals/{name}/deposits?material=…&thickness_nm=…&date=…&note=…`,
+`DELETE /crystals/{name}/deposits/{id}`, and `DELETE /crystals/{name}/deposits`
+to empty it (a cleaned crystal).
 
 ## Front-panel LEDs
 
@@ -240,17 +400,47 @@ The calibration Peltier's loop is logged beside each sample too:
 
 All three are blank on a bitstream without the PWM registers.
 
-The reference's start temperature (T start, the crystal temperature the
-compensation starts from) can come from one of these sensors instead of the
-typed-in ambient temperature: **Settings → Measurement → T Start Source**, or
+### T start
+
+The compensation solves the crystal's temperature from the two modes as a
+change since the reference, so it needs the temperature at the reference:
+T start. A ZERO keeps the temperature where it is: it carries the temperature
+measured at that moment into the new reference (the PLC's start, which zeroes,
+does the same). Before 18 Nov 2026 every ZERO read T start afresh from the
+T Start Source, so the temperature jumped to whatever that read then. With the
+PT100 behind a TEC step that was a degree or more (+1.45 °C at a ZERO on
+18 Nov, while the PT100 still lagged the cooling from 51 °C).
+
+T start comes from the **T Start Source** only where there is no temperature
+to carry:
+- the automatic reference after a lock, before any ZERO;
+- the first compensated reference after an uncompensated one, or one taken
+  while the temp mode was not locked;
+- the next reference after a **GET LOCK** by the operator (an automatic re-lock
+  does not count). A new crystal, a sweep or a mode hop may have broken the
+  temperature's track, so GET LOCK then ZERO starts it again from the source;
+- the next reference after new coefficients (a crystal profile applied or
+  activated, or RESTORE DEFAULTS);
+- a ZERO with a different T Start Source from the one the temperature started
+  from, or, with the typed-in source, a different ambient temperature. Changing
+  the setting is asking for a new start, so setting the source to `crystal`
+  and pressing ZERO starts the temperature from the crystal. (With a sensor
+  source the ambient temperature is only its fallback, and editing it carries
+  on.)
+
+A carried temperature is only as good as the one it started from. The ZERO row
+and the toast say `carried from pt100` (or whichever source started it).
+
+The source is set in **Settings → Measurement → T Start Source**, or with
 `t_start_source` on `POST /measurement/zero` and `/settings/measurement_params`.
-The QCM worker reads the sensor the moment the reference is taken (ZERO, the
-PLC's start, or the automatic reference after a lock). Without a current,
+It can be the typed-in ambient temperature or one of these sensors. The QCM
+worker reads the sensor the moment the reference is taken. Without a current,
 fault-free reading it starts from the ambient temperature rather than not at
 all. Either way the run log records the value and its origin, in the SETTINGS
 row and as `T_source=` in `RUN_START` (and in `ZERO` rows).
 
-T start can also come from the crystal itself (`crystal`). The calibration fit
+T start can also come from the crystal itself (`crystal`), which makes the
+temperature absolute from the start. The calibration fit
 gives both modes' whole curves, constants `fM_0`/`fT_0` included, so the two
 frequencies say the temperature without a thermometer and without its lag.
 `absolute_temperature` in `processing/TempCompAlgorithm.py` solves it from
@@ -266,8 +456,11 @@ it next to the PT100.
 
 ## Deposition rate
 
-The MAIN tab shows the deposition rate of both thicknesses, in nm/s, beside the
-thicknesses themselves. A difference between successive samples is mostly
+The MAIN tab shows the deposition rate of both thicknesses beside the
+thicknesses themselves, in pm/s below 1 nm/s and in nm/s above, with three
+significant digits. A tile picks its unit and digits from the largest rate of
+the last 10 s, and a chart's axis from the range it shows; the backend, the run
+log and the PLC keep nm/s. A difference between successive samples is mostly
 noise, so the worker fits a straight line through the last **Rate Window**
 seconds of each thickness and takes its slope
 ([`processing/deposition_rate.py`](processing/deposition_rate.py)). The window
@@ -286,7 +479,7 @@ before these columns existed, by the same rule.
 
 The FPGA updates its frequency registers far faster than the software reads
 them, so how often the instrument samples is a software setting:
-**Settings → Measurement → Sample Rate**, 1–100 Hz (default 100). Every sample
+**Settings → System → Sample Rate**, 1–100 Hz (default 100). Every sample
 goes into the deposition rate, the target check and the lock automation. Two
 slower streams take a subset of them, each on its own schedule
 ([`domain/acquisition.py`](domain/acquisition.py)):
@@ -339,7 +532,24 @@ the crystal is ready for a point. Over the last WINDOW, both modes must stay
 locked, fT must drift less than the limit in Hz/min (over the whole window and
 over its last third), and, with a sensor as the
 TEMP source, that sensor must report no fault and drift less than its limit in
-°C/min. All of that has to hold for HOLD.
+°C/min. All of that has to hold for HOLD. The limits default to 10 Hz/min and
+0.06 °C/min, the same rate on temp modes of 145-170 Hz/°C. The 2 Hz/min of
+before stalled points on the crystal's own few-mK wander under the TEC.
+Replayed on the four TEC calibrations of 13–17 Nov 2026:
+
+| fT limit | Point taken sooner than at 2 Hz/min (17 Nov) | fM at the point's fT | PT100 against the crystal, heating / cooling steps (17 Nov) |
+|---|---|---|---|
+| 5 Hz/min | 2.3 min | 0.07–0.12 Hz rms | −12 / +3 mK |
+| 10 Hz/min | 4.0 min | ~0.1 Hz rms | −30 / +19 mK |
+| 20 Hz/min | 5.9 min | 0.13–0.17 Hz rms | −44 / +41 mK |
+| 40 Hz/min | 7.1 min | 0.18–0.2 Hz rms | −43 / +46 mK (150–190 mK rms on 13–16 Nov) |
+
+The compensation, which works from fM against fT, hardly notices. The PT100
+still lags the crystal when a point is taken early (by about a minute in
+effect), so the crystal's absolute temperature calibration splits into heating
+and cooling branches. Limits set on the tab are kept in `points.json` and
+override the defaults. Raise the PT100 limit along with the fT limit (about
+0.006 °C/min per Hz/min), or it decides instead.
 
 Each point is the average of fM, fT and the temperature over the window. With a
 sensor as the source and AUTO on, the point is taken by itself once the crystal
@@ -357,7 +567,7 @@ Each point also records the lagged board temperature over its window
 (`board_c`). The points are stored as measured; whenever they are sent out the
 server adds clock-corrected copies (`fM_corr`, `fT_corr`, `clock_ppm`) with the
 board-clock coefficient set at that moment, and the tab fits those. The
-**BOARD CLOCK** line under the fitted coefficients estimates the coefficient
+**BOARD CLOCK** line under the fit charts estimates the coefficient
 from the points themselves: the mass-mode cubic is fitted together with a term in
 each point's board temperature (fM only, as fT carries the PT100's lag along the
 curve), giving the value ± its standard error. It needs six points with a board
@@ -372,7 +582,7 @@ The calibration Peltier can be driven by the Pitaya itself, through an H-bridge
 (an X-NUCLEO-IHM04A1) on E1 pins that the FPGA switches with a PWM. A PID loop
 on the Pitaya ([`workers/tec_worker.py`](workers/tec_worker.py), logic in
 [`domain/tec_controller.py`](domain/tec_controller.py)) holds a setpoint on the
-PT100, with the derivative on the PT100 or the crystal. The setpoint and an ON box are on
+PT100 or on the crystal's own temperature. The setpoint and an ON box are on
 the **CALIBRATE** tab; everything else is under **Settings → TEC Control**.
 
 The software sets four registers:
@@ -400,13 +610,13 @@ the FPGA keeps the last drive, and the bimetal thermostat on the holder is then
 what stops a runaway. A watchdog in the FPGA that drops `PWM_en` when the
 registers have not been written for a few seconds would close that gap.
 
-**Feedback source.** P and I always act on the PT100 (an LTC2986 sensor,
-read once a second), which stays the reference for every calibration point.
-The derivative acts on:
-- **PT100**: the PT100 as well.
+**Feedback source.** What P, I and D act on. The PT100 (an LTC2986 sensor,
+read once a second) stays the reference for every calibration point and
+guards the safety limits on every source.
+- **PT100**: all three on the PT100.
 - **PT100 + crystal for D** (`CrystalCheck` in `domain/tec_controller.py`):
-  the crystal's own absolute temperature from its two locked modes (T start
-  from the crystal, above).
+  P and I on the PT100, the derivative on the crystal's own absolute
+  temperature from its two locked modes (T start from the crystal, above).
   - **Why:** the crystal reads ten times a second with next to no noise and
     runs ahead of the PT100 (it sits closer to the Peltier). So it damps the
     loop where the PT100's lag and ~13 mK of noise allow little derivative.
@@ -430,42 +640,84 @@ Ki 0.196, 10 °C steps up and down, settling to 20 mK:
 | crystal, Kd 2000, g = 1.5 | 9–10 min | 3–4 mK | |
 | crystal, Kd 2000, g = 1.9 | 16 min | 44 mK | |
 
-The crystal is set aside, and a quarter of Kd acts on the PT100 instead, when:
-- either mode is unlocked, or the crystal reading is not current;
-- the crystal reading jumps by more than 0.5 °C between two samples (a mode
-  hop or a false lock);
-- it moves backwards against the PT100, or less than 0.25 or more than 2 times
-  as much (another mode, or a profile far off). Backwards, the derivative
-  would push the loop on instead of damping it. Each time the PT100 and the
-  crystal have held still together for 2 minutes, their readings become the
-  reference. Once the PT100 has moved 1 °C or more from there, the crystal's
-  change, delayed 20 s like the PT100, is compared with the PT100's. Early in
-  a move the ratio reads up to 40 % low, hence the low lower bound: a crystal
-  that reads slow only weakens the derivative. This runs whether or not the
-  crystal is in use, and a bad ratio holds until a later move gives a good
-  one.
-
-It is used again after 30 s of steady readings. At the start, and again after
-a jump, it waits until a move has measured the ratio: on a plateau nothing is
-measured, and a crystal joining there backwards would run away until the PT100
-had moved 1 °C (1.6 °C in the simulation), one three times too steep would
-ring until the next setpoint change (140 mK p2p). Until then, at the first
-plateau after a start, the derivative acts on the PT100. The full Kd on the lagging,
-noisy PT100 would ring (Kd 2500 took 54 min to settle a step in the
-simulation); a quarter of 2000 is close to what an autotune on the PT100 gives
-(585). A switch between the crystal and the PT100 restarts the derivative, so
-it is not taken for a step.
+The crystal carries the derivative whenever it has a current reading, from
+the first one on:
+- **No reading** (either mode unlocked, or the reading not current): a
+  quarter of Kd acts on the PT100 until the next reading. The full Kd on the
+  lagging, noisy PT100 would ring (Kd 2500 took 54 min to settle a step in the
+  simulation); a quarter of 2000 is close to what an autotune on the PT100
+  gives (585). A switch between the crystal and the PT100 restarts the
+  derivative, so it is not taken for a step.
+- **A jump** of more than 0.5 °C between two samples (a mode hop or a false
+  lock) restarts the derivative too, and the crystal stays in use. Taken as a
+  rate it would kick the drive by Kd × jump / 5 s, hundreds of % at Kd 2000.
+- **Nothing checks that it moves with the PT100** (since 18 Nov 2026; before,
+  a crystal moving backwards or 0.25–2× off was set aside, and it only joined
+  once a 1 °C move had shown it moved right). A profile that reads the crystal
+  backwards turns the derivative round: simulated at 35 °C with Kd 2000, the
+  drive slams between full heating and full cooling and the crystal swings
+  29–40 °C at a 4 min period, from within 2 min of starting. Only t_min/t_max
+  stops it, if the swing reaches them. One over ~2× too steep rings at
+  Kd 2000. The ratio is still measured, from where the PT100 and the crystal
+  last held still together for 2 minutes to a move of 1 °C or more, and the
+  GUI shows it, in orange when it is backwards; a backwards crystal that
+  oscillates from the start never holds still long enough to be measured.
 
 - **What it does not do:** the slow wander only the crystal feels (13 Nov: 8–17 mK
-  rms at 2–6 min periods at 45–65 °C, heat lost to the air) stays. Removing it
-  needs the crystal trusted over minutes, for P and I too, and that needs its
-  slope right to about 3 %, or every step creeps for half an hour (simulated
-  17 Nov). The PT100 + crystal fusion that did this was dropped on 17 Nov for
-  the simpler loop.
-- **Settings from earlier versions:** a saved "PT100 + crystal" (fused) or
-  "Crystal" source becomes PT100 + crystal for D, with the PT100's Kp, Ki and
-  Kd; the fused gains, tuned for P and I on the crystal, are dropped. Another
-  LTC2986 sensor becomes the PT100. Raise Kd to about 2000 afterwards.
+  rms at 2–6 min periods at 45–65 °C, heat lost to the air) stays. The
+  Crystal source below holds the crystal itself and so takes that out too.
+
+**Crystal** (added 19 Nov 2026): P, I and D all act on the crystal's
+temperature, so the loop holds the crystal itself, without the PT100's lag
+(12–24 s) and noise.
+- **Simulated** on the holder model with the paste's heating map (×1.2) over
+  the standard 15–65 °C sequence, 10 °C steps settling to 20 mK:
+
+  | Source, gains | Settles | Overshoot |
+  |---|---|---|
+  | PT100 + crystal for D, 45.3 / 0.5 / 1000 | 7–9 min | 0.4–0.5 °C |
+  | Crystal, 45.3 / 0.5 / 1000 | 6–8 min | 40 mK median, 120 mK worst |
+  | Crystal, its own autotune (54.5 / 0.462 / 464) | 6–7.5 min | none |
+
+  The model has no crystal noise and none of the crystal's own wander, so it
+  says nothing about holding.
+- **The setpoint is on the crystal's scale.** On a profile that reads 0.3 °C
+  high, the holder and the PT100 sit 0.3 °C low. The GUI shows the offset
+  ("reads +0.30 °C from the PT100"). The calibration sequence still judges its
+  tolerance on the PT100, so a profile off by more than the tolerance (0.5 °C)
+  makes every point time out. The slope only matters as a factor on the gains,
+  as with D on the crystal; nothing creeps.
+- **The offset** (crystal − PT100) is measured whenever both have held still
+  for 2 minutes, and only then: during a ramp the PT100's lag puts up to ~2 °C
+  into it.
+- **No reading** (either mode unlocked, the reading not current, or more than
+  5 °C from the PT100: a mode hop, or a profile of another crystal): the PT100
+  plus the offset stands in, so the drive does not jump, at 0.65 × Kp,
+  0.4 × Ki and the full Kd.
+  - **Why those shares:** they are the gains its slower response takes, by
+    the two relay autotunes (crystal: Ku 120–136, Tu 54–56 s; PT100: Ku 88,
+    Tu 92 s) and Tyreus–Luyben.
+  - **Simulated:** a crystal lost on a plateau moves the holder up to 18 mK. One
+    lost through a 10 °C step ends at the right temperature. It overshoots
+    4–50 mK with 45.3 / 0.5 / 1000 and 0.3–0.5 °C with the autotune's gains,
+    against 1.3–2.0 °C at full gains, and settles in 9–16 min.
+  - **Before the first offset** the PT100 stands in as it reads.
+  - **When the crystal returns** the loop goes back to it, and the derivative
+    restarts.
+- **A jump** of more than 0.5 °C restarts the derivative, as above, and P
+  and I follow the new reading. A hop between the two temperature modes
+  (4 kHz apart) moves the reading by about 44 °C and is set aside: simulated,
+  60 s of it moved the holder 18 mK. A false reading within 5 °C of the PT100
+  is followed: simulated, +3 °C for 60 s pulled the holder 2.7–2.9 °C down.
+- **Autotune** runs the relay on the crystal and sets all three gains. It
+  refuses to start without a crystal reading, and stops if the crystal loses
+  its reading mid-relay.
+
+**Settings from earlier versions:** a saved "PT100 + crystal" (fused) source
+becomes PT100 + crystal for D, with the PT100's Kp, Ki and Kd; the fused
+gains, tuned for P and I on the crystal, are dropped. Another LTC2986 sensor
+becomes the PT100. A "Crystal" saved before 17 Nov 2026 is the Crystal source
+again.
 
 **PID.** Gains are in % of drive: Kp per °C, Ki per °C·s, Kd per °C/s.
 - The derivative acts on the temperature rather than the error, so a new
@@ -485,8 +737,10 @@ bias ± the relay amplitude each time the temperature crosses the setpoint by
 more than the hysteresis, so the loop oscillates at its natural period Tu; the
 swing gives the ultimate gain Ku, and the chosen rule (Tyreus–Luyben by
 default) turns those into gains, which replace the old ones. The relay runs on
-the PT100: on PT100 + crystal for D it sets Kp and Ki and leaves Kd, since the
-crystal takes about four times the derivative the PT100 does. Started away from
+the feedback. On the PT100 sources it runs on the PT100, and on PT100 + crystal
+for D it sets Kp and Ki and leaves Kd, since the crystal takes about four times
+the derivative the PT100 does. On Crystal it runs on the crystal and sets all
+three. Started away from
 the setpoint it first gets there on the PID and takes the PID's integral as the
 bias; the bias is also nudged when one side of the relay cannot reach the
 setpoint, and evened out after every cycle so heating and cooling take equally
@@ -536,9 +790,24 @@ after a soak with nothing in between. A step that times out is skipped, taken
 as it stands (marked not settled), or ends the sequence. At the end the TEC
 switches off, goes to the reference temperature, or holds the last setpoint.
 
-START needs a sensor as the TEMP source, switches AUTO on (and off again when
-the sequence ends, if it was off before) and the TEC on, and refuses setpoints
-outside the TEC's safety limits. The TEC switching off, by
+START needs something being measured (GET LOCK first) and a sensor as the
+TEMP source. It switches AUTO on (and off again when the sequence ends, if it
+was off before) and the TEC on, and refuses setpoints outside the TEC's safety
+limits. As it starts it also:
+- clears the CALIBRATE tab's points, so the sequence's points are its own.
+  **Clear Points At Start** (on by default, `clear_points` in the sequence)
+  turns that off, to add to the points there are, say to retake a few that
+  timed out. The cleared points are first copied, settings and all, to
+  `data/calibration/points_cleared_<date>_<time>.json`; if that copy cannot be
+  written, START refuses. Point ids keep counting up, so ids stay unique
+  across the copies;
+- zeroes the thickness and opens a run log, as the PLC's start does. With a
+  log already open it only zeroes, with a `ZERO` row in that log. The log is
+  left open when the sequence ends; STOP closes it.
+
+A start that zeroes (this one, the PLC's, `zero=true` on
+`/measurement/start`) zeroes only with the mass mode locked, as ZERO does, and
+otherwise logs on the reference there is. The TEC switching off, by
 hand or on a fault, ends the sequence, and so does a restart of the service
 (the TEC comes up off); the points taken so far stay. The same is available at
 `GET`/`POST /calibration/sequence` and `POST /calibration/sequence/start`,
@@ -643,9 +912,32 @@ on a USB stick.
 
 ### Set the clock
 
-Without a network time source the Pitaya's clock is wrong, and **the run CSV,
-which is the only copy of a run, is timestamped from that clock.** Check it
-before a session that matters:
+The Pitaya has no battery-backed clock and the isolated network no time server,
+and **the run CSV, which is the only copy of a run, is timestamped from its
+clock.** At boot fake-hwclock restores the time last saved in
+`/etc/fake-hwclock.data`; its hourly save is a cron job and the board has no
+cron, so every boot used to come up at the same saved time (on 24 Nov 2026 that
+was 20 Nov 08:19:45 UTC, four days behind).
+
+The service now keeps the clock right itself (`domain/system_clock.py`):
+
+- **The GUI sets it.** Whenever the GUI connects, and every 10 min while it
+  stays connected, it sends its PC's time (`POST /clock/sync`). If the Pitaya is
+  more than a minute behind, the measurement worker steps the clock forward to
+  it, between two samples. It is never set back, and it is not stepped while a
+  run log is open, the TEC loop is on, a calibration sequence is running, or a
+  lock attempt, sweep or capacitor adjustment is in progress: those time
+  themselves on the wall clock. The Log tab then says why
+  (`[CLOCK] ... not set: ...`), and a later try goes through once they are done.
+  After a reboot the TEC is off and nothing is logging, so the clock is normally
+  right within seconds of the GUI reconnecting.
+- **It is saved every 10 min** and when the service stops, so a reboot with no
+  GUI open loses only the time the board was off, instead of going back to the
+  same old day.
+
+So the PC running the GUI must have the right time: a PC clock that is ahead
+carries the Pitaya forward with it, and nothing sets it back. To check it, or
+to set it by hand:
 
 ```bash
 ssh root@<pitaya-ip> date

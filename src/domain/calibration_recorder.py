@@ -9,8 +9,9 @@ neither on a browser staying open nor on somebody clicking at the right time.
 Settled means that over the last `window_s`:
   * both modes stayed locked;
   * fT moved less than `max_ft_drift` Hz/min — the crystal's own reading, and
-    the criterion of the calibration method: 2 Hz/min is about 0.012 °C/min —
-    over the whole window and over its last third alone;
+    the criterion of the calibration method: 10 Hz/min is about 0.06 °C/min on
+    temp modes of 145-170 Hz/°C — over the whole window and over its last third
+    alone;
   * with a sensor as the temperature source, that sensor reported no fault and
     moved less than `max_temp_drift` °C/min;
 and that all of this has held for `hold_s` without a break. Drifts are
@@ -91,8 +92,18 @@ HISTORY_S = LIMITS["window_s"][1]  # readings kept: enough for the longest windo
 class Settings:
     source: str = "manual"          # a key of SOURCES
     window_s: float = 180.0         # drift fit and point average, s
-    max_ft_drift: float = 2.0       # Hz/min
-    max_temp_drift: float = 0.012   # °C/min
+    # Drift limits. 10 Hz/min, not the 2 of the hand-set Peltier days: held by
+    # the TEC, the crystal still wanders 8-17 mK at 2-6 min periods, slopes of
+    # a few Hz/min over the last third, so 2 Hz/min waited for a calm spell.
+    # Replayed on the four TEC calibrations of 13-17 Nov 2026, 10 Hz/min takes
+    # each point 4 min sooner than 2 Hz/min did (17 Nov); the point's fM at
+    # its fT moves ~0.1 Hz rms, but the PT100, still lagging the crystal, reads
+    # ~30 mK low on heating steps and ~20 mK high on cooling ones, which splits
+    # the crystal thermometer's up and down branches. 20 Hz/min saves another
+    # 2 min a point for twice that split. The PT100 limit is the same rate in
+    # °C, or it would take over on every settling tail.
+    max_ft_drift: float = 10.0      # Hz/min
+    max_temp_drift: float = 0.06    # °C/min
     hold_s: float = 60.0            # how long it has to stay steady, s
     auto_capture: bool = True       # take the point once settled (sensor sources only)
 
@@ -439,11 +450,30 @@ class CalibrationRecorder:
             self._save()
             return True
 
-    def clear(self):
+    def clear(self, keep_copy: bool = False) -> str | None:
+        """Delete every point. keep_copy first writes them, settings and all, to
+        points_cleared_<date>_<time>.json beside the points file (the
+        calibration sequence clears without asking), and returns its path; None
+        when there was nothing to keep. Point ids go on counting up, so an id
+        stays unique across the copies. Raises RuntimeError, and clears nothing,
+        when the copy cannot be written."""
         with self._lock:
+            copy = None
+            if keep_copy and self.points:
+                copy = os.path.join(os.path.dirname(self.path),
+                                    time.strftime("points_cleared_%Y-%m-%d_%H%M%S.json"))
+                try:
+                    with open(copy, "w", encoding="utf-8") as f:
+                        json.dump({"version": 1, "settings": asdict(self.settings),
+                                   "next_id": self._next_id, "points": self.points}, f, indent=1)
+                        f.flush()
+                        os.fsync(f.fileno())
+                except OSError as e:
+                    raise RuntimeError(f"points not cleared: no copy could be kept ({e})")
             self.points = []
             self._remember(None)
             self._save()
+            return copy
 
     def rearm(self):
         """Forget the last point, so the next settled reading is taken even at

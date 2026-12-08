@@ -1,0 +1,857 @@
+{
+ "trace": {
+  "hz_per_trace_nm": 7.488749043286034,
+  "density_used": 1934.07774878255,
+  "deposit_nm": 8.200842111672513,
+  "t_on_min": 29.15191666666667,
+  "t_off_min": 40.74531666666667,
+  "T0": 23.041305541992188,
+  "Tmax": 32.091426849365234,
+  "T_off": 30.55882453918457,
+  "T_end": 24.013246536254883,
+  "max_heating_c_min": 1.9286484527639658,
+  "max_cooling_c_min": -2.1843674576936323,
+  "mean_dep_rate_nm_min": 0.7073716176162742,
+  "ref_end": 2.407506227493286,
+  "ref_quantum": 0.04816770553588867
+ },
+ "constants": {
+  "pm_per_hz_sc": 6.884057971014493,
+  "pm_per_hz_at": 6.409059914253046,
+  "w_hyst_c": 3.0,
+  "k_at": -2.964,
+  "rate_sc": {
+   "SC_1": -0.113,
+   "SC_2": -0.072,
+   "SC_3": -0.088,
+   "SC_4": -0.019
+  },
+  "gap_at": -3.72,
+  "gap_sc": {
+   "SC_1": -3.1328188576300207,
+   "SC_2": 0.06647040757649128,
+   "SC_3": -1.2282697283138109,
+   "SC_4": -1.0088495322934548
+  }
+ },
+ "measured": {
+  "first source ramp, no deposit (4-19.5 min)": {
+   "t": [
+    4.0,
+    19.5
+   ],
+   "dT_c": 0.11525917053222656,
+   "T_range_c": 0.3762989044189453,
+   "max_rate_c_min": 0.1808696557812084,
+   "unc_change_hz": 1.4412326990905537,
+   "comp_change_hz": 0.8964677856887431,
+   "unc_p2p_hz": 2.6547996678480437,
+   "comp_p2p_hz": 0.9990724982255547,
+   "comp_change_pm": -6.171336205828304
+  },
+  "pre-deposit heating (20 min - onset)": {
+   "t": [
+    20.0,
+    28.95191666666667
+   ],
+   "dT_c": 1.8057823181152344,
+   "T_range_c": 1.8057823181152344,
+   "max_rate_c_min": 1.282297250664648,
+   "unc_change_hz": 9.91959014729346,
+   "comp_change_hz": 1.6733431570048891,
+   "unc_p2p_hz": 9.977239426243408,
+   "comp_p2p_hz": 1.8849596383906977,
+   "comp_change_pm": -11.519391298222063
+  },
+  "post-deposit cooling, source ramping down and off (deposit end + 0.5 min - 50.5 min)": {
+   "t": [
+    41.24531666666667,
+    50.6
+   ],
+   "dT_c": -5.857303619384766,
+   "T_range_c": 5.857303619384766,
+   "max_rate_c_min": 2.1843674576936323,
+   "unc_change_hz": -23.988884779421596,
+   "comp_change_hz": 0.06958996837397535,
+   "unc_p2p_hz": 23.988884779421596,
+   "comp_p2p_hz": 1.078701644418743,
+   "comp_change_pm": -0.4790613764875115
+  },
+  "post-deposit cooling, source off (44-50.5 min)": {
+   "t": [
+    44.0,
+    50.6
+   ],
+   "dT_c": -1.6999340057373047,
+   "T_range_c": 1.6999340057373047,
+   "max_rate_c_min": 0.6984879718979187,
+   "unc_change_hz": -7.992676400477421,
+   "comp_change_hz": -0.45079215966438824,
+   "unc_p2p_hz": 7.992676400477421,
+   "comp_p2p_hz": 1.078701644418743,
+   "comp_change_pm": 3.10327936000847
+  }
+ },
+ "pre_deposit_drift": {
+  "T": {
+   "slope": 1.625543296443955,
+   "rms_hz": 0.17244619771380984
+  },
+  "running_max_T": {
+   "slope": 1.5821786793723038,
+   "rms_hz": 0.1475648925299808
+  },
+  "source_power_I2_1e4": {
+   "slope": 0.8779659690889512,
+   "rms_hz": 0.2959885854715836
+  },
+  "post_deposit_slope_vs_T": -0.03670876535691553,
+  "max_comp_pre_deposit_hz": 2.3534877458233385
+ },
+ "scen": {
+  "AT_1, uncompensated": {
+   "peak_pm": 146.07082383260652,
+   "end_pm": 78.10560186776885,
+   "settled_pm": -9.997617967488285,
+   "rate_err_pm_min": 56.5318653259574,
+   "floor_1pct_nm": 14.607082383260652,
+   "pct_of_deposit": 1.7811685902926895
+  },
+  "AT (Aug, their crystal), uncompensated": {
+   "peak_pm": 87.67950077874383,
+   "end_pm": -85.66101717082834,
+   "settled_pm": -30.552454827819385,
+   "rate_err_pm_min": 37.9915190166318,
+   "floor_1pct_nm": 8.767950077874382,
+   "pct_of_deposit": 1.0691524063601574
+  },
+  "AT ideal cut, uncompensated": {
+   "peak_pm": 44.304845308488744,
+   "end_pm": -44.304845308488744,
+   "settled_pm": -25.824080362670443,
+   "rate_err_pm_min": 42.88817427438918,
+   "floor_1pct_nm": 4.430484530848874,
+   "pct_of_deposit": 0.5402475100139812
+  },
+  "AT_1 static curve only": {
+   "peak_pm": 143.40916640678523,
+   "end_pm": 118.47720315862824,
+   "settled_pm": 14.699362478903709,
+   "rate_err_pm_min": 30.364669687961126,
+   "floor_1pct_nm": 14.340916640678522,
+   "pct_of_deposit": 1.748712686501628
+  },
+  "AT rate term only": {
+   "peak_pm": 36.637480816344436,
+   "end_pm": -28.19165165282795,
+   "settled_pm": -0.8552775653706621,
+   "rate_err_pm_min": 35.652431219186,
+   "floor_1pct_nm": 3.6637480816344437,
+   "pct_of_deposit": 0.4467526665852666
+  },
+  "AT hysteresis only": {
+   "peak_pm": 12.17994963803143,
+   "end_pm": -12.17994963803143,
+   "settled_pm": -23.84170288102133,
+   "rate_err_pm_min": 13.135321772980006,
+   "floor_1pct_nm": 1.2179949638031429,
+   "pct_of_deposit": 0.14852071863077732
+  },
+  "SC_1 uncompensated": {
+   "peak_pm": 254.65095176319983,
+   "end_pm": -219.24483982044822,
+   "settled_pm": -32.295481799682975,
+   "rate_err_pm_min": 57.05602065994853,
+   "floor_1pct_nm": 25.46509517631998,
+   "pct_of_deposit": 3.1051805204339593
+  },
+  "SC_1 compensated, own mount": {
+   "peak_pm": 11.101588625096884,
+   "end_pm": -11.101588625096884,
+   "settled_pm": -21.53172505644471,
+   "rate_err_pm_min": 12.755670530774372,
+   "floor_1pct_nm": 1.1101588625096883,
+   "pct_of_deposit": 0.13537132496790358
+  },
+  "SC_2 uncompensated": {
+   "peak_pm": 269.26037396018364,
+   "end_pm": -230.86634488954837,
+   "settled_pm": -33.67316774771325,
+   "rate_err_pm_min": 60.10027852984592,
+   "floor_1pct_nm": 26.926037396018366,
+   "pct_of_deposit": 3.283325910846851
+  },
+  "SC_2 compensated, own mount": {
+   "peak_pm": 1.2056123910310101,
+   "end_pm": -0.1921759933156289,
+   "settled_pm": 0.527421326666853,
+   "rate_err_pm_min": 0.7773877623235272,
+   "floor_1pct_nm": 0.12056123910310101,
+   "pct_of_deposit": 0.014701080384354977
+  },
+  "SC_3 uncompensated": {
+   "peak_pm": 261.0908223433045,
+   "end_pm": -224.29063668254068,
+   "settled_pm": -32.8809774220654,
+   "rate_err_pm_min": 58.38929571916822,
+   "floor_1pct_nm": 26.109082234330454,
+   "pct_of_deposit": 3.183707463062676
+  },
+  "SC_3 compensated, own mount": {
+   "peak_pm": 4.609462464931502,
+   "end_pm": -4.609462464931502,
+   "settled_pm": -8.36508902641211,
+   "rate_err_pm_min": 5.119167207767861,
+   "floor_1pct_nm": 0.4609462464931502,
+   "pct_of_deposit": 0.05620718460572129
+  },
+  "SC_4 uncompensated": {
+   "peak_pm": 266.31824666685753,
+   "end_pm": -228.0907950063216,
+   "settled_pm": -33.35974993272487,
+   "rate_err_pm_min": 59.51641779735226,
+   "floor_1pct_nm": 26.631824666685752,
+   "pct_of_deposit": 3.2474499940414474
+  },
+  "SC_4 compensated, own mount": {
+   "peak_pm": 3.35060103600311,
+   "end_pm": -3.35060103600311,
+   "settled_pm": -6.861800731693368,
+   "rate_err_pm_min": 3.9263615246161843,
+   "floor_1pct_nm": 0.33506010360031097,
+   "pct_of_deposit": 0.04085679239250437
+  },
+  "SC compensated, March pre-deposit heating slope extrapolated": {
+   "peak_pm": 98.57219948801234,
+   "end_pm": -98.57219948801234,
+   "settled_pm": -98.57219948801234,
+   "rate_err_pm_min": 21.006472020791165,
+   "floor_1pct_nm": 9.857219948801234,
+   "pct_of_deposit": 1.2019765549163723
+  },
+  "SC_1 m1 profile on SC_1, compensated, no trim": {
+   "peak_pm": 11.804681742452514,
+   "end_pm": -2.5575995848915105,
+   "settled_pm": -20.467201882180657,
+   "rate_err_pm_min": 14.725383076476003,
+   "floor_1pct_nm": 1.1804681742452514,
+   "pct_of_deposit": 0.1439447508159015
+  },
+  "SC_1 m1 profile on SC_1, compensated, trimmed": {
+   "peak_pm": 12.450784808412507,
+   "end_pm": -12.450784808412507,
+   "settled_pm": -21.743979287369726,
+   "rate_err_pm_min": 12.54406783430647,
+   "floor_1pct_nm": 1.2450784808412507,
+   "pct_of_deposit": 0.1518232474039577
+  },
+  "SC_1 profile on SC_1 m1, compensated, no trim": {
+   "peak_pm": 23.160706046653814,
+   "end_pm": -23.160706046653814,
+   "settled_pm": -22.88914256950913,
+   "rate_err_pm_min": 9.738814343069464,
+   "floor_1pct_nm": 2.316070604665381,
+   "pct_of_deposit": 0.2824186312974915
+  },
+  "SC_1 profile on SC_1 m1, compensated, trimmed": {
+   "peak_pm": 11.822660587823668,
+   "end_pm": -11.822660587823668,
+   "settled_pm": -21.420178962862025,
+   "rate_err_pm_min": 12.223346964783603,
+   "floor_1pct_nm": 1.1822660587823668,
+   "pct_of_deposit": 0.14416398251340687
+  },
+  "SC_2 m1 profile on SC_2, compensated, no trim": {
+   "peak_pm": 29.728233134873626,
+   "end_pm": 25.03926950095012,
+   "settled_pm": 4.178271997287118,
+   "rate_err_pm_min": 6.680518743371309,
+   "floor_1pct_nm": 2.9728233134873627,
+   "pct_of_deposit": 0.36250220075034134
+  },
+  "SC_2 m1 profile on SC_2, compensated, trimmed": {
+   "peak_pm": 2.4889193773662583,
+   "end_pm": 0.725805986660378,
+   "settled_pm": 1.042637577472528,
+   "rate_err_pm_min": 0.9270125328790724,
+   "floor_1pct_nm": 0.24889193773662582,
+   "pct_of_deposit": 0.030349558538917635
+  },
+  "SC_2 profile on SC_2 m1, compensated, no trim": {
+   "peak_pm": 32.10013434787786,
+   "end_pm": -27.677535384665788,
+   "settled_pm": -3.5941325817536787,
+   "rate_err_pm_min": 7.122900181181091,
+   "floor_1pct_nm": 3.2100134347877862,
+   "pct_of_deposit": 0.3914248550424931
+  },
+  "SC_2 profile on SC_2 m1, compensated, trimmed": {
+   "peak_pm": 1.8697882057471853,
+   "end_pm": -1.8697882057471853,
+   "settled_pm": -0.24849170269574164,
+   "rate_err_pm_min": 1.1825926739414871,
+   "floor_1pct_nm": 0.1869788205747185,
+   "pct_of_deposit": 0.02279995371555633
+  }
+ },
+ "sens": {
+  "AT rate x3": {
+   "AT_1, uncompensated": {
+    "peak_pm": 163.4344590496814,
+    "end_pm": 21.72229856211297,
+    "settled_pm": -11.708173098229608,
+    "rate_err_pm_min": 127.44359722718613,
+    "floor_1pct_nm": 16.343445904968142,
+    "pct_of_deposit": 1.992898495351594
+   },
+   "AT (Aug, their crystal), uncompensated": {
+    "peak_pm": 150.47481325473728,
+    "end_pm": -142.04432047648422,
+    "settled_pm": -32.26300995856071,
+    "rate_err_pm_min": 109.29638145500348,
+    "floor_1pct_nm": 15.047481325473727,
+    "pct_of_deposit": 1.8348702633911438
+   },
+   "AT ideal cut, uncompensated": {
+    "peak_pm": 106.99504384145769,
+    "end_pm": -100.68814861414462,
+    "settled_pm": -27.53463549341177,
+    "rate_err_pm_min": 114.19303671276055,
+    "floor_1pct_nm": 10.699504384145769,
+    "pct_of_deposit": 1.304683621321868
+   },
+   "AT_1 static curve only": {
+    "peak_pm": 143.40916640678523,
+    "end_pm": 118.47720315862824,
+    "settled_pm": 14.699362478903709,
+    "rate_err_pm_min": 30.364669687961126,
+    "floor_1pct_nm": 14.340916640678522,
+    "pct_of_deposit": 1.748712686501628
+   },
+   "AT rate term only": {
+    "peak_pm": 109.91244244903328,
+    "end_pm": -84.57495495848383,
+    "settled_pm": -2.565832696111986,
+    "rate_err_pm_min": 106.95729365755753,
+    "floor_1pct_nm": 10.991244244903328,
+    "pct_of_deposit": 1.3402579997557995
+   },
+   "AT hysteresis only": {
+    "peak_pm": 12.17994963803143,
+    "end_pm": -12.17994963803143,
+    "settled_pm": -23.84170288102133,
+    "rate_err_pm_min": 13.135321772980006,
+    "floor_1pct_nm": 1.2179949638031429,
+    "pct_of_deposit": 0.14852071863077732
+   },
+   "SC_1 uncompensated": {
+    "peak_pm": 254.65095176319983,
+    "end_pm": -219.24483982044822,
+    "settled_pm": -32.295481799682975,
+    "rate_err_pm_min": 57.05602065994853,
+    "floor_1pct_nm": 25.46509517631998,
+    "pct_of_deposit": 3.1051805204339593
+   },
+   "SC_1 compensated, own mount": {
+    "peak_pm": 11.101588625096884,
+    "end_pm": -11.101588625096884,
+    "settled_pm": -21.53172505644471,
+    "rate_err_pm_min": 12.755670530774372,
+    "floor_1pct_nm": 1.1101588625096883,
+    "pct_of_deposit": 0.13537132496790358
+   },
+   "SC_2 uncompensated": {
+    "peak_pm": 269.26037396018364,
+    "end_pm": -230.86634488954837,
+    "settled_pm": -33.67316774771325,
+    "rate_err_pm_min": 60.10027852984592,
+    "floor_1pct_nm": 26.926037396018366,
+    "pct_of_deposit": 3.283325910846851
+   },
+   "SC_2 compensated, own mount": {
+    "peak_pm": 1.2056123910310101,
+    "end_pm": -0.1921759933156289,
+    "settled_pm": 0.527421326666853,
+    "rate_err_pm_min": 0.7773877623235272,
+    "floor_1pct_nm": 0.12056123910310101,
+    "pct_of_deposit": 0.014701080384354977
+   },
+   "SC_3 uncompensated": {
+    "peak_pm": 261.0908223433045,
+    "end_pm": -224.29063668254068,
+    "settled_pm": -32.8809774220654,
+    "rate_err_pm_min": 58.38929571916822,
+    "floor_1pct_nm": 26.109082234330454,
+    "pct_of_deposit": 3.183707463062676
+   },
+   "SC_3 compensated, own mount": {
+    "peak_pm": 4.609462464931502,
+    "end_pm": -4.609462464931502,
+    "settled_pm": -8.36508902641211,
+    "rate_err_pm_min": 5.119167207767861,
+    "floor_1pct_nm": 0.4609462464931502,
+    "pct_of_deposit": 0.05620718460572129
+   },
+   "SC_4 uncompensated": {
+    "peak_pm": 266.31824666685753,
+    "end_pm": -228.0907950063216,
+    "settled_pm": -33.35974993272487,
+    "rate_err_pm_min": 59.51641779735226,
+    "floor_1pct_nm": 26.631824666685752,
+    "pct_of_deposit": 3.2474499940414474
+   },
+   "SC_4 compensated, own mount": {
+    "peak_pm": 3.35060103600311,
+    "end_pm": -3.35060103600311,
+    "settled_pm": -6.861800731693368,
+    "rate_err_pm_min": 3.9263615246161843,
+    "floor_1pct_nm": 0.33506010360031097,
+    "pct_of_deposit": 0.04085679239250437
+   },
+   "SC compensated, March pre-deposit heating slope extrapolated": {
+    "peak_pm": 98.57219948801234,
+    "end_pm": -98.57219948801234,
+    "settled_pm": -98.57219948801234,
+    "rate_err_pm_min": 21.006472020791165,
+    "floor_1pct_nm": 9.857219948801234,
+    "pct_of_deposit": 1.2019765549163723
+   },
+   "SC_1 m1 profile on SC_1, compensated, no trim": {
+    "peak_pm": 11.804681742452514,
+    "end_pm": -2.5575995848915105,
+    "settled_pm": -20.467201882180657,
+    "rate_err_pm_min": 14.725383076476003,
+    "floor_1pct_nm": 1.1804681742452514,
+    "pct_of_deposit": 0.1439447508159015
+   },
+   "SC_1 m1 profile on SC_1, compensated, trimmed": {
+    "peak_pm": 12.450784808412507,
+    "end_pm": -12.450784808412507,
+    "settled_pm": -21.743979287369726,
+    "rate_err_pm_min": 12.54406783430647,
+    "floor_1pct_nm": 1.2450784808412507,
+    "pct_of_deposit": 0.1518232474039577
+   },
+   "SC_1 profile on SC_1 m1, compensated, no trim": {
+    "peak_pm": 23.160706046653814,
+    "end_pm": -23.160706046653814,
+    "settled_pm": -22.88914256950913,
+    "rate_err_pm_min": 9.738814343069464,
+    "floor_1pct_nm": 2.316070604665381,
+    "pct_of_deposit": 0.2824186312974915
+   },
+   "SC_1 profile on SC_1 m1, compensated, trimmed": {
+    "peak_pm": 11.822660587823668,
+    "end_pm": -11.822660587823668,
+    "settled_pm": -21.420178962862025,
+    "rate_err_pm_min": 12.223346964783603,
+    "floor_1pct_nm": 1.1822660587823668,
+    "pct_of_deposit": 0.14416398251340687
+   },
+   "SC_2 m1 profile on SC_2, compensated, no trim": {
+    "peak_pm": 29.728233134873626,
+    "end_pm": 25.03926950095012,
+    "settled_pm": 4.178271997287118,
+    "rate_err_pm_min": 6.680518743371309,
+    "floor_1pct_nm": 2.9728233134873627,
+    "pct_of_deposit": 0.36250220075034134
+   },
+   "SC_2 m1 profile on SC_2, compensated, trimmed": {
+    "peak_pm": 2.4889193773662583,
+    "end_pm": 0.725805986660378,
+    "settled_pm": 1.042637577472528,
+    "rate_err_pm_min": 0.9270125328790724,
+    "floor_1pct_nm": 0.24889193773662582,
+    "pct_of_deposit": 0.030349558538917635
+   },
+   "SC_2 profile on SC_2 m1, compensated, no trim": {
+    "peak_pm": 32.10013434787786,
+    "end_pm": -27.677535384665788,
+    "settled_pm": -3.5941325817536787,
+    "rate_err_pm_min": 7.122900181181091,
+    "floor_1pct_nm": 3.2100134347877862,
+    "pct_of_deposit": 0.3914248550424931
+   },
+   "SC_2 profile on SC_2 m1, compensated, trimmed": {
+    "peak_pm": 1.8697882057471853,
+    "end_pm": -1.8697882057471853,
+    "settled_pm": -0.24849170269574164,
+    "rate_err_pm_min": 1.1825926739414871,
+    "floor_1pct_nm": 0.1869788205747185,
+    "pct_of_deposit": 0.02279995371555633
+   }
+  },
+  "T swing x0.8": {
+   "AT_1, uncompensated": {
+    "peak_pm": 116.10805533697774,
+    "end_pm": 61.8375229130144,
+    "settled_pm": -12.786319641088609,
+    "rate_err_pm_min": 45.17230329874607,
+    "floor_1pct_nm": 11.610805533697775,
+    "pct_of_deposit": 1.4158064959172612
+   },
+   "AT (Aug, their crystal), uncompensated": {
+    "peak_pm": 70.14360062299791,
+    "end_pm": -68.52881373666793,
+    "settled_pm": -29.21030443845814,
+    "rate_err_pm_min": 30.393215213308125,
+    "floor_1pct_nm": 7.014360062299791,
+    "pct_of_deposit": 0.8553219250881606
+   },
+   "AT ideal cut, uncompensated": {
+    "peak_pm": 36.090834827585354,
+    "end_pm": -36.090834827585354,
+    "settled_pm": -25.44748955765762,
+    "rate_err_pm_min": 34.259809158584034,
+    "floor_1pct_nm": 3.6090834827585354,
+    "pct_of_deposit": 0.4400869366356432
+   },
+   "AT_1 static curve only": {
+    "peak_pm": 113.97382355919854,
+    "end_pm": 94.13480394570716,
+    "settled_pm": 11.739605292227624,
+    "rate_err_pm_min": 24.101325680541166,
+    "floor_1pct_nm": 11.397382355919854,
+    "pct_of_deposit": 1.3897819517458585
+   },
+   "AT rate term only": {
+    "peak_pm": 29.309984653082022,
+    "end_pm": -22.553321322267625,
+    "settled_pm": -0.6842220522949019,
+    "rate_err_pm_min": 28.52194497535134,
+    "floor_1pct_nm": 2.930998465308202,
+    "pct_of_deposit": 0.3574021332682922
+   },
+   "AT hysteresis only": {
+    "peak_pm": 9.743959710425143,
+    "end_pm": -9.743959710425143,
+    "settled_pm": -23.84170288102133,
+    "rate_err_pm_min": 10.508257418384064,
+    "floor_1pct_nm": 0.9743959710425143,
+    "pct_of_deposit": 0.11881657490462184
+   },
+   "SC_1 uncompensated": {
+    "peak_pm": 211.74678543827392,
+    "end_pm": -181.0177342044199,
+    "settled_pm": -25.936358362276717,
+    "rate_err_pm_min": 46.93259938414613,
+    "floor_1pct_nm": 21.17467854382739,
+    "pct_of_deposit": 2.582012707413159
+   },
+   "SC_1 compensated, own mount": {
+    "peak_pm": 8.963633798042169,
+    "end_pm": -8.963633798042169,
+    "settled_pm": -21.54064925717062,
+    "rate_err_pm_min": 10.177534582313541,
+    "floor_1pct_nm": 0.8963633798042169,
+    "pct_of_deposit": 0.10930138241881221
+   },
+   "SC_2 uncompensated": {
+    "peak_pm": 223.12615122139286,
+    "end_pm": -190.09390971741888,
+    "settled_pm": -27.03421314634696,
+    "rate_err_pm_min": 49.31554447967329,
+    "floor_1pct_nm": 22.312615122139288,
+    "pct_of_deposit": 2.7207712108468773
+   },
+   "SC_2 compensated, own mount": {
+    "peak_pm": 0.9810855748247449,
+    "end_pm": -0.08790184757679625,
+    "settled_pm": 0.5148765856295429,
+    "rate_err_pm_min": 0.6337503497732243,
+    "floor_1pct_nm": 0.09810855748247448,
+    "pct_of_deposit": 0.011963229647213124
+   },
+   "SC_3 uncompensated": {
+    "peak_pm": 216.72222161197598,
+    "end_pm": -184.92935771247195,
+    "settled_pm": -26.402432486068466,
+    "rate_err_pm_min": 47.97008278438639,
+    "floor_1pct_nm": 21.6722221611976,
+    "pct_of_deposit": 2.642682527731006
+   },
+   "SC_3 compensated, own mount": {
+    "peak_pm": 3.6367879513495716,
+    "end_pm": -3.6367879513495716,
+    "settled_pm": -8.382142215752983,
+    "rate_err_pm_min": 4.115914201120459,
+    "floor_1pct_nm": 0.36367879513495716,
+    "pct_of_deposit": 0.04434651834319818
+   },
+   "SC_4 uncompensated": {
+    "peak_pm": 220.75404050683784,
+    "end_pm": -187.86116572477468,
+    "settled_pm": -26.78330162250318,
+    "rate_err_pm_min": 48.84584662124283,
+    "floor_1pct_nm": 22.075404050683783,
+    "pct_of_deposit": 2.691846001920117
+   },
+   "SC_4 compensated, own mount": {
+    "peak_pm": 2.631963599393119,
+    "end_pm": -2.631963599393119,
+    "settled_pm": -6.877385629511373,
+    "rate_err_pm_min": 3.159298709691327,
+    "floor_1pct_nm": 0.2631963599393119,
+    "pct_of_deposit": 0.03209382114120894
+   },
+   "SC compensated, March pre-deposit heating slope extrapolated": {
+    "peak_pm": 78.85775959040988,
+    "end_pm": -78.85775959040988,
+    "settled_pm": -78.85775959040988,
+    "rate_err_pm_min": 16.805177616632996,
+    "floor_1pct_nm": 7.885775959040989,
+    "pct_of_deposit": 0.961581243933098
+   },
+   "SC_1 m1 profile on SC_1, compensated, no trim": {
+    "peak_pm": 9.258430509795723,
+    "end_pm": -2.185242710521047,
+    "settled_pm": -20.68997481112346,
+    "rate_err_pm_min": 11.727067445079303,
+    "floor_1pct_nm": 0.9258430509795722,
+    "pct_of_deposit": 0.11289609510489065
+   },
+   "SC_1 m1 profile on SC_1, compensated, trimmed": {
+    "peak_pm": 10.096184390750775,
+    "end_pm": -10.096184390750775,
+    "settled_pm": -21.711348608687885,
+    "rate_err_pm_min": 9.984022573463358,
+    "floor_1pct_nm": 1.0096184390750775,
+    "pct_of_deposit": 0.12311155675562345
+   },
+   "SC_1 profile on SC_1 m1, compensated, no trim": {
+    "peak_pm": 18.362992134087662,
+    "end_pm": -18.362992134087662,
+    "settled_pm": -22.620948650570146,
+    "rate_err_pm_min": 7.849670740391943,
+    "floor_1pct_nm": 1.8362992134087663,
+    "pct_of_deposit": 0.22391593307169083
+   },
+   "SC_1 profile on SC_1 m1, compensated, trimmed": {
+    "peak_pm": 9.287742328185098,
+    "end_pm": -9.287742328185098,
+    "settled_pm": -21.445714765198097,
+    "rate_err_pm_min": 9.839997960094138,
+    "floor_1pct_nm": 0.9287742328185099,
+    "pct_of_deposit": 0.11325351959850034
+   },
+   "SC_2 m1 profile on SC_2, compensated, no trim": {
+    "peak_pm": 24.579995689098563,
+    "end_pm": 20.616515786290947,
+    "settled_pm": 3.445483309358525,
+    "rate_err_pm_min": 5.4710317801975705,
+    "floor_1pct_nm": 2.4579995689098566,
+    "pct_of_deposit": 0.29972526423979184
+   },
+   "SC_2 m1 profile on SC_2, compensated, trimmed": {
+    "peak_pm": 2.150892737509937,
+    "end_pm": 1.1766005657275895,
+    "settled_pm": 0.9371698951093611,
+    "rate_err_pm_min": 0.8267658015812374,
+    "floor_1pct_nm": 0.2150892737509937,
+    "pct_of_deposit": 0.026227705743151728
+   },
+   "SC_2 profile on SC_2 m1, compensated, no trim": {
+    "peak_pm": 26.61603974494968,
+    "end_pm": -22.819912750437513,
+    "settled_pm": -2.7972255362724114,
+    "rate_err_pm_min": 5.86589235297037,
+    "floor_1pct_nm": 2.661603974494968,
+    "pct_of_deposit": 0.32455252012553987
+   },
+   "SC_2 profile on SC_2 m1, compensated, trimmed": {
+    "peak_pm": 2.2075118999866588,
+    "end_pm": -2.1614151097379097,
+    "settled_pm": -0.1204897849152098,
+    "rate_err_pm_min": 0.809517834123179,
+    "floor_1pct_nm": 0.22075118999866586,
+    "pct_of_deposit": 0.02691811243194938
+   }
+  },
+  "T swing x1.2": {
+   "AT_1, uncompensated": {
+    "peak_pm": 176.05756813094405,
+    "end_pm": 94.48943448305964,
+    "settled_pm": -7.199422880313218,
+    "rate_err_pm_min": 67.82723632810928,
+    "floor_1pct_nm": 17.605756813094406,
+    "pct_of_deposit": 2.1468230424818913
+   },
+   "AT (Aug, their crystal), uncompensated": {
+    "peak_pm": 105.21540093447965,
+    "end_pm": -102.79322060499481,
+    "settled_pm": -31.894605217176554,
+    "rate_err_pm_min": 45.58982281994673,
+    "floor_1pct_nm": 10.521540093447964,
+    "pct_of_deposit": 1.282982887632031
+   },
+   "AT ideal cut, uncompensated": {
+    "peak_pm": 52.40310212769739,
+    "end_pm": -52.40310212769739,
+    "settled_pm": -26.191177759825564,
+    "rate_err_pm_min": 51.454546089114004,
+    "floor_1pct_nm": 5.240310212769739,
+    "pct_of_deposit": 0.6389965983262917
+   },
+   "AT_1 static curve only": {
+    "peak_pm": 172.85882940278393,
+    "end_pm": 142.9353560320917,
+    "settled_pm": 17.668613079150465,
+    "rate_err_pm_min": 36.69198226521807,
+    "floor_1pct_nm": 17.28588294027839,
+    "pct_of_deposit": 2.107818039280973
+   },
+   "AT rate term only": {
+    "peak_pm": 43.96497697961493,
+    "end_pm": -33.82998198339435,
+    "settled_pm": -1.0263330784423526,
+    "rate_err_pm_min": 42.78291746301118,
+    "floor_1pct_nm": 4.396497697961493,
+    "pct_of_deposit": 0.5361031999023395
+   },
+   "AT hysteresis only": {
+    "peak_pm": 14.615939565637714,
+    "end_pm": -14.615939565637714,
+    "settled_pm": -23.84170288102133,
+    "rate_err_pm_min": 15.762386127576029,
+    "floor_1pct_nm": 1.4615939565637714,
+    "pct_of_deposit": 0.17822486235693275
+   },
+   "SC_1 uncompensated": {
+    "peak_pm": 293.781789038156,
+    "end_pm": -254.79838605536312,
+    "settled_pm": -38.60491565456702,
+    "rate_err_pm_min": 66.55620761555014,
+    "floor_1pct_nm": 29.3781789038156,
+    "pct_of_deposit": 3.582336850748623
+   },
+   "SC_1 compensated, own mount": {
+    "peak_pm": 13.21189971443042,
+    "end_pm": -13.21189971443042,
+    "settled_pm": -21.521846170350702,
+    "rate_err_pm_min": 15.336624553785398,
+    "floor_1pct_nm": 1.321189971443042,
+    "pct_of_deposit": 0.16110418338167384
+   },
+   "SC_2 uncompensated": {
+    "peak_pm": 311.7514071221689,
+    "end_pm": -269.06201025324924,
+    "settled_pm": -40.264550097724126,
+    "rate_err_pm_min": 70.28594502909812,
+    "floor_1pct_nm": 31.175140712216894,
+    "pct_of_deposit": 3.8014560319170574
+   },
+   "SC_2 compensated, own mount": {
+    "peak_pm": 1.4225682895362302,
+    "end_pm": -0.3220011779032269,
+    "settled_pm": 0.5392708441704123,
+    "rate_err_pm_min": 0.9180798922650241,
+    "floor_1pct_nm": 0.142256828953623,
+    "pct_of_deposit": 0.01734661233767011
+   },
+   "SC_3 uncompensated": {
+    "peak_pm": 301.76502750687007,
+    "end_pm": -261.0355349647121,
+    "settled_pm": -39.31098245884007,
+    "rate_err_pm_min": 68.19904142567779,
+    "floor_1pct_nm": 30.176502750687007,
+    "pct_of_deposit": 3.679683420283858
+   },
+   "SC_3 compensated, own mount": {
+    "peak_pm": 5.603494041541754,
+    "end_pm": -5.603494041541754,
+    "settled_pm": -8.348539622945186,
+    "rate_err_pm_min": 6.115314517355226,
+    "floor_1pct_nm": 0.5603494041541753,
+    "pct_of_deposit": 0.06832827611162183
+   },
+   "SC_4 uncompensated": {
+    "peak_pm": 308.24960244978564,
+    "end_pm": -265.75045691014014,
+    "settled_pm": -39.888716044410344,
+    "rate_err_pm_min": 69.58932386708938,
+    "floor_1pct_nm": 30.824960244978563,
+    "pct_of_deposit": 3.7587554820869484
+   },
+   "SC_4 compensated, own mount": {
+    "peak_pm": 4.088007973147144,
+    "end_pm": -4.088007973147144,
+    "settled_pm": -6.846729315126241,
+    "rate_err_pm_min": 4.688651151297738,
+    "floor_1pct_nm": 0.4088007973147144,
+    "pct_of_deposit": 0.049848636487325564
+   },
+   "SC compensated, March pre-deposit heating slope extrapolated": {
+    "peak_pm": 118.28663938561482,
+    "end_pm": -118.28663938561482,
+    "settled_pm": -118.28663938561482,
+    "rate_err_pm_min": 25.207766424949654,
+    "floor_1pct_nm": 11.828663938561482,
+    "pct_of_deposit": 1.4423718658996467
+   },
+   "SC_1 m1 profile on SC_1, compensated, no trim": {
+    "peak_pm": 14.417958289504767,
+    "end_pm": -2.875060591547159,
+    "settled_pm": -20.24299992411818,
+    "rate_err_pm_min": 17.737739514867528,
+    "floor_1pct_nm": 1.4417958289504769,
+    "pct_of_deposit": 0.1758107044761079
+   },
+   "SC_1 m1 profile on SC_1, compensated, trimmed": {
+    "peak_pm": 14.752590254243458,
+    "end_pm": -14.752590254243458,
+    "settled_pm": -21.775205563007955,
+    "rate_err_pm_min": 15.116906404511408,
+    "floor_1pct_nm": 1.4752590254243458,
+    "pct_of_deposit": 0.17989116304587352
+   },
+   "SC_1 profile on SC_1 m1, compensated, no trim": {
+    "peak_pm": 28.01862832136948,
+    "end_pm": -28.01862832136948,
+    "settled_pm": -23.15912862033059,
+    "rate_err_pm_min": 11.617919948769675,
+    "floor_1pct_nm": 2.801862832136948,
+    "pct_of_deposit": 0.34165550244516596
+   },
+   "SC_1 profile on SC_1 m1, compensated, trimmed": {
+    "peak_pm": 14.4206147583367,
+    "end_pm": -14.4206147583367,
+    "settled_pm": -21.396467604979545,
+    "rate_err_pm_min": 14.594972256714822,
+    "floor_1pct_nm": 1.44206147583367,
+    "pct_of_deposit": 0.17584309711086124
+   },
+   "SC_2 m1 profile on SC_2, compensated, no trim": {
+    "peak_pm": 34.547410411765725,
+    "end_pm": 29.20931825889188,
+    "settled_pm": 4.9054569263951215,
+    "rate_err_pm_min": 7.83191264062399,
+    "floor_1pct_nm": 3.454741041176572,
+    "pct_of_deposit": 0.42126662044368984
+   },
+   "SC_2 m1 profile on SC_2, compensated, trimmed": {
+    "peak_pm": 2.7696828412978833,
+    "end_pm": 0.017124762901949087,
+    "settled_pm": 1.1424051428899797,
+    "rate_err_pm_min": 1.0497103532098417,
+    "floor_1pct_nm": 0.27696828412978836,
+    "pct_of_deposit": 0.03377315162982723
+   },
+   "SC_2 profile on SC_2 m1, compensated, no trim": {
+    "peak_pm": 37.21067709864172,
+    "end_pm": -32.24874090522317,
+    "settled_pm": -4.384417481688537,
+    "rate_err_pm_min": 8.306046329722943,
+    "floor_1pct_nm": 3.7210677098641716,
+    "pct_of_deposit": 0.4537421473543382
+   },
+   "SC_2 profile on SC_2 m1, compensated, trimmed": {
+    "peak_pm": 1.297559714507344,
+    "end_pm": -1.297559714507344,
+    "settled_pm": -0.36998202005683073,
+    "rate_err_pm_min": 1.6074611894535629,
+    "floor_1pct_nm": 0.1297559714507344,
+    "pct_of_deposit": 0.015822274064519387
+   }
+  }
+ }
+}

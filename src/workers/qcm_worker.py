@@ -9,13 +9,15 @@
 # Listens for commands from application, executes them
 # Sends events back to application (e.g. measurement complete, sweep step done, etc.)
 
+import cmath
 import json
 import math
 import time
 import threading
 import queue
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 
+from domain import autoset
 from domain.qcm_interface import QCMInterface
 from domain.run_logger import RunLogger, TEMPERATURE_MAX_AGE
 from domain.sweep_logger import SweepLogger
@@ -27,6 +29,8 @@ from domain.acquisition import (DEFAULT_LOG_RATE, DEFAULT_PUBLISH_RATE, DEFAULT_
 from processing.TempCompAlgorithm import absolute_temperature
 from processing.deposition_rate import RateEstimator
 from domain.clock_correction import ClockCorrection
+from domain.materials import log_token
+from domain import system_clock
 
 
 def start_temperature(source: str, typed: float, reading, now: float,
@@ -60,6 +64,81 @@ def start_temperature(source: str, typed: float, reading, now: float,
     return typed, f"manual ({source}: {problem})"
 
 
+class _AutoSetIO:
+    """The hardware as domain/autoset.py sees it, for one AUTO-CONFIG run on the
+    worker thread. Every point goes to the sweep log and, unless it is one of
+    the null's background points, to the GUI as a sweep point."""
+
+    # Commands that make no sense once the AUTO-CONFIG has finished (it ends in a
+    # lock of its own) and are dropped rather than held: a GET LOCK pressed
+    # during it would re-lock on the frequencies it is replacing.
+    _DROP = (StartSweepCommand, StartAutoSetCommand, StartRefNullCommand, StartCapAdjustCommand,
+             StopCapAdjustCommand, StartupPLLCommand)
+
+    def __init__(self, worker: "QCMWorker", settle: float):
+        self.w = worker
+        self.qcm = worker.qcm
+        self.settle = settle
+
+    def _poll(self):
+        """Take what arrived since the last point: ABORT stops the run, the rest
+        waits for it to end (QCMWorker._replay_deferred)."""
+        while True:
+            try:
+                cmd = self.w.command_queue.get_nowait()
+            except queue.Empty:
+                return
+            if cmd is None or isinstance(cmd, AbortSweepCommand):
+                if cmd is None:
+                    self.w.command_queue.put(None)  # the stop sentinel, for the run loop
+                raise autoset.AutoSetAborted()
+            if isinstance(cmd, self._DROP):
+                print(f"[AutoConfig] {type(cmd).__name__} ignored: AUTO-CONFIG is running")
+                continue
+            self.w._deferred.append(cmd)
+
+    def probe(self, osc, freq, show=True):
+        self._poll()
+        mag, phase = self.qcm.probe(osc, freq, self.settle)
+        if show:
+            self.w.sweep_logger.write_point(freq, mag, phase, time.time())
+            self.w.event_queue.put(SweepPointEvent(frequency=freq, amplitude=mag, phase=phase))
+        return mag * cmath.exp(1j * phase)
+
+    def stage(self, name, message, osc, new_trace, points=0):
+        print(f"[AutoConfig] {message}")
+        self.w.sweep_logger.write_event("AUTOSET_STAGE", f"{name}: {message}")
+        self.w.event_queue.put(AutoSetProgressEvent(stage=name, message=message, oscillator_idx=osc,
+                                                    new_trace=new_trace, points=points))
+
+    def note(self, text):
+        print(f"[AutoConfig] {text}")
+        self.w.sweep_logger.write_event("AUTOSET_NOTE", text)
+
+    def try_lock(self, freq):
+        """A real lock attempt on the mass mode alone; the frequency the loop
+        holds if it locked, else None. Both loops are left open afterwards."""
+        self._poll()
+        try:
+            locked = self.qcm.startupPLL(freq, 0.0, osc_indices=(1,), settle=self.w.LOCK_SETTLE)
+            return self.qcm.getFreq(1) if locked else None
+        finally:
+            self.qcm.standby(1)
+            self.qcm.standby(2)
+
+    def lock_target(self, osc):
+        return self.qcm.getPhaseLockTarget(osc)
+
+    def ref_gain(self):
+        return self.qcm.getRefGain()
+
+    def ref_gain_range(self):
+        return self.qcm.refGainRange()
+
+    def set_ref_gain(self, gain):
+        return self.qcm.setRefGain(gain)
+
+
 @dataclass
 class _LockAttempt:
     """A GET LOCK (or automatic re-lock) in progress — see QCMWorker._start_lock."""
@@ -75,7 +154,8 @@ class QCMWorker(threading.Thread):
     # in the queue until it was done; a lock that runs alongside the acquisition
     # holds them back until it ends instead, so none is dropped for arriving
     # mid-lock (an OPC GetLock followed straight by StartMeasurement, say).
-    _DEFER_WHILE_LOCKING = (StartMeasurementCommand, ZeroCommand, StartSweepCommand, StartCapAdjustCommand)
+    _DEFER_WHILE_LOCKING = (StartMeasurementCommand, ZeroCommand, StartSweepCommand, StartCapAdjustCommand,
+                            StartAutoSetCommand, StartRefNullCommand)
 
     def __init__(self, qcm: QCMInterface, command_queue: queue.Queue, event_queue: queue.Queue,
                  version=None, temperatures=None, tec=None):
@@ -125,12 +205,34 @@ class QCMWorker(threading.Thread):
         # until the server sends this instrument's coefficient.
         self.clock = ClockCorrection()
         self._t_start_from = "manual"  # where the current run's T start came from
+        # The temperature the compensation solves is one track from the
+        # reference that first set it: a ZERO re-bases the thickness and carries
+        # the temperature measured at that moment into the new reference, so the
+        # temperature does not jump to whatever the T start source reads then
+        # (a PT100 lagging a TEC step by a degree, the typed-in ambient). The
+        # track starts again from the source after anything that may have broken
+        # it: a GET LOCK by the operator (a new crystal, a sweep, a mode hop) or
+        # new coefficients. It also starts again when the operator has changed
+        # the T start source, or typed a new ambient temperature with the
+        # typed-in source: that is asking for a new start. See _take_reference.
+        self._temp_carry = False       # the next compensated reference carries the temperature
+        self._t_anchor = "manual"      # the source the carried temperature first came from
+        self._anchor_key = None        # _t_start_key() of the params that started it
         # Target thickness (nm of compensated thickness; 0 = no target). Checked
         # against every measurement; crossing it raises a flag for the operator,
         # the REST API and the PLC, but never stops the run on its own.
         self.target_thickness = 0.0
         self._target_reached = False
         self._last_thickness = 0.0  # most recent compensated thickness, for target changes
+        # The film measured since the current reference, for the crystal's
+        # material log (DepositEvent). Every reference is followed, but one is
+        # only sent once a run log has been open on it: the automatic references
+        # after each lock, and a ZERO nothing was logged under, leave no entry.
+        # Sent when the log opens, every DEPOSIT_INTERVAL while it is open (so a
+        # power cut loses a minute, not the entry), and when the reference ends.
+        self._deposit: dict | None = None
+        self.DEPOSIT_INTERVAL = 60.0  # s
+        self._deposit_sent = 0.0
         # Deposition rate of each thickness, fitted over the last rate window of
         # the run (processing/deposition_rate.py); emptied at every run start.
         self._rate_comp = RateEstimator()
@@ -286,6 +388,8 @@ class QCMWorker(threading.Thread):
         In uncompensated mode only the mass mode is locked, and either mode is
         parked rather than locked when its start frequency is 0 Hz."""
         self._lock_freqs = (mass, temp)
+        if not auto:
+            self._temp_carry = False   # the next reference starts the temperature from its source
         resume = self._in_run()
         oscs = (1, 2) if self.compensated else (1,)
         self._lock = None
@@ -435,6 +539,7 @@ class QCMWorker(threading.Thread):
             "t_start_source":   self._t_start_from,
             "mat_dens":         command.mat_dens,
             "z_ratio":          command.z_ratio,
+            "material":         command.material,
             "target_thickness": self.target_thickness,
             "rate_window":      self._rate_comp.window,
         }
@@ -468,8 +573,49 @@ class QCMWorker(threading.Thread):
         self.logger.write_settings(self._settings_snapshot(command))
         mode = "compensated" if self._output_compensated() else "uncompensated"
         self.logger.write_event("RUN_START", f"T={command.ambient_temp} mat_dens={command.mat_dens} z_ratio={command.z_ratio} mode={mode} "
-                                             f"T_source={self._t_start_from}")
+                                             f"T_source={self._t_start_from} material={log_token(command.material)}")
         return True
+
+    # ---- Material log ----
+
+    def _new_deposit(self, params, compensated: bool, now: float):
+        """Start following the film from the reference just taken."""
+        stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime(now)) + f".{int(now * 1000) % 1000:03d}Z"
+        f0 = float(self.qcm.fM_start)
+        self._deposit = {
+            "id": stamp, "material": params.material or "", "mat_dens": float(params.mat_dens),
+            "z_ratio": float(params.z_ratio), "start": now, "end": now, "thickness_nm": 0.0,
+            "f_start": f0, "f_end": f0, "compensated": bool(compensated), "logged": False,
+        }
+
+    def _deposit_sample(self, data):
+        """Carry the latest thickness into the deposit while it is logged.
+        Between STOP LOG and the next START LOG on the same reference it stays as
+        it was sent at the stop: what happens to the crystal meanwhile (drift,
+        a new profile, a remount) is not film. Samples without a thickness (the
+        mass mode off resonance) leave the last good value."""
+        d = self._deposit
+        t, f = data.calculated_thickness, data.compensated_freq
+        if (d is None or not self.recording or t is None or f is None
+                or not (math.isfinite(t) and math.isfinite(f))):
+            return
+        tooling = self.qcm.tooling_ratio
+        d["thickness_nm"] = t / tooling if tooling and tooling > 0 else t
+        d["f_end"] = float(f)
+        d["end"] = data.timestamp
+        d["compensated"] = bool(data.compensated)
+
+    def _send_deposit(self, still_open: bool):
+        """Send the current deposit, if it has been logged."""
+        d = self._deposit
+        if d is None or not d["logged"]:
+            return
+        self._deposit_sent = time.monotonic()
+        self.event_queue.put(DepositEvent(
+            id=d["id"], material=d["material"], mat_dens=d["mat_dens"], z_ratio=d["z_ratio"],
+            start=d["start"], end=d["end"], thickness_nm=d["thickness_nm"],
+            f_start=d["f_start"], f_end=d["f_end"], compensated=d["compensated"],
+            open=still_open))
 
     def _crystal_temperature(self) -> tuple[float | None, str]:
         """The crystal's absolute temperature from its two modes right now, for
@@ -496,28 +642,61 @@ class QCMWorker(threading.Thread):
         compensated and the reference was taken with the temp mode locked."""
         return self.compensated and self._ref_compensated
 
+    @staticmethod
+    def _t_start_key(params):
+        """The T start setting a temperature track was started with: the
+        source, and the typed-in temperature when that is the source (with a
+        sensor it is only the fallback). A ZERO with a different one starts the
+        track again from it."""
+        source = params.t_start_source
+        return (source, round(float(params.ambient_temp), 4) if source == "manual" else None)
+
     def _take_reference(self, params, auto: bool) -> bool:
         """Zero the thickness here: the mass-mode frequency now becomes the
-        reference, with T start from params' source. Compensated when the mode
-        is compensated and the temp mode is locked and on resonance now;
-        otherwise the thickness is the uncompensated one until the next
-        reference. auto: taken by the worker after a lock, not by ZERO, so the
-        next lock retakes it. Returns whether it was taken."""
+        reference. Compensated when the mode is compensated and the temp mode
+        is locked and on resonance now; otherwise the thickness is the
+        uncompensated one until the next reference. auto: taken by the worker
+        after a lock, not by ZERO, so the next lock retakes it. Returns whether
+        it was taken.
+
+        T start is the temperature measured under the current reference when
+        both are compensated, nothing has broken the temperature's track since
+        (see _temp_carry) and the T start setting is the one that started it:
+        re-basing the thickness leaves the temperature where it is. Otherwise
+        it comes from params' T start source."""
         compensated = bool(self.compensated and not self.qcm.isParked(2)
                            and self.qcm.getLockDetect(2) and self.qcm.isPhaseTrusted(2))
-        T, source = start_temperature(
-            params.t_start_source, params.ambient_temp,
-            self._temperatures() if self._temperatures else None, time.time(),
-            self._crystal_temperature() if params.t_start_source == "crystal" else None)
+        key = self._t_start_key(params)
+        carried = None
+        if (compensated and self._temp_carry and self._ref_set and self._ref_compensated
+                and key == self._anchor_key):
+            carried = self.qcm.measuredTemperature()
+        if carried is not None:
+            T, source = round(carried, 4), f"carried from {self._t_anchor}"
+        else:
+            T, source = start_temperature(
+                params.t_start_source, params.ambient_temp,
+                self._temperatures() if self._temperatures else None, time.time(),
+                self._crystal_temperature() if params.t_start_source == "crystal" else None)
         try:
             self.qcm.setMeasurementReference(T=T, mat_dens=params.mat_dens,
                                              z_ratio=params.z_ratio, compensated=compensated)
         except Exception as e:
             print(f"[QCM] No reference taken: {e}")
             return False
+        # The film under the old reference ends here, if it was being logged
+        # (STOP LOG already closed it otherwise); the new one starts at 0.
+        if self.recording:
+            self._send_deposit(still_open=False)
+        self._new_deposit(params, compensated, time.time())
+        if self.recording:
+            self._deposit["logged"] = True
         self._ref_set, self._ref_auto, self._ref_compensated = True, auto, compensated
         self._ref_params = replace(params, ambient_temp=T)
         self._t_start_from = source
+        if carried is None:
+            self._t_anchor, self._anchor_key = source, key
+        self._temp_carry = compensated
         self._set_target_reached(False)  # the thickness starts again from 0
         self._temp_held = False
         self._comp_ok = True
@@ -525,17 +704,25 @@ class QCMWorker(threading.Thread):
         self._rate_uncomp.reset()
         mode = "compensated" if compensated else (
             "uncompensated, temp mode not locked" if self.compensated else "uncompensated")
-        print(f"[QCM] {'Automatic reference' if auto else 'ZERO'}: T start {T:g} degC from {source}, {mode}")
+        print(f"[QCM] {'Automatic reference' if auto else 'ZERO'}: T start {T:g} degC "
+              f"{source if carried is not None else 'from ' + source}, {mode}")
         if self.recording:
             self.logger.write_event("ZERO", f"T={T} T_source={source} mat_dens={params.mat_dens} "
-                                            f"z_ratio={params.z_ratio} mode={mode} auto={auto}")
+                                            f"z_ratio={params.z_ratio} mode={mode} auto={auto} "
+                                            f"material={log_token(params.material)}")
         self.event_queue.put(ZeroEvent(auto=auto, compensated=compensated, t_start=T, t_source=source))
+        self._send_deposit(still_open=True)   # logged from the start: opens its entry
         return True
 
     def _start_logging(self, command: StartMeasurementCommand):
-        """Open the run log. With command.zero the thickness is zeroed first."""
-        if command.zero and not self._take_reference(command, auto=False):
-            print("[QCM] Logging without a new reference")
+        """Open the run log. With command.zero the thickness is zeroed first,
+        if the mass mode is locked (as ZERO needs): off resonance the reference
+        would be no frequency of the crystal's."""
+        if command.zero:
+            if not (self._loops_aimed and self.qcm.getLockDetect(1)):
+                print("[QCM] Not zeroed: the mass mode is not locked; logging on the reference there is")
+            elif not self._take_reference(command, auto=False):
+                print("[QCM] Logging without a new reference")
         if not self._ref_set:
             self.event_queue.put(ErrorEvent("nothing is being measured yet: GET LOCK first"))
             return
@@ -544,6 +731,12 @@ class QCMWorker(threading.Thread):
         self.recording = True
         self._run_command = command
         self._start_run_log(self._ref_params)
+        if self._deposit is not None:
+            # The film since this reference goes into the crystal's material
+            # log, what was measured before the log opened included: a ZERO,
+            # then START LOG, is still one deposit.
+            self._deposit["logged"] = True
+            self._send_deposit(still_open=True)
         self._set_state(self.state)   # tells everyone the log is open
 
     def _stop_logging(self):
@@ -557,6 +750,7 @@ class QCMWorker(threading.Thread):
         self.logger.write_event("RUN_STOP")
         self.logger.stop()
         self.recording = False
+        self._send_deposit(still_open=False)
         if self._lock is not None:
             self._lock.resume = False   # the attempt carries on, out of the log
         self._set_state(self.state)
@@ -622,10 +816,34 @@ class QCMWorker(threading.Thread):
             self._run_sweep(command)
             self._set_state(WorkerState.IDLE)
 
+        # AUTO-CONFIG: find both modes, null the reference arm, lock. Like a sweep
+        # it opens the loops, and it ends in a lock attempt of its own.
+        elif isinstance(command, StartAutoSetCommand):
+            if self.recording:
+                self.event_queue.put(ErrorEvent("AUTO-CONFIG needs the run log stopped first"))
+            elif self.state not in (WorkerState.IDLE, WorkerState.MEASURING):
+                self.event_queue.put(ErrorEvent(
+                    f"AUTO-CONFIG refused: the measurement is {self.state.name.lower().replace('_', ' ')}"))
+            else:
+                self._run_autoset(command)
+
+        # NULL REFERENCE: ref_gain at the temperature mode, then the same lock.
+        elif isinstance(command, StartRefNullCommand):
+            if self.recording:
+                self.event_queue.put(ErrorEvent("NULL REFERENCE needs the run log stopped first"))
+            elif self.state not in (WorkerState.IDLE, WorkerState.MEASURING):
+                self.event_queue.put(ErrorEvent(
+                    f"NULL REFERENCE refused: the measurement is {self.state.name.lower().replace('_', ' ')}"))
+            else:
+                self._run_ref_null(command)
+
         # ============================
         # Setting commands
-        # ============================    
-            
+        # ============================
+
+        elif isinstance(command, SetRefGainCommand):
+            if self.qcm.setRefGain(command.gain) is None:
+                print("[QCM] ref_gain not set: this bitstream has no such register")
         elif isinstance(command, SetFrequencyCommand):
             self.qcm.setFreq(command.oscillator_idx, command.frequency)
         elif isinstance(command, SetIntegratorGainCommand):
@@ -699,15 +917,52 @@ class QCMWorker(threading.Thread):
         elif isinstance(command, SetSensorParamsCommand):
             self.qcm.setSensorParams(command.mass_sensitivity, command.sens_area, command.freq_virgin, command.tooling_ratio)
         elif isinstance(command, SetCoefficientsCommand):
+            self._temp_carry = False  # possibly another crystal: the next reference starts afresh
             self.qcm.setCoefficients(
                 command.fM_0, command.fM_1, command.fM_2, command.fM_3,
                 command.fT_0, command.fT_1, command.fT_2, command.fT_3,
             )
+        elif isinstance(command, StepClockCommand):
+            self._step_clock(command)
         else:
             raise ValueError(f"Unknown command type: {type(command)}")
-        
-        
-        
+
+    def _step_clock(self, command: StepClockCommand):
+        """Step the wall clock forward to a client's time (domain/system_clock.py).
+        Done here, between two samples, so that no sample straddles the step,
+        and only while measuring or idle: a lock attempt, sweep or capacitor
+        adjustment times itself in wall time, and a run log would get a jump of
+        days in its time column. What runs on through it moves with it: the
+        deposition-rate windows, the board-clock lag and the worker's timers."""
+        result = command.result
+        try:
+            if result.get("cancelled"):
+                return
+            if self.recording:
+                result["refused"] = "a run log is open"
+                return
+            if self.state not in (WorkerState.IDLE, WorkerState.MEASURING):
+                result["refused"] = f"the measurement is {self.state.name.lower().replace('_', ' ')}"
+                return
+            target = command.target + (time.monotonic() - command.requested_mono)
+            step = target - time.time()
+            if step < system_clock.MIN_STEP_S:
+                result["step_s"] = 0.0
+                return
+            system_clock.set_system_time(target)
+            self._rate_comp.shift(step)
+            self._rate_uncomp.shift(step)
+            self.clock.shift(step)
+            self._last_lock_emit += step
+            self._last_freq_track += step
+            if self._lock_lost_since is not None:
+                self._lock_lost_since += step
+            result["step_s"] = step
+        except Exception as e:
+            result["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            command.done.set()
+
     def _run_sweep(self, command: StartSweepCommand):
         self.qcm.standby(1)
         self.qcm.standby(2)
@@ -748,6 +1003,79 @@ class QCMWorker(threading.Thread):
             self.sweep_logger.write_point(freq, amplitude, phase, time.time())
             self.event_queue.put(SweepPointEvent(frequency=freq, amplitude=amplitude, phase=phase))
         self.event_queue.put(SweepCompleteEvent(name=self.sweep_logger.stop()))
+
+    def _run_autoset(self, command: StartAutoSetCommand):
+        """Find both modes, null the reference arm, then lock on what was found
+        (domain/autoset.py). Runs on this thread like a sweep, so nothing else
+        is sampled meanwhile; ABORT stops it between points, and any other
+        command waits for it to end. The points are recorded as one sweep log,
+        stages and findings included, so a run that went wrong can be read back."""
+        cfg = autoset.AutoSetConfig(
+            start=command.start_freq, stop=command.stop_freq, step=command.step_size,
+            ratio=command.ratio, span=command.span, b_step=command.b_step,
+            settle=command.settle_time, pick=command.pick,
+            pick_min_ratio=command.pick_min_ratio, null=command.null)
+        result = self._run_search("autoset", {"autoset": asdict(cfg)}, cfg.settle,
+                                  lambda io: autoset.run(io, cfg))
+        if result.ok:
+            # The start frequencies everything else locks from (GET LOCK, the
+            # PLC, the automatic re-lock); the server saves them into the
+            # active crystal.
+            self.event_queue.put(StartFreqAutoUpdatedEvent(
+                freq_mass=result.freq_mass, freq_temp=result.freq_temp, source="autoset"))
+            self._start_lock(result.freq_mass, result.freq_temp)
+        self._replay_deferred()
+
+    def _run_ref_null(self, command: StartRefNullCommand):
+        """NULL REFERENCE: set ref_gain at the temperature mode, without the
+        search (domain/autoset.run_null), then re-lock on the same start
+        frequencies — failed or not, the loops go back to where they were aimed."""
+        params = {"freq_mass": command.freq_mass, "freq_temp": command.freq_temp,
+                  "span": command.span, "b_step": command.b_step, "settle": command.settle_time}
+        self._run_search("null", {"null": params}, command.settle_time,
+                         lambda io: autoset.run_null(io, command.freq_mass, command.freq_temp,
+                                                     command.span, command.b_step))
+        self._start_lock(command.freq_mass, command.freq_temp)
+        self._replay_deferred()
+
+    def _run_search(self, kind: str, params: dict, settle: float, body):
+        """Run one AUTO-CONFIG or NULL REFERENCE on this thread, as a sweep: the
+        loops parked open, one known demodulator, every point recorded to one
+        sweep log with its stages and findings, ABORT between points. Reports
+        the result and returns it, leaving the state SWEEPING on success (the
+        caller locks next) and IDLE otherwise."""
+        self._loops_aimed = False   # open loop from here until the lock at the end
+        self._set_state(WorkerState.SWEEPING)
+        self._refresh_leds(False, False, time.time())
+        self.qcm.standby(1)
+        self.qcm.standby(2)
+        for i in (1, 2):
+            self.qcm.setLPFFreq(i, self.qcm.LPF_FREQ)   # as a sweep: one known demodulator
+        gain_before = self.qcm.getRefGain()
+        self.sweep_logger.start({**params, "lpf_freq": self.qcm.LPF_FREQ, "ref_gain": gain_before})
+        try:
+            result = body(_AutoSetIO(self, settle))
+        except autoset.AutoSetAborted:
+            result = autoset.AutoSetResult(ok=False, kind=kind, message="aborted")
+        except Exception as e:
+            result = autoset.AutoSetResult(ok=False, kind=kind, message=f"stopped by an error: {e}")
+        finally:
+            try:
+                self.qcm.standby(1)
+                self.qcm.standby(2)
+                # A null stopped half way would leave ref_gain at its trial value.
+                if not result.ok and gain_before is not None:
+                    self.qcm.setRefGain(gain_before)
+            except Exception as e:
+                print(f"[AutoConfig] Could not park the loops: {e}")
+        self.sweep_logger.write_event("AUTOSET_RESULT", json.dumps(result.as_dict(), separators=(",", ":")))
+        self.event_queue.put(SweepCompleteEvent(name=self.sweep_logger.stop()))
+        what = "NULL REFERENCE" if kind == "null" else "AUTO-CONFIG"
+        print(f"[AutoConfig] {what} {'done' if result.ok else 'failed'}: {result.message}")
+        self.event_queue.put(AutoSetResultEvent(**result.as_dict()))
+        if not result.ok:
+            self._set_state(WorkerState.IDLE)
+        return result
 
     def _track_lock_freqs(self, lock_mass: bool, lock_temp: bool, now: float):
         """While both modes are locked, keep the re-lock start frequencies on the
@@ -1024,6 +1352,9 @@ class QCMWorker(threading.Thread):
         else:
             data.calculated_rate = self._rate_comp.update(data.timestamp, data.calculated_thickness)
             data.uncompensated_rate = self._rate_uncomp.update(data.timestamp, data.uncompensated_thickness)
+            self._deposit_sample(data)
+        if self.recording and mono - self._deposit_sent >= self.DEPOSIT_INTERVAL:
+            self._send_deposit(still_open=True)
         thickness = data.calculated_thickness
         self._comp_ok = thickness is not None and math.isfinite(thickness)
         if self.recording and self._log.due(mono, 1.0 / self.sample_rate):

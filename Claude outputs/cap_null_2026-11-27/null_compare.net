@@ -1,0 +1,52 @@
+* D:\Repos\QCM_red_pitaya\Claude outputs\cap_null_2026-11-27\null_compare.asc
+XU1 vp N001 9V 0 out_x level1 Avol=1Meg GBW=230Meg Vos=0 En=0 Enk=0 In=0 Ink=0 Rin=500Meg
+Cf1 out_x N001 330p
+Rf1 out_x N001 390k
+T1 xt 0 N001 0 Td=15.15n Z0=50
+C0 xt 0 10p
+RmM xt P001 {Rmm}
+LmM P001 P002 {Lmm}
+CmM P002 0 {Cmm}
+RmT xt P003 {Rmt}
+LmT P003 P004 {Lmt}
+CmT P004 0 {Cmt}
+XU2 vp N002 9V 0 out_x0 level1 Avol=1Meg GBW=230Meg Vos=0 En=0 Enk=0 In=0 Ink=0 Rin=500Meg
+Cf2 out_x0 N002 330p
+Rf2 out_x0 N002 390k
+T2 xt0 0 N002 0 Td=15.15n Z0=50
+C00 xt0 0 10p
+XU3 vp N003 9V 0 out_m level1 Avol=1Meg GBW=230Meg Vos=0 En=0 Enk=0 In=0 Ink=0 Rin=500Meg
+Cf3 out_m N003 330p
+Rf3 out_m N003 390k
+Cref_m N003 0 {Cm_ref}
+XU4 vp N004 9V 0 out_r level1 Avol=1Meg GBW=230Meg Vos=0 En=0 Enk=0 In=0 Ink=0 Rin=500Meg
+Cf4 out_r N004 330p
+Rf4 out_r N004 390k
+Cref_r N004 0 180p
+E1 rk 0 out_r 0 Laplace=k0+k1*exp(-s*Tz)
+V1 P005 0 AC 1
+C7 vp P005 22µ
+R6 9V vp 10k
+R7 vp 0 10k
+V2 9V 0 9
+B1 d_ideal 0 V=V(out_x)-V(out_x0)
+B2 d_match 0 V=V(out_x)-V(out_m)
+B3 d_k 0 V=V(out_x)-V(rk)
+* V2 front end: matched reference capacitor vs a fixed one weighted in the FPGA. Op-amps = UniversalOpAmp at GBW 230 MHz (OPA656).
+* Crystal arm: 3 m RG58 as a transmission line, crystal (C0 + two motional branches) at the far end
+* Same arm, background only (no motional branches)
+* Today's trimmer: reference arm with a matched capacitor Cm_ref
+* Fixed 180 pF reference; E1 = FPGA weighting k0*IN2[n] + k1*IN2[n-5]
+* What the PLL sees: plot ph(V(d_ideal)), ph(V(d_match)), ph(V(d_k)) and compare where each crosses -90 deg; the difference is the lock offset.
+* k1=0 gives a single real gain (try k0=1.35068). Change fc to ft to look at the temperature mode.
+.param fc=fm
+.param k0=1.35068 k1=-0.13074 Tz=40n
+.param Cm_ref=359.856p
+.param fm=5.979Meg Qm=114k Rmm=30
+.param Lmm={Qm*Rmm/(2*pi*fm)} Cmm={1/(4*pi*pi*fm*fm*Lmm)}
+.param ft=6.569Meg Qt=161k Rmt=30
+.param Lmt={Qt*Rmt/(2*pi*ft)} Cmt={1/(4*pi*pi*ft*ft*Lmt)}
+.ac lin 4001 {fc-20k} {fc+20k}
+.lib UniversalOpAmp1.lib
+.backanno
+.end

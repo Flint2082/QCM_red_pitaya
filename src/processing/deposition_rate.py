@@ -55,6 +55,13 @@ class RateEstimator:
         self._v.clear()
         self._recompute()
 
+    def shift(self, dt: float):
+        """Move the samples in the window by dt seconds: the wall clock has
+        just been stepped by dt (domain/system_clock.py), and they stay in it
+        rather than all falling out of the window at the next sample."""
+        self._t = deque(t + dt for t in self._t)
+        self._recompute()
+
     def _recompute(self):
         """Exact sums over the window, relative to its oldest sample."""
         self._t0, self._v0 = (self._t[0], self._v[0]) if self._t else (0.0, 0.0)

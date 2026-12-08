@@ -28,7 +28,9 @@ detail in the accompanying thesis (in Dutch):
 
 1. **Set up the Red Pitaya:** install the control software and its systemd
    service, as described in [src/README.md](src/README.md).
-2. **Open the web UI** at `http://<pitaya-ip>:8000`.
+2. **Open the web UI** at `http://<pitaya-ip>:8000`, or at the plain
+   `http://<pitaya-ip>/` once the Red Pitaya OS web server is switched off
+   (see [src/README.md](src/README.md#open-the-interface-at-the-plain-address)).
 3. **Script it (optional):** the HTTP + WebSocket API behind the web UI is
    wrapped by a Python client. See [tools/README.md](tools/README.md).
 

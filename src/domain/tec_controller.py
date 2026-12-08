@@ -16,8 +16,9 @@ those words. PWM_thresh being 27 bits wide, full drive is 2^27 - 1: 2^27 itself
 would wrap to 0 and turn full drive into none.
 
 This module is the logic: the settings and their limits, a PID controller on
-the PT100, the checks on the crystal reading its derivative can act on
-instead, and a relay autotuner that measures the loop and proposes gains.
+the PT100 or the crystal, the bookkeeping on the crystal's reading
+(CrystalCheck), and a relay autotuner that measures the loop and proposes
+gains.
 workers/tec_worker.py runs it: it reads the thermometers, steps the controller
 and writes the registers.
 
@@ -43,13 +44,18 @@ SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
 REGISTERS = ("PWM_en", "PWM_freq", "PWM_thresh", "PWM_dir")
 PHASE_BITS = 27   # width of the PWM's phase accumulator, PWM_freq and PWM_thresh
 
-# What the loop regulates on. Always the PT100 for P and I; the derivative acts
-# on the PT100 too, or on the crystal's own temperature from its two locked
-# modes (see absolute_temperature in processing/TempCompAlgorithm.py and
-# CrystalCheck).
-SOURCES = {"pt100": "PT100", "pt100_crystal_d": "PT100 + crystal for D"}
+# What the loop regulates on:
+#   pt100            P, I and D on the PT100
+#   pt100_crystal_d  P and I on the PT100, D on the crystal's own temperature
+#                    from its two locked modes (see absolute_temperature in
+#                    processing/TempCompAlgorithm.py and CrystalCheck)
+#   crystal          P, I and D on the crystal's temperature; the setpoint is
+#                    on the crystal's scale (its profile), and while the crystal
+#                    has no reading the PT100 plus their offset stands in
+# The PT100 guards t_min/t_max on every source.
+SOURCES = {"pt100": "PT100", "pt100_crystal_d": "PT100 + crystal for D", "crystal": "Crystal"}
 # Sources of earlier versions, and what a saved one becomes.
-OLD_SOURCES = {"fused": "pt100_crystal_d", "crystal": "pt100_crystal_d"}
+OLD_SOURCES = {"fused": "pt100_crystal_d"}
 
 # Tuning rules for the relay autotuner, as multiples of the ultimate gain Ku and
 # the ultimate period Tu: Kp = a·Ku, Ti = b·Tu, Td = c·Tu.
@@ -80,7 +86,7 @@ class Settings:
     pwm_freq: float = 1000.0        # Hz
     kp: float = 20.0                # % per °C
     ki: float = 0.2                 # % per °C·s
-    kd: float = 0.0                 # % per °C/s, on the PT100 or the crystal (see CrystalCheck)
+    kd: float = 0.0                 # % per °C/s, on the source's temperature (see CrystalCheck)
     source: str = "pt100"           # a key of SOURCES
     max_output: float = 100.0       # %, cap on the drive either way
     heat_dir: int = 0               # the PWM_dir value that heats
@@ -144,10 +150,10 @@ def load_settings(path: str = SETTINGS_FILE) -> Settings:
     known = {f.name for f in fields(Settings)}
     source = saved.get("source")
     if source is not None and source not in SOURCES:
-        # The crystal alone and PT100 + crystal (fused) of earlier versions
-        # become D on the crystal; their own gains (fused_kp ...) are dropped,
-        # being tuned for P and I on the crystal: kp, ki and kd were the
-        # PT100's. Another LTC2986 sensor becomes the PT100.
+        # PT100 + crystal (fused) of earlier versions becomes D on the
+        # crystal; its own gains (fused_kp ...) are dropped, being tuned for
+        # P and I on the crystal: kp, ki and kd were the PT100's. Another
+        # LTC2986 sensor becomes the PT100.
         new = OLD_SOURCES.get(source, "pt100")
         print(f"[TEC] Saved feedback source {source!r} no longer exists: using {SOURCES[new]}")
         saved = {**saved, "source": new}
@@ -250,9 +256,24 @@ class PID:
 
 
 class CrystalCheck:
-    """Whether the crystal can carry the derivative on "PT100 + crystal for D".
+    """The crystal's temperature for the derivative on "PT100 + crystal for D",
+    and for P, I and D on "Crystal".
 
-    P and I act on the PT100 there, the derivative on the crystal's own
+    On "Crystal" the loop regulates the crystal's reading itself, so the
+    setpoint is on the crystal's scale: an offset of its profile from the
+    PT100 shifts where the holder sits by as much. While the crystal has no
+    reading the PT100 plus `offset` (crystal - PT100) stands in, so the drive
+    does not jump, at gains for the PT100's lag (the worker's
+    STAND_IN_SHARES). The offset is the mean over the last window in which both
+    held still for STEADY_S (see _compare_moves): only on a plateau, since
+    during a ramp crystal - PT100 carries the PT100's lag (up to ~2 °C on the
+    holder model), and the holder would sit off by that for as long as the
+    crystal stayed lost. Until the first such window the PT100 stands in as it
+    reads. The worker sets the crystal aside on that source when it reads more
+    than its CRYSTAL_MAX_DIFF_C from the PT100: a mode hop or a profile of
+    another crystal, not a temperature.
+
+    On "PT100 + crystal for D" P and I act on the PT100, the derivative on the crystal's own
     temperature. The crystal reads ten times a second with next to no noise and
     runs ahead of the PT100 (it sits closer to the Peltier; the PT100 lags 12 s
     at 45 °C on the infi2439 holder), so it damps the loop where the PT100's lag
@@ -270,53 +291,53 @@ class CrystalCheck:
     g = 0.5. Kd·g much above 4500 rings (Kd 2500 at g = 2 does). The PT100
     alone on 39.9/0.196/585 takes 12 min and overshoots by 250 mK.
 
-    A crystal reading is not used:
-      - while either mode is unlocked, or its newest reading is not current;
-      - when it jumps by more than JUMP_C between two samples (a mode hop or a
-        false lock moves it by degrees at once; a real temperature cannot);
-      - when it moves the wrong way, or less than a quarter or more than twice
-        as much as the PT100 (another mode, or a profile far off). Each time
-        both have held still for STEADY_S (see _compare_moves) their readings
-        become the reference; once the PT100 has moved SCALE_MOVE_C or more
-        from there, the crystal's change (lagged like the PT100) must lie
-        within SCALE_RANGE times the PT100's. Backwards, the derivative would
-        push the loop on instead of damping it; twice too large, Kd 2000 is
-        near ringing. Early in a move the ratio reads up to 40 % low (the PT100
-        and the lag do not quite match: simulated 0.61-1.04 times the settled
-        ratio), hence the low lower bound; a crystal that reads slow only
-        weakens the derivative. The ratio is measured whether or not the
-        crystal is in use, and a bad one holds until a later move measures a
-        good one.
-    It is then dropped until it has read steadily, with neither, for REJOIN_S.
-    It is first used, and used again after a jump, only once a move has
-    measured the ratio within range: on a plateau nothing is measured, and a
-    crystal joining there backwards would run away until the PT100 had moved
-    SCALE_MOVE_C (simulated: 1.6 °C), one three times too steep would ring
-    until the next setpoint change (140 mK p2p). Meanwhile the derivative
-    acts on the PT100 at PT100_KD_SHARE of Kd: the full Kd on the lagging,
-    noisy PT100 rings (simulated: Kd 2500 takes 54 min to settle a step), and a
-    quarter of a Kd suited to the crystal is about what an autotune on the
-    PT100 gives (585).
+    The crystal carries the derivative whenever there is a current reading of
+    it, with nothing else to pass first. Without one (either mode unlocked, or
+    the newest reading not current) the derivative acts on the PT100 at
+    PT100_KD_SHARE of Kd: the full Kd on the lagging, noisy PT100 rings
+    (simulated: Kd 2500 takes 54 min to settle a step), and a quarter of a Kd
+    suited to the crystal is about what an autotune on the PT100 gives (585).
+    It goes back to the crystal with the next current reading.
+
+    Nothing checks that the crystal moves with the PT100 any more (until
+    2026-11-18 a crystal moving backwards, or under a quarter or over twice as
+    much, was set aside, and the crystal only joined once a 1 °C move had
+    shown it moved right). A profile that reads the crystal backwards turns
+    the derivative round: simulated at 35 °C with Kd 2000, the drive slams
+    between full heating and full cooling and the crystal swings 29-40 °C at
+    a 4 min period, from within 2 min of starting, until t_min/t_max (if it
+    reaches them) switches the TEC off. One reading it over ~2× too steep
+    rings at Kd 2000.
+
+    A jump of more than JUMP_C between two samples (a mode hop or a false lock
+    moves the reading by degrees at once; a real temperature cannot) leaves
+    the crystal in use but restarts the derivative: taken as a rate, it would
+    kick the drive by Kd·jump/5 s (hundreds of % at Kd 2000). `jumped` says
+    so until the worker has seen it.
+
+    The crystal's change as a multiple of the PT100's (see _compare_moves) is
+    still measured, for the status only: it is the factor on Kd. It needs both
+    to hold still for STEADY_S first, so a backwards crystal oscillating from
+    the start never gets measured.
     """
 
     JUMP_C = 0.5               # °C between two crystal samples
-    REJOIN_S = 30.0            # s of steady crystal readings before it is used again
     STEADY_S = 120.0           # s both readings hold still for a new reference
     STEADY_PT100_C = 0.1       # °C p2p the PT100 may show in that time (its noise is ~13 mK rms)
     STEADY_CRYSTAL_C = 0.4     # °C p2p the lagged crystal may show (allows for a slope 4x off)
     SCALE_MOVE_C = 1.0         # °C the PT100 must move from the reference for a comparison
-    SCALE_RANGE = (0.25, 2.0)  # crystal change / PT100 change accepted
     LAG_S = 20.0               # s, the PT100's lag behind the crystal (measured 12 s at 45 °C, 24 s at 65 °C)
-    PT100_KD_SHARE = 0.25      # of Kd, on the PT100 while the crystal is not used
+    PT100_KD_SHARE = 0.25      # of Kd, on the PT100 while there is no crystal reading
 
     def __init__(self):
         self.reset()
 
     def reset(self):
-        self.dropped: str | None = "waiting for a steady crystal reading"   # None while in use
+        self.dropped: str | None = "no crystal reading yet"   # None while in use
         self.crystal: float | None = None   # the newest crystal reading taken in
+        self.jumped: float | None = None    # °C of a jump the worker has not yet seen
+        self.offset: float | None = None    # crystal - PT100, °C, where both last held still
         self._last: tuple[float, float] | None = None   # (timestamp, °C) of the newest crystal sample
-        self._steady_since: float | None = None
         self._moves: deque = deque()        # (timestamp, PT100, lagged crystal) over STEADY_S
         self._move_lag: tuple[float, float] | None = None   # (timestamp, °C): the crystal through the PT100's lag
         self._reference: tuple[float, float] | None = None  # (PT100, lagged crystal) when last steady
@@ -329,42 +350,23 @@ class CrystalCheck:
     def update(self, p: float, c_ts: float | None, c: float | None, problem: str | None = None) -> bool:
         """Take in the newest crystal reading (c at c_ts; None when there is no
         current one, with `problem` saying why) beside the newest PT100 reading
-        p; returns whether the derivative may act on the crystal. The same
-        crystal sample again changes nothing."""
+        p; returns whether the derivative acts on the crystal. The same crystal
+        sample again changes nothing."""
         if c is None or c_ts is None:
-            self._drop(problem or "no crystal temperature")
+            self.dropped = problem or "no crystal temperature"
             return False
+        self.dropped = None
         if self._last is not None and c_ts == self._last[0]:
-            return self.in_use
+            return True
         prev, self._last, self.crystal = self._last, (c_ts, c), c
         if prev is not None and abs(c - prev[1]) > self.JUMP_C:
-            # the jump is no move of the crystal's temperature, and the crystal
-            # may now read another mode: measure it afresh before it is used
+            # no move of the crystal's temperature, and the crystal may now read
+            # another mode: its ratio to the PT100 is measured afresh
+            self.jumped = c - prev[1]
             self._moves.clear()
             self._move_lag = self._reference = self.scale = None
-            self._drop(f"the crystal reading jumped {c - prev[1]:+.2f} °C (mode hop or false lock?)")
-            return False
+            return True
         self._compare_moves(c_ts, p, c)
-        lo, hi = self.SCALE_RANGE
-        if self.scale is not None and not lo <= self.scale <= hi:
-            self._drop(f"the crystal moves {self.scale:+.2f}× as much as the PT100 "
-                       f"(another mode, or a profile far off?)")
-            return False
-        if self._steady_since is None:
-            self._steady_since = c_ts
-        if not self.in_use:
-            if c_ts - self._steady_since < self.REJOIN_S:
-                self.dropped = (f"crystal steady for {c_ts - self._steady_since:.0f} of "
-                                f"{self.REJOIN_S:g} s before it is used")
-                return False
-            if self.scale is None:
-                # Unmeasured, a backwards or far too steep crystal would go
-                # unseen until the next move (see the class docstring).
-                self.dropped = (f"waiting for a move of {self.SCALE_MOVE_C:g} °C or more, from where "
-                                f"the crystal and the PT100 held still together for {self.STEADY_S:g} s, "
-                                f"to show the crystal moves with the PT100")
-                return False
-            self.dropped = None
         return True
 
     def _compare_moves(self, ts: float, p: float, c: float):
@@ -394,15 +396,13 @@ class CrystalCheck:
                 and max(ps) - min(ps) <= self.STEADY_PT100_C
                 and max(cs) - min(cs) <= self.STEADY_CRYSTAL_C):
             self._reference = (p, lagged)
+            self.offset = sum(cs) / len(cs) - sum(ps) / len(ps)
         elif self._reference is not None and abs(p - self._reference[0]) >= self.SCALE_MOVE_C:
             self.scale = (lagged - self._reference[1]) / (p - self._reference[0])
 
-    def _drop(self, reason: str):
-        self.dropped = reason
-        self._steady_since = None
-
     def status(self) -> dict:
-        return {"in_use": self.in_use, "dropped": self.dropped, "crystal": self.crystal, "scale": self.scale}
+        return {"in_use": self.in_use, "dropped": self.dropped, "crystal": self.crystal, "scale": self.scale,
+                "offset": self.offset}
 
 
 class RelayAutotune:

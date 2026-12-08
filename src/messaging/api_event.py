@@ -31,6 +31,31 @@ class SweepCompleteEvent(ApiEvent):
     name: str | None = None  # CSV the sweep was recorded to, None = not recorded
 
 @dataclass
+class AutoSetProgressEvent(ApiEvent):
+    """An AUTO-CONFIG stage starting; see the worker-side event."""
+    stage: str
+    message: str
+    oscillator_idx: int
+    new_trace: bool = False
+    points: int = 0
+
+@dataclass
+class AutoSetResultEvent(ApiEvent):
+    """How an AUTO-CONFIG or a NULL REFERENCE ended; see the worker-side event."""
+    ok: bool
+    message: str
+    kind: str = "autoset"   # "autoset" or "null"
+    freq_mass: float | None = None
+    freq_temp: float | None = None
+    strength_mass: float | None = None
+    strength_temp: float | None = None
+    modes: list = field(default_factory=list)
+    ref_gain: float | None = None
+    ref_gain_limited: bool = False
+    leftover_lock: float | None = None
+    leftover_total: float | None = None
+
+@dataclass
 class MeasurementEvent(ApiEvent):
     data: MeasurementData
 
@@ -109,6 +134,23 @@ class ZeroEvent(ApiEvent):
     compensated: bool
     t_start: float
     t_source: str
+
+@dataclass
+class DepositEvent(ApiEvent):
+    """The film measured since one logged thickness reference; see the
+    worker-side event. The server writes it into the active crystal's
+    material log, then passes it on to the browsers."""
+    id: str
+    material: str
+    mat_dens: float
+    z_ratio: float
+    start: float
+    end: float
+    thickness_nm: float
+    f_start: float
+    f_end: float
+    compensated: bool
+    open: bool
 
 @dataclass
 class TargetReachedEvent(ApiEvent):

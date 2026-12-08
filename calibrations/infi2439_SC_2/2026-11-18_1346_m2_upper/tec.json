@@ -1,0 +1,120 @@
+{
+ "settings": {
+  "pwm_freq": 100.0,
+  "kp": 45.3,
+  "ki": 0.6,
+  "kd": 1000.0,
+  "source": "pt100_crystal_d",
+  "max_output": 100.0,
+  "heat_dir": 0,
+  "setpoint": 25.0,
+  "t_min": 5.0,
+  "t_max": 75.0,
+  "at_amplitude": 30.0,
+  "at_hysteresis": 0.1,
+  "at_rule": "tyreus_luyben",
+  "i_band": 1.0
+ },
+ "status": {
+  "available": true,
+  "reason": null,
+  "enabled": true,
+  "mode": "pid",
+  "fault": null,
+  "message": null,
+  "save_error": null,
+  "source": "pt100_crystal_d",
+  "source_name": "PT100 + crystal for D",
+  "temperature": 24.9833984375,
+  "reading_problem": null,
+  "setpoint": 25.0,
+  "output": 3.7694885436813186,
+  "p": 0.7520507812499999,
+  "i": 3.4946401803754252,
+  "d": -0.47720241794410706,
+  "crystal_d": {
+   "in_use": true,
+   "dropped": null,
+   "crystal": 24.863464966665514,
+   "scale": 0.9741563771682401
+  },
+  "d_on": "crystal",
+  "registers": {
+   "PWM_en": 1,
+   "PWM_thresh": 5059322,
+   "PWM_freq": 107,
+   "PWM_dir": 0
+  },
+  "autotune": null,
+  "last_tune": {
+   "ku": 99.64571776853154,
+   "tu": 67.70255827903748,
+   "amplitude": 0.3961588541666667,
+   "rule": "tyreus_luyben",
+   "bias": 28.307095275636396,
+   "kp": 45.3,
+   "ki": 0.304,
+   "kd": 487.0,
+   "cycles": 4,
+   "source": "pt100_crystal_d",
+   "kd_kept": true,
+   "finished": 1795008949.8370087
+  },
+  "timestamp": 1795017198.3794117
+ },
+ "sources": {
+  "pt100": "PT100",
+  "pt100_crystal_d": "PT100 + crystal for D"
+ },
+ "rules": {
+  "tyreus_luyben": "Tyreus-Luyben (gentle)",
+  "no_overshoot": "Ziegler-Nichols, no overshoot",
+  "ziegler_nichols": "Ziegler-Nichols (fast)"
+ },
+ "limits": {
+  "pwm_freq": [
+   100.0,
+   100000.0
+  ],
+  "kp": [
+   0.0,
+   1000.0
+  ],
+  "ki": [
+   0.0,
+   100.0
+  ],
+  "kd": [
+   0.0,
+   100000.0
+  ],
+  "max_output": [
+   0.0,
+   100.0
+  ],
+  "setpoint": [
+   -20.0,
+   100.0
+  ],
+  "t_min": [
+   -20.0,
+   100.0
+  ],
+  "t_max": [
+   -20.0,
+   100.0
+  ],
+  "at_amplitude": [
+   1.0,
+   100.0
+  ],
+  "at_hysteresis": [
+   0.0,
+   5.0
+  ],
+  "i_band": [
+   0.0,
+   100.0
+  ]
+ }
+}

@@ -31,7 +31,7 @@ def main():
     time.sleep(2)
     print("State after lock:", qcm.state())
 
-    qcm.start_measurement(ambient_temp=23.0, mat_dens=19320.0, z_ratio=0.381)
+    qcm.start_measurement(ambient_temp=23.0, material="Au")
 
     # 3) Stream a few live measurements over the WebSocket.
     print("\nStreaming 10 measurements:")

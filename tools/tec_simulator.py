@@ -211,7 +211,9 @@ def run(schedule, t_end, settings=None, params=None, T0=None, pt_noise=0.013, dt
     setpoint) with the controller's integral at the holding drive. room: optional
     function t -> room temperature. crystal_error: optional function T -> error (degC)
     of the crystal thermometer the loop is fed (its calibration against the PT100);
-    only its slope matters, as a factor on Kd with D on the crystal. Returns arrays
+    with D on the crystal only its slope matters, as a factor on Kd, while on
+    "crystal" the loop holds the crystal's reading, so the error also moves where the
+    holder sits. Returns arrays
     sampled once a second: t, crystal (true), pt100 (true and as read, with the
     LTC2986's ~13 mK noise) and drive (%)."""
     settings = dict(SETTINGS, **(settings or {}))
@@ -271,8 +273,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--setpoints", default=",".join(map(str, SEQUENCE)), help="comma-separated, degC")
     ap.add_argument("--dwell", type=float, default=25.0, help="minutes per setpoint")
-    ap.add_argument("--source", choices=("pt100_crystal_d", "pt100"), default="pt100_crystal_d",
-                    help="D on the crystal (default) or on the PT100")
+    ap.add_argument("--source", choices=("pt100_crystal_d", "pt100", "crystal"), default="pt100_crystal_d",
+                    help="D on the crystal (default), all on the PT100, or all on the crystal")
     ap.add_argument("--gains", help="kp,ki,kd")
     ap.add_argument("--crystal-scale", type=float, default=1.0,
                     help="the crystal reads changes this many times too large (a profile from another crystal)")

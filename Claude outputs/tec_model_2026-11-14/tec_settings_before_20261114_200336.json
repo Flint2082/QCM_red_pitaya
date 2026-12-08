@@ -1,0 +1,21 @@
+{
+ "pwm_freq": 100.0,
+ "kp": 39.9,
+ "ki": 0.196,
+ "kd": 585.0,
+ "source": "fused",
+ "max_output": 100.0,
+ "heat_dir": 0,
+ "setpoint": 25.0,
+ "t_min": 5.0,
+ "t_max": 75.0,
+ "at_amplitude": 30.0,
+ "at_hysteresis": 0.1,
+ "at_rule": "ziegler_nichols",
+ "i_band": 1.0,
+ "fused_kp": 78.8,
+ "fused_ki": 2.74,
+ "fused_kd": 566.0,
+ "fuse_tau_s": 900.0,
+ "fuse_lag_s": 20.0
+}

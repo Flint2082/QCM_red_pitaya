@@ -113,6 +113,21 @@ header { height: var(--header-h); background: var(--surface); border-bottom: 1px
 .cs-btn { background: none; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-dim); cursor: pointer; font-size: 11px; width: 22px; height: 22px; padding: 0; }
 .cs-btn:hover { color: var(--text); border-color: var(--border-2); }
 .cs-empty { padding: 12px; background: var(--surface); color: var(--text-dim); font-family: 'DM Mono', monospace; font-size: 11px; }
+/* Material tab: read-only values, the custom materials and the per-crystal log */
+.mat-value { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-mid); text-align: right; }
+.mat-name { width: 150px; color: var(--text); }
+.mat-label { width: 90px; }
+.mat-num { width: 120px; text-align: right; }
+.matlog-summary { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-dim); line-height: 1.7; margin-bottom: 8px; }
+.matlog-summary b { color: var(--text-mid); font-weight: normal; }
+.ml-row { display: grid; grid-template-columns: 118px 70px 92px 104px 84px 58px 1fr 22px; align-items: center; gap: 8px; padding: 4px 10px; background: var(--surface); font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-dim); }
+.ml-row.ml-head { color: var(--text-mid); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
+.ml-row .ml-r { text-align: right; }
+.ml-row .ml-mat { color: var(--text); }
+.ml-row.ml-open { box-shadow: inset 3px 0 0 var(--green); }
+.ml-flag { font-size: 9px; letter-spacing: 0.06em; padding: 0 4px; border-radius: 3px; border: 1px solid var(--border); margin-right: 4px; }
+.ml-flag.warn { color: var(--orange); border-color: var(--orange); }
+.ml-flag.live { color: var(--green); border-color: var(--green); }
 
 .content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
 .tab-panel { display: none; flex: 1; overflow: hidden; flex-direction: column; }
@@ -200,17 +215,37 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 .notif-desc  { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
 
 /* Coefficient polynomial graphs */
-#crystal-advanced { display: none; }
-#crystal-advanced.open { display: block; }
+/* Settings that are rarely changed: shown only with the ADVANCED switch on */
+.settings-content:not(.show-adv) .adv { display: none !important; }
+/* The calibration tabs and settings pages: at the end, greyed and closed with
+   ADVANCED off (advLocked) */
+.tab.adv-first { margin-left: auto; }
+body.basic .adv-item { opacity: 0.35; }
+body.basic .tab.adv-item, body.basic .settings-nav-item.adv-item { cursor: not-allowed; }
+body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { color: var(--text-dim); background: transparent; }
+.adv-hint { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--orange); letter-spacing: .06em; cursor: pointer; }
+/* Not at its default (what RESTORE DEFAULTS would put back); the dot is a
+   button that puts the default in the field (resetToDefault) */
+.legend-nd { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); flex-shrink: 0; }
+.nd-reset { display: none; position: relative; width: 6px; height: 6px; padding: 0; margin: 0; border: 0; border-radius: 50%; background: var(--orange); flex-shrink: 0; cursor: pointer; }
+.nd-reset::after { content: ''; position: absolute; top: -5px; right: -5px; bottom: -5px; left: -5px; }   /* a target bigger than the dot */
+.settings-row.nondefault .nd-reset { display: inline-block; }
+.nd-reset:hover, .nd-reset:focus { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--orange); }
+/* Acts the moment it is pressed or changed, without APPLY */
+.btn[data-act-now]::before, .settings-row-label.act-now::before, .notif-label.act-now::before, .legend-act { content: ''; display: inline-block; width: 0; height: 0; border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; flex-shrink: 0; }
+.settings-row-label.act-now::before, .notif-label.act-now::before { border-left-color: var(--blue); }
+.notif-label.act-now::before { margin-right: 7px; vertical-align: 1px; }
+.settings-legend { margin: 22px 16px 8px; padding-top: 10px; border-top: 1px solid var(--border); font-family: 'DM Mono', monospace; font-size: 9.5px; color: var(--text-dim); line-height: 1.9; letter-spacing: .04em; }
+.settings-legend div { display: flex; align-items: center; gap: 7px; }
+.legend-act { color: var(--text-mid); }
+/* MAIN tab: the crystal, film and target of the next deposition */
+.setup-bar { background: var(--surface); }
+.setup-input { width: auto; max-width: 230px; text-align: left; height: 26px; padding: 0 8px; }
 .coeff-graphs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 24px; }
 .coeff-graph-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .coeff-graph-header { padding: 5px 10px; border-bottom: 1px solid var(--border); font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
 .coeff-graph-body { height: 240px; padding: 4px; position: relative; }
 
-/* Calibration tab coefficient readout */
-.cal-coeff-row { display: flex; justify-content: space-between; align-items: baseline; font-family: 'DM Mono', monospace; font-size: 12px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
-.cal-coeff-row .cal-coeff-name { color: var(--text-dim); }
-.cal-coeff-row .cal-coeff-val  { color: var(--text); }
 </style>
 </head>
 <body>
@@ -256,10 +291,11 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
   <button class="tab active" onclick="switchTab('main',this)"><div class="tab-dot" style="background:var(--green)"></div>MAIN</button>
   <button class="tab" onclick="switchTab('monitor',this)"><div class="tab-dot" style="background:var(--blue)"></div>MONITOR</button>
   <button class="tab" onclick="switchTab('analysis',this)"><div class="tab-dot" style="background:var(--purple)"></div>ANALYSIS</button>
-  <button class="tab" onclick="switchTab('calibrate',this)"><div class="tab-dot" style="background:#26d0ce"></div>CALIBRATE</button>
   <button class="tab" onclick="switchTab('settings',this)"><div class="tab-dot" style="background:var(--orange)"></div>SETTINGS</button>
   <button class="tab" onclick="switchTab('logs',this)"><div class="tab-dot" id="log-tab-dot" style="background:var(--border-2)"></div>LOGS</button>
-  <button class="tab" onclick="switchTab('temps',this)"><div class="tab-dot" id="temps-tab-dot" style="background:var(--border-2)"></div>TEMP SENSORS</button>
+  <!-- Calibration tools, at the right end; greyed while ADVANCED is off (setAdvanced) -->
+  <button class="tab adv-item adv-first" onclick="switchTab('calibrate',this)"><div class="tab-dot" style="background:#26d0ce"></div>CALIBRATE</button>
+  <button class="tab adv-item" onclick="switchTab('temps',this)"><div class="tab-dot" id="temps-tab-dot" style="background:var(--border-2)"></div>TEMP SENSORS</button>
 </div>
 
 <div class="content">
@@ -274,16 +310,34 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
       </div>
       <div class="toolbar-sep"></div>
       <button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button>
-      <button class="btn btn-zero" id="btn-zero-1" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with T start from the T Start Source and the film parameters in Settings. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
+      <button class="btn btn-blue btn-autoset" onclick="autoSetClick()" title="Find the mass mode (sweeping up from 5 MHz) and the temperature mode (around fM × the crystal's fT/fM), null the reference arm at the temperature mode and lock on both. The frequencies found are saved into the active crystal. About a minute; the sweeps show on the Analysis tab, and this button aborts it while it runs">AUTO-CONFIG</button>
+      <button class="btn btn-zero" id="btn-zero-1" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
       <button class="btn btn-green" id="btn-start-stop" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
       <div class="header-spacer"></div>
       <button class="btn" onclick="clearCharts()">CLEAR</button>
     </div>
+    <!-- The next deposition's crystal, film and target. Each acts at once, like
+         its twin in Settings → Measurement after APPLY. -->
+    <div class="toolbar setup-bar">
+      <span class="toolbar-label">CRYSTAL</span>
+      <select class="settings-input setup-input" id="main-crystal" onchange="mainSetCrystal(this.value)"
+              title="The active crystal profile. Choosing another activates it at once: its calibration and start frequencies take over"></select>
+      <div class="toolbar-sep"></div>
+      <span class="toolbar-label">MATERIAL</span>
+      <select class="settings-input setup-input" id="main-material" onchange="mainSetMaterial(this.value)"
+              title="The film. Applies from the next ZERO, or a start that zeroes; the Z-match setting is in Settings → Material"></select>
+      <div class="toolbar-sep"></div>
+      <span class="toolbar-label">TARGET</span>
+      <div class="num-input-wrap" title="Compensated thickness at which the target flag is raised; 0 = no target. Takes effect at once">
+        <input id="main-target" type="number" min="0" step="1" onchange="mainSetTarget(this.value)">
+        <span class="num-input-unit">nm</span>
+      </div>
+    </div>
     <div class="stat-bar">
       <div class="stat"><div class="stat-label comp-label" data-uncomp="Thickness (Uncomp.)">Comp. Thickness</div><div class="stat-value" id="val-comp" style="color:var(--green)">—</div><div class="stat-unit">nm</div></div>
-      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label comp-label" data-uncomp="Rate (Uncomp.)">Comp. Rate</div><div class="stat-value" id="val-rate" style="color:var(--green)">—</div><div class="stat-unit">nm/s</div></div>
+      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label comp-label" data-uncomp="Rate (Uncomp.)">Comp. Rate</div><div class="stat-value" id="val-rate" style="color:var(--green)">—</div><div class="stat-unit" id="val-rate-unit">pm/s</div></div>
       <div class="stat"><div class="stat-label">Uncomp. Thickness</div><div class="stat-value" id="val-uncomp" style="color:var(--blue)">—</div><div class="stat-unit">nm</div></div>
-      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label">Uncomp. Rate</div><div class="stat-value" id="val-rate-uncomp" style="color:var(--blue)">—</div><div class="stat-unit">nm/s</div></div>
+      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label">Uncomp. Rate</div><div class="stat-value" id="val-rate-uncomp" style="color:var(--blue)">—</div><div class="stat-unit" id="val-rate-uncomp-unit">pm/s</div></div>
       <div class="stat"><div class="stat-label">Temperature</div><div class="stat-value" id="val-T" style="color:var(--orange)">—</div><div class="stat-unit" id="val-T-unit">°C</div></div>
       <div class="stat"><div class="stat-label">Sample Count</div><div class="stat-value" id="val-n">0</div><div class="stat-unit">points</div></div>
     </div>
@@ -317,7 +371,8 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
       </div>
       <div class="toolbar-sep"></div>
       <button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button>
-      <button class="btn btn-zero" id="btn-zero-2" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with T start from the T Start Source and the film parameters in Settings. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
+      <button class="btn btn-blue btn-autoset" onclick="autoSetClick()" title="Find the mass mode (sweeping up from 5 MHz) and the temperature mode (around fM × the crystal's fT/fM), null the reference arm at the temperature mode and lock on both. The frequencies found are saved into the active crystal. About a minute; the sweeps show on the Analysis tab, and this button aborts it while it runs">AUTO-CONFIG</button>
+      <button class="btn btn-zero" id="btn-zero-2" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
       <button class="btn btn-green" id="btn-start-stop-2" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
       <div class="header-spacer"></div>
       <button class="btn" onclick="clearCharts()">CLEAR</button>
@@ -392,6 +447,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
       <div class="stat" title="Strongest lock point — the one with the highest amplitude"><div class="stat-label">Lock Pt 1</div><div class="stat-value" id="val-sweep-lock1" style="color:var(--orange)">—</div><div class="stat-unit">Hz</div></div>
       <div class="stat" title="Second strongest lock point by amplitude"><div class="stat-label">Lock Pt 2</div><div class="stat-value" id="val-sweep-lock2" style="color:var(--orange)">—</div><div class="stat-unit">Hz</div></div>
       <div class="stat"><div class="stat-label">Status</div><div class="stat-value" id="val-sweep-status">IDLE</div><div class="stat-unit"></div></div>
+      <div class="stat" title="What AUTO-CONFIG is doing; hover for the full message"><div class="stat-label">Auto-config</div><div class="stat-value" id="val-autoset">—</div><div class="stat-unit"></div></div>
     </div>
     <div class="chart-grid" style="grid-template-columns:1fr; grid-template-rows:1fr 1fr;">
       <div class="chart-card">
@@ -409,7 +465,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
   <div class="tab-panel" id="panel-calibrate">
     <div class="toolbar">
       <button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button>
-      <button class="btn btn-zero" id="btn-zero-3" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with T start from the T Start Source and the film parameters in Settings. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
+      <button class="btn btn-zero" id="btn-zero-3" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
       <button class="btn btn-green" id="btn-start-stop-3" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
       <div class="toolbar-sep"></div>
       <span class="toolbar-label">TEMP</span>
@@ -466,7 +522,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
     <div class="toolbar">
       <span class="toolbar-label">SEQUENCE</span>
       <div class="status-pill idle" id="cal-seq-pill">IDLE</div>
-      <button class="btn btn-green" id="btn-seq-start" onclick="toggleCalSequence()" title="Work through the calibration sequence: the TEC goes to each setpoint and a point is taken when it has settled">START</button>
+      <button class="btn btn-green" id="btn-seq-start" onclick="toggleCalSequence()" title="Work through the calibration sequence: the TEC goes to each setpoint and a point is taken when it has settled. Starting clears the points (if the sequence says so), zeroes and opens a run log">START</button>
       <button class="btn" id="btn-seq-skip" onclick="skipCalStep()" disabled title="Give up on this step and go to the next">SKIP STEP</button>
       <span id="cal-seq-text" style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim)"></span>
       <div class="header-spacer"></div>
@@ -485,25 +541,10 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
       <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>LIVE — TEMP MODE FREQ</div><div class="chart-card-meta" id="meta-cal-fT-live">—</div></div><div class="chart-body" style="min-height:120px"><canvas id="chart-cal-fT-live"></canvas></div></div>
       <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div>MASS MODE — f vs T + CUBIC FIT</div><div class="chart-card-meta" id="meta-cal-fM-fit">0 pts</div></div><div class="chart-body" style="min-height:160px"><canvas id="chart-cal-fM-fit"></canvas></div></div>
       <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>TEMP MODE — f vs T + CUBIC FIT</div><div class="chart-card-meta" id="meta-cal-fT-fit">0 pts</div></div><div class="chart-body" style="min-height:160px"><canvas id="chart-cal-fT-fit"></canvas></div></div>
+      <!-- Board clock: the points are fitted clock-corrected (Settings → System →
+           Board Clock); this says what they suggest the coefficient should be. -->
       <div class="chart-card" style="grid-column:1 / -1">
-        <div class="chart-card-header"><div class="chart-card-title">FITTED COEFFICIENTS <span style="opacity:.5;text-transform:none;letter-spacing:0">— constant (temperature-invariant) term omitted</span></div><div class="chart-card-meta" id="cal-fit-hint">add ≥ 4 points to fit</div></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border)">
-          <div style="background:var(--surface);padding:10px 16px">
-            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--green);letter-spacing:.08em;margin-bottom:6px">fM — MASS MODE</div>
-            <div class="cal-coeff-row"><span class="cal-coeff-name">fM_3</span><span class="cal-coeff-val" id="cal-fM3">—</span></div>
-            <div class="cal-coeff-row"><span class="cal-coeff-name">fM_2</span><span class="cal-coeff-val" id="cal-fM2">—</span></div>
-            <div class="cal-coeff-row"><span class="cal-coeff-name">fM_1</span><span class="cal-coeff-val" id="cal-fM1">—</span></div>
-          </div>
-          <div style="background:var(--surface);padding:10px 16px">
-            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--blue);letter-spacing:.08em;margin-bottom:6px">fT — TEMP MODE</div>
-            <div class="cal-coeff-row"><span class="cal-coeff-name">fT_3</span><span class="cal-coeff-val" id="cal-fT3">—</span></div>
-            <div class="cal-coeff-row"><span class="cal-coeff-name">fT_2</span><span class="cal-coeff-val" id="cal-fT2">—</span></div>
-            <div class="cal-coeff-row"><span class="cal-coeff-name">fT_1</span><span class="cal-coeff-val" id="cal-fT1">—</span></div>
-          </div>
-        </div>
-        <!-- Board clock: the points are fitted clock-corrected (Settings → System →
-             Board Clock); this says what they suggest the coefficient should be. -->
-        <div style="display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid var(--border);font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)">
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 16px;font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)">
           <span style="color:var(--text-mid);letter-spacing:.08em">BOARD CLOCK</span>
           <span id="cal-clock-info" style="flex:1">—</span>
           <button class="btn" id="btn-cal-clock-use" onclick="useCalClockEstimate()" disabled title="Set this instrument's board-clock coefficient to the value these points suggest">USE</button>
@@ -522,37 +563,40 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
               title="Put the standard settings that ship with the software back into force">RESTORE DEFAULTS</button>
       <div class="toolbar-sep"></div>
       <span id="settings-dirty-hint" style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);letter-spacing:.06em">No pending changes</span>
+      <div class="header-spacer"></div>
+      <span id="adv-hint" class="adv-hint"></span>
+      <span class="toolbar-label" title="Show the settings that are rarely changed: loop gains, lock detection, sampling, board clock, PWM and PID, sensor parameters and calibration coefficients. Remembered by this browser">ADVANCED</span>
+      <label class="toggle-switch"><input type="checkbox" id="settings-advanced" onchange="setAdvanced(this.checked)"><span class="toggle-slider"></span></label>
     </div>
     <div class="settings-layout">
       <div class="settings-nav">
         <div class="settings-nav-section">GENERAL</div>
         <div class="settings-nav-item active" onclick="switchSettings('meas',this)">Measurement</div>
+        <div class="settings-nav-item" onclick="switchSettings('material',this)">Material</div>
         <div class="settings-nav-item" onclick="switchSettings('crystals',this)">Crystal</div>
-        <div class="settings-nav-item" onclick="switchSettings('tec',this)">TEC Control</div>
-        <div class="settings-nav-item" onclick="switchSettings('calseq',this)">Calibration Sequence</div>
         <div class="settings-nav-section">SYSTEM</div>
         <div class="settings-nav-item" onclick="switchSettings('system',this)">System</div>
         <div class="settings-nav-item" onclick="switchSettings('opc',this)">OPC-UA</div>
         <div class="settings-nav-item" onclick="switchSettings('notif',this)">Notifications</div>
+        <div class="settings-nav-section adv-item">CALIBRATION</div>
+        <div class="settings-nav-item adv-item" onclick="switchSettings('tec',this)">TEC Control</div>
+        <div class="settings-nav-item adv-item" onclick="switchSettings('calseq',this)">Calibration Sequence</div>
+        <div class="settings-legend">
+          <div><span class="legend-act"></span>acts at once</div>
+          <div title="Click a setting's dot to put its default back in the field; APPLY sends it, UNDO takes it back"><span class="legend-nd"></span>not the default: click to reset</div>
+          <div>other changes wait for APPLY</div>
+        </div>
       </div>
       <div class="settings-content">
 
         <div class="settings-panel active" id="spanel-meas">
-          <div class="settings-section-title">MODE</div>
+          <div class="settings-row-desc" style="margin-bottom:18px">What a deposition usually needs, on one page. The crystal and the film are also on their own pages, with the rest of their settings; a change on either page shows on both.</div>
+          <div class="settings-section-title">CRYSTAL &amp; FILM</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Measurement Mode</div><div class="settings-row-desc"><b>Compensated</b> locks both modes and solves the crystal temperature from the temp mode, so the thickness is corrected for it. <b>Uncompensated</b> locks the mass mode only — GET LOCK parks the temp oscillator at 0 Hz — and reports the plain thickness from the mass-mode shift, with no temperature: every frequency change is taken as film, so it is only as good as the crystal's temperature is steady. For a crystal with no usable temp mode or no calibration. GET LOCK uses the new mode straight away. Switched to Uncompensated, the thickness is the uncompensated one from the current reference at once; back to Compensated, GET LOCK (to lock the temp mode) and ZERO for a compensated reference. Either mode is also parked by setting its lock frequency to 0 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-meas-mode" style="width:150px;text-align:left"><option value="compensated">Compensated</option><option value="uncompensated">Uncompensated</option></select></div></div>
-          </div>
-
-          <div class="settings-section-title">MATERIAL PROPERTIES</div>
-          <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Material Density</div><div class="settings-row-desc">Deposited film material density</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-mat-dens" value="19320" step="10"><span class="settings-unit">kg/m³</span></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Z-ratio</div><div class="settings-row-desc">Acoustic impedance ratio of the film (gold 0.381, 1.0 = plain Sauerbrey)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-mat-zratio" value="1.0" step="0.001" min="0.01"><span class="settings-unit"></span></div></div>
-          </div>
-
-          <div class="settings-section-title">TEMPERATURE</div>
-          <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">T Start Source</div><div class="settings-row-desc">Where the thickness reference's temperature (T start) comes from, read the moment the reference is taken: at ZERO, at the PLC's start, and after a lock before any ZERO. Crystal solves it from the two locked modes with the active crystal's calibration, constants fM_0/fT_0 included, so it needs a profile calibrated on this crystal. A thermometer is read directly. Without a current reading T start is Ambient Temperature instead, and the log says so</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><span id="s-tstart-live" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)"></span><select class="settings-input" id="s-tstart-source" onchange="updateTStartLive()" style="width:150px;text-align:left"><option value="manual">Manual</option><option value="crystal">Crystal</option><option value="pt100">PT100</option><option value="thermocouple">Thermocouple</option><option value="cold_junction">Cold junction</option></select></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Ambient Temperature</div><div class="settings-row-desc">Starting reference temperature when T Start Source is Manual, and the fallback for the other sources</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-amb-temp" value="23" step="0.5"><span class="settings-unit">°C</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Crystal</div><div class="settings-row-desc">The crystal profile to measure with: select one and ACTIVATE. It is then also the one used after a restart. Its calibration, start frequencies and material log are on the Crystal page</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="meas-crystal-select" data-mirror="s-crystal-select" style="width:220px;text-align:left"></select><button class="btn btn-blue" onclick="activateSelectedCrystal()" title="Apply this profile to the instrument and remember it as the active crystal">ACTIVATE</button></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Material</div><div class="settings-row-desc">The film being deposited. Its density turns areal mass into thickness, and its Z-ratio goes into the Z-match (Lu-Lewis) equation. Pick it from the material list (Material page). The choice applies at the next ZERO, or at a start that zeroes; the reference in force keeps the values it was taken with, and so does its entry in the material log</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="meas-material" data-mirror="s-material" style="width:220px;text-align:left"></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Z-Match</div><div class="settings-row-desc"><b>Table</b> runs the Lu-Lewis equation with the material's Z-ratio, scaled to this crystal's quartz (see below). <b>Off</b> runs it with z = 1. That is the period formula, thickness ∝ 1/f − 1/f<sub>virgin</sub>, not plain linear Sauerbrey: it is exact for a film whose acoustic impedance equals the quartz's, and it agrees with Sauerbrey for small loads. What decides whether the Z-ratio matters is the crystal's total load, not one deposit. For gold, Off is 0.1 % out at a 1.9 % frequency shift (about 0.7 µm on a 6 MHz crystal) and 1 % out at 6 %. For films with z close to 1 (Al), Off is hardly ever out. For soft films (z ≈ 3), Off is 1 % out from about 2 %. A table value that is 10 % wrong for the film costs gold 0.1 % only at a 10 % shift. Tens of nm on a fresh crystal is far below all of these</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="meas-zmatch" data-mirror="s-zmatch" style="width:220px;text-align:left"><option value="table">Table (material Z-ratio)</option><option value="off">Off (z = 1)</option></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">In Force</div><div class="settings-row-desc">What the Pitaya will take the next reference with. The material list, and the Z-ratio on this crystal, are on the Material page</div></div><div></div><span class="mat-value" id="meas-mat-inforce">—</span></div>
           </div>
 
           <div class="settings-section-title">TARGET</div>
@@ -561,16 +605,54 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
             <div class="settings-row"><div><div class="settings-row-label">Target Status</div><div class="settings-row-desc">Live state of the flag for the current run</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><span id="s-target-status" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text-dim)">NO TARGET</span></div></div>
           </div>
 
-          <div class="settings-section-title">SAMPLING &amp; RATE</div>
+          <div class="settings-section-title">TEMPERATURE</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Sample Rate</div><div class="settings-row-desc">How often the frequencies are read and the thickness and deposition rate worked out. The FPGA updates its frequency registers far faster, so this is the software's pace only. A higher rate puts more samples into each rate window, which is what keeps a short, quick-reacting window usable; for a given window it hardly changes the noise, which comes from slow frequency wander. Lock detection and the drive-gain servo keep the same timing at any rate. 100 Hz takes about half of one CPU core; that load warms the board and shifts its reference clock by a few tens of ppb, which reads as thickness, so change the rate a few minutes before a run rather than just before. A change waits for a run in progress to end. The rate actually achieved shows at the bottom of the page, and a run that falls behind says so in its log. 1–100 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-sample-rate" value="100" step="1" min="1" max="100"><span class="settings-unit">Hz</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">T Start Source</div><div class="settings-row-desc">Where the temperature starts from (T start), read the moment a reference is taken where there is no measured temperature to carry over: after a lock before any ZERO, at the first ZERO after GET LOCK or new coefficients, and at a ZERO with the temp mode unlocked. Any other ZERO, and the PLC's start, keeps the temperature as measured. Crystal solves it from the two locked modes with the active crystal's calibration, constants fM_0/fT_0 included, so it needs a profile calibrated on this crystal. A thermometer is read directly. Without a current reading T start is Ambient Temperature instead, and the log says so</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><span id="s-tstart-live" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)"></span><select class="settings-input" id="s-tstart-source" onchange="updateTStartLive()" style="width:150px;text-align:left"><option value="manual">Manual</option><option value="crystal">Crystal</option><option value="pt100">PT100</option><option value="thermocouple">Thermocouple</option><option value="cold_junction">Cold junction</option></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Ambient Temperature</div><div class="settings-row-desc">Starting reference temperature when T Start Source is Manual, and the fallback for the other sources</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-amb-temp" value="23" step="0.5"><span class="settings-unit">°C</span></div></div>
+          </div>
+
+          <div class="settings-section-title">DEPOSITION RATE</div>
+          <div class="settings-group">
             <div class="settings-row"><div><div class="settings-row-label">Rate Window</div><div class="settings-row-desc">The deposition rate is the slope of a straight line fitted through this much of the latest thickness, every sample of it, for both the compensated and the uncompensated rate. A longer window gives a quieter rate that follows a change more slowly, lagging it by about half the window. It needs two samples in half a window, so at 10 Hz keep it at 0.2 s or more. The rate stays blank until half a window of the run has been taken. Takes effect immediately, a run in progress included, where a longer window blanks the rate again until half of it has been taken; the run log records the window in its SETTINGS row. 0.1–300 s</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-rate-window" value="1" step="0.1" min="0.1" max="300"><span class="settings-unit">s</span></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Display / PLC Rate</div><div class="settings-row-desc">How often a sample is sent to this page, and every other open browser, and written to the PLC. Each one is the newest sample, its rate fitted to every sample before it. Old lab PCs draw 10 Hz comfortably. Takes effect immediately. 1–25 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-publish-rate" value="10" step="1" min="1" max="25"><span class="settings-unit">Hz</span></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Log Rate</div><div class="settings-row-desc">How often the run log takes a sample; 0 logs every sample. Each row carries the deposition rate fitted to every sample, whatever this is set to. A row is about 300 bytes: about 250 MB a day at 10 Hz, 2.6 GB if every sample at 100 Hz is logged, so mind the free space on the SD card (System → Storage) before a long run. Takes effect immediately; a change during a run is noted in its log. 0–100 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-log-rate" value="10" step="1" min="0" max="100"><span class="settings-unit">Hz</span></div></div>
+          </div>
+
+          <div class="settings-section-title">MODE</div>
+          <div class="settings-group">
+            <div class="settings-row"><div><div class="settings-row-label">Measurement Mode</div><div class="settings-row-desc"><b>Compensated</b> locks both modes and solves the crystal temperature from the temp mode, so the thickness is corrected for it. <b>Uncompensated</b> locks the mass mode only — GET LOCK parks the temp oscillator at 0 Hz — and reports the plain thickness from the mass-mode shift, with no temperature: every frequency change is taken as film, so it is only as good as the crystal's temperature is steady. For a crystal with no usable temp mode or no calibration. GET LOCK uses the new mode straight away. Switched to Uncompensated, the thickness is the uncompensated one from the current reference at once; back to Compensated, GET LOCK (to lock the temp mode) and ZERO for a compensated reference. Either mode is also parked by setting its lock frequency to 0 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-meas-mode" style="width:150px;text-align:left"><option value="compensated">Compensated</option><option value="uncompensated">Uncompensated</option></select></div></div>
+          </div>
+        </div>
+
+        <!-- MATERIAL: the film the thickness is worked out for (domain/materials.py). -->
+        <div class="settings-panel" id="spanel-material">
+          <div class="settings-section-title">FILM MATERIAL</div>
+          <div class="settings-group">
+            <div class="settings-row"><div><div class="settings-row-label">Material</div><div class="settings-row-desc">The film being deposited. Its density turns areal mass into thickness, and its Z-ratio goes into the Z-match (Lu-Lewis) equation. Pick it from the list below. The choice applies at the next ZERO, or at a start that zeroes; the reference in force keeps the values it was taken with, and so does its entry in the material log</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-material" onchange="updateMaterialInfo()" style="width:220px;text-align:left"></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Z-Match</div><div class="settings-row-desc"><b>Table</b> runs the Lu-Lewis equation with the material's Z-ratio, scaled to this crystal's quartz (see below). <b>Off</b> runs it with z = 1. That is the period formula, thickness ∝ 1/f − 1/f<sub>virgin</sub>, not plain linear Sauerbrey: it is exact for a film whose acoustic impedance equals the quartz's, and it agrees with Sauerbrey for small loads. What decides whether the Z-ratio matters is the crystal's total load, not one deposit. For gold, Off is 0.1 % out at a 1.9 % frequency shift (about 0.7 µm on a 6 MHz crystal) and 1 % out at 6 %. For films with z close to 1 (Al), Off is hardly ever out. For soft films (z ≈ 3), Off is 1 % out from about 2 %. A table value that is 10 % wrong for the film costs gold 0.1 % only at a 10 % shift. Tens of nm on a fresh crystal is far below all of these</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-zmatch" onchange="updateMaterialInfo()" style="width:220px;text-align:left"><option value="table">Table (material Z-ratio)</option><option value="off">Off (z = 1)</option></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Density</div><div class="settings-row-desc">Of the selected material</div></div><div></div><span class="mat-value" id="mat-density">—</span></div>
+            <div class="settings-row"><div><div class="settings-row-label">Z-ratio (table)</div><div class="settings-row-desc">As published: the acoustic impedance of AT-cut quartz over the film's (Inficon's table)</div></div><div></div><span class="mat-value" id="mat-ztable">—</span></div>
+            <div class="settings-row"><div><div class="settings-row-label">Z-ratio On This Crystal</div><div class="settings-row-desc">Published Z-ratios are measured against AT-cut quartz. The Lu-Lewis equation needs the quartz of the crystal in use, and an SC-cut's is about 8 % higher, so gold is 0.413 on an SC crystal, not 0.381. The quartz impedance comes from the active crystal's <b>Mass Sensitivity</b>, which is the Sauerbrey constant Z<sub>q</sub>/(2f²) at its virgin frequency: −13.3e-8 kg/m²/Hz for a 6 MHz SC-cut gives ×1.08, and −12.3e-8 for an AT-cut gives ×1.00. A wrong mass sensitivity shows here as a scale far from either</div></div><div></div><span class="mat-value" id="mat-zcrystal">—</span></div>
+            <div class="settings-row"><div><div class="settings-row-label">In Force</div><div class="settings-row-desc">What the Pitaya will take the next reference with</div></div><div></div><span class="mat-value" id="mat-inforce">—</span></div>
+          </div>
+
+          <div class="settings-section-title">MATERIALS</div>
+          <div class="settings-row-desc" style="margin-bottom:8px">The list the Material menus offer, kept on the Pitaya in data/materials.json. It starts with ten elements (bulk densities, Z-ratios from Inficon's table). SAVE adds a material, or changes the one with that name; × removes one. Both act at once, not with APPLY. Give the Z-ratio as tables give it, against AT-cut quartz: it is scaled to each crystal. The material in use cannot be removed</div>
+          <div id="mat-list" class="cs-steps"></div>
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:28px;flex-wrap:wrap">
+            <input class="settings-input" type="text" id="mat-new-name" placeholder="name" maxlength="32" style="width:150px;text-align:left">
+            <input class="settings-input" type="number" id="mat-new-density" placeholder="density" step="1" min="1" style="width:100px"><span class="settings-unit">kg/m³</span>
+            <input class="settings-input" type="number" id="mat-new-z" placeholder="Z-ratio" step="0.001" min="0.01" style="width:90px">
+            <button class="btn btn-blue" onclick="saveMaterial()" title="Add this material, or change the one with this name">SAVE</button>
           </div>
         </div>
 
         <div class="settings-panel" id="spanel-system">
+          <div class="settings-section-title">SAMPLING</div>
+          <div class="settings-group">
+            <div class="settings-row"><div><div class="settings-row-label">Sample Rate</div><div class="settings-row-desc">How often the frequencies are read and the thickness and deposition rate worked out. The FPGA updates its frequency registers far faster, so this is the software's pace only. A higher rate puts more samples into each rate window, which is what keeps a short, quick-reacting window usable; for a given window it hardly changes the noise, which comes from slow frequency wander. Lock detection and the drive-gain servo keep the same timing at any rate. 100 Hz takes about half of one CPU core; that load warms the board and shifts its reference clock by a few tens of ppb, which reads as thickness, so change the rate a few minutes before a run rather than just before. A change waits for a run in progress to end. The rate actually achieved shows at the bottom of the page, and a run that falls behind says so in its log. 1–100 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-sample-rate" value="100" step="1" min="1" max="100"><span class="settings-unit">Hz</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Display / PLC Rate</div><div class="settings-row-desc">How often a sample is sent to this page, and every other open browser, and written to the PLC. Each one is the newest sample, its rate fitted to every sample before it. Old lab PCs draw 10 Hz comfortably. Takes effect immediately. 1–25 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-publish-rate" value="10" step="1" min="1" max="25"><span class="settings-unit">Hz</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Log Rate</div><div class="settings-row-desc">How often the run log takes a sample; 0 logs every sample. Each row carries the deposition rate fitted to every sample, whatever this is set to. A row is about 300 bytes: about 250 MB a day at 10 Hz, 2.6 GB if every sample at 100 Hz is logged, so mind the free space on the SD card (System → Storage) before a long run. Takes effect immediately; a change during a run is noted in its log. 0–100 Hz</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-log-rate" value="10" step="1" min="0" max="100"><span class="settings-unit">Hz</span></div></div>
+          </div>
+
           <div class="settings-section-title">PLL — OSCILLATOR 1 (MASS MODE)</div>
           <div class="settings-group">
             <div class="settings-row"><div><div class="settings-row-label">Integrator Gain</div><div class="settings-row-desc">PLL loop integrator coefficient</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-osc1-int" value="0.00001" step="0.000001"><span class="settings-unit"></span></div></div>
@@ -638,11 +720,16 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
           <div class="settings-section-title">CAPACITOR ADJUST</div>
           <div class="settings-group">
+            <div class="settings-row"><div><div class="settings-row-label">Reference Weight</div><div class="settings-row-desc"><b>ref_gain</b>: the error signal is IN1 − ref_gain × IN2, so this scales the reference arm the way turning the trim capacitor did, from software and in far finer steps. <b>NULL REFERENCE</b> below sets it in about 15 s, nulling the background at the temperature mode in the direction the lock reads — after changing the cable or the holder. <b>AUTO-CONFIG</b> (Analysis tab) does the same as part of finding the modes. Enter a value here only to override them. It belongs to the crystal cable rather than the crystal, so it is kept for this instrument and RESTORE DEFAULTS leaves it alone. Needs a bitstream with the ref_gain register; with one, the trim capacitor below only needs setting roughly, to within about 50 pF of the cable. Blank: never set, so it runs at 1 — the reference subtracted whole, as before the register existed. Range −8 to 8 on the 27 Nov 2026 bitstream</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-ref-gain" value="" step="0.0001"><span class="settings-unit">×</span></div></div>
             <div class="settings-row"><div style="max-width:520px"><div class="settings-row-label">Trim Capacitor Tuning</div><div class="settings-row-desc">Emits two static off-resonance tones — osc 1 at (Fm+Ft)/2 and osc 2 at Fm×0.9. Turn the adjustable capacitor on the PCB to <b>minimise</b> both amplitudes below. Lower is better (green); high is bad (red). The drive is held at the manual gain throughout — the AGC never adjusts it here, since a gain moving underneath the readings would be indistinguishable from turning the capacitor — and the amplitudes are referred to full drive, so the colours mean the same thing at any gain.</div></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Osc 1 Amplitude</div><div class="settings-row-desc">at (Fm + Ft) / 2, at full drive</div></div><div></div><div class="settings-value-lg" id="cap-amp-1" style="font-family:'DM Mono',monospace;font-size:18px;font-weight:600;color:var(--text-dim)">—</div></div>
             <div class="settings-row"><div><div class="settings-row-label">Osc 2 Amplitude</div><div class="settings-row-desc">at Fm × 0.9, at full drive</div></div><div></div><div class="settings-value-lg" id="cap-amp-2" style="font-family:'DM Mono',monospace;font-size:18px;font-weight:600;color:var(--text-dim)">—</div></div>
           </div>
-          <button class="btn btn-blue" id="btn-cap-adjust" onclick="toggleCapAdjust()" style="margin-bottom:28px">START CAP ADJUST</button>
+          <div style="display:flex;gap:8px;margin-bottom:28px">
+            <button class="btn btn-blue" id="btn-cap-adjust" onclick="toggleCapAdjust()">START CAP ADJUST</button>
+            <button class="btn btn-blue" id="btn-ref-null" onclick="startRefNull()"
+                    title="Set the reference weight at the temperature mode the instrument locks to (the start frequency in Crystal Settings), without searching for the modes, then lock again on the same frequencies. For a changed cable or holder; about 15 s. The crystal profile is not changed">NULL REFERENCE</button>
+          </div>
 
           <div class="settings-section-title">VERSION</div>
           <div class="settings-group">
@@ -722,6 +809,22 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
             </div>
           </div>
 
+          <button class="btn" id="btn-matlog" onclick="toggleMaterialLog()" style="margin-bottom:24px"><span id="matlog-caret">▸</span>&nbsp; MATERIAL LOG</button>
+          <div id="matlog-section" style="display:none">
+          <div class="settings-row-desc" style="margin-bottom:8px">What has been deposited on the crystal selected above, kept in its profile on the Pitaya. A thickness reference becomes an entry once a run log has been open on it: START LOG, or the PLC's start. The entry holds the film from the reference to the next ZERO or STOP LOG; a later START LOG on the same reference brings it up to date again. Its thickness is the film on the crystal itself, with the tooling ratio taken out. Δf is the drop of the temperature-clean mass-mode frequency over the entry. An entry is updated every minute while it is being logged. References taken while a calibration sequence runs are not logged. ADD records a deposit by hand, for example one made before this log existed</div>
+          <div id="matlog-summary" class="matlog-summary">—</div>
+          <div id="matlog-list" class="cs-steps"></div>
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:28px;flex-wrap:wrap">
+            <select class="settings-input" id="matlog-add-material" style="width:120px;text-align:left"></select>
+            <input class="settings-input" type="number" id="matlog-add-thickness" placeholder="thickness" step="any" style="width:100px"><span class="settings-unit">nm</span>
+            <input class="settings-input" type="date" id="matlog-add-date" style="width:150px">
+            <input class="settings-input" type="text" id="matlog-add-note" placeholder="note" maxlength="200" style="width:200px;text-align:left">
+            <button class="btn" onclick="addMaterialLogEntry()" title="Add a deposit to this crystal's log by hand">ADD</button>
+            <div class="toolbar-sep"></div>
+            <button class="btn btn-red" onclick="clearMaterialLog()" title="Empty this crystal's log, e.g. after cleaning it">CLEAR LOG</button>
+          </div>
+          </div>
+
           <div class="settings-section-title">START FREQUENCIES</div>
           <div class="settings-group">
             <div class="settings-row"><div><div class="settings-row-label">Mass Lock Freq</div><div class="settings-row-desc">PLL start frequency — OSC 1</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-crystal-freq-mass" value="5983000" step="1000" oninput="updateAimHint()"><span class="settings-unit">Hz</span></div></div>
@@ -731,11 +834,10 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
             <div class="settings-row"><div><div class="settings-row-label">Virgin Frequency</div><div class="settings-row-desc">Pristine uncoated crystal mass-mode frequency — Z-match &amp; usage reference (default 6 MHz; set 0 to use run start)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-crystal-freq-virgin" value="6000000" step="1000"><span class="settings-unit">Hz</span></div></div>
           </div>
 
-          <button class="btn" id="btn-crystal-advanced" onclick="toggleCrystalAdvanced(this)" style="margin-bottom:24px"><span id="crystal-advanced-caret">▸</span>&nbsp; ADVANCED — SENSOR &amp; CALIBRATION</button>
-          <div id="crystal-advanced">
+          <div id="crystal-advanced" class="adv">
           <div class="settings-section-title">SENSOR PARAMETERS</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Mass Sensitivity</div><div class="settings-row-desc">Areal mass per unit frequency shift (Sauerbrey)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-crystal-mass-sens" value="-1.33e-7" step="any" style="width:180px"><span class="settings-unit">kg/m²/Hz</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Mass Sensitivity</div><div class="settings-row-desc">Areal mass per unit frequency shift, the Sauerbrey constant Z<sub>q</sub>/(2f²) at the Virgin Frequency: −13.3e-8 kg/m²/Hz for a 6 MHz SC-cut, −12.3e-8 for an AT-cut. The quartz impedance it gives also scales the material's Z-ratio to this crystal (Material tab)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-crystal-mass-sens" value="-1.33e-7" step="any" style="width:180px"><span class="settings-unit">kg/m²/Hz</span></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Sensor Area</div><div class="settings-row-desc">Active sensing area of the crystal</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-crystal-sens-area" value="5.25e-5" step="any" style="width:180px"><span class="settings-unit">m²</span></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Tooling Ratio</div><div class="settings-row-desc">Proportional scaling of the reported thickness for sensor/substrate geometry (1 = no scaling)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-crystal-tooling" value="1" step="0.001" min="0" style="width:180px"><span class="settings-unit"></span></div></div>
           </div>
@@ -767,7 +869,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
           </div><!-- /crystal-advanced -->
 
-          <div style="display:flex;gap:8px">
+          <div class="adv" style="display:flex;gap:8px">
             <button class="btn" onclick="revertCrystalDefaults()"
                     title="Refill this form with the reference crystal values — does not touch the saved profile until APPLY">RESET FORM TO REFERENCE VALUES</button>
           </div>
@@ -784,8 +886,8 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
           <div class="settings-section-title">FEEDBACK</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Feedback Source</div><div class="settings-row-desc">P and I always act on the PT100, which sits on the holder, reads once a second and stays the reference for every calibration point. <b>PT100</b>: the derivative acts on it too. <b>PT100 + crystal for D</b>: the derivative acts on the crystal's own temperature, solved from its two locked modes. That reads ten times a second with next to no noise and runs ahead of the PT100, so it damps the loop where the PT100's lag and noise allow little derivative (simulated: a 10 °C step settles in 12 min without overshoot, against 12 min and 250 mK on the PT100 alone). Only the crystal's rate of change counts, never its reading, so it needs no calibration; its slope does count, as a factor on Kd (see Kd). The crystal is set aside, and a quarter of Kd acts on the PT100 instead, while either mode is unlocked, when its reading jumps by more than 0.5 °C at once (a mode hop), or when it moves backwards against the PT100, or less than a quarter or more than twice as much: checked on every move of 1 °C or more from where both last held still for 2 minutes. It is used again after 30 s of steady readings. At the start, and again after a jump, it waits for a move of 1 °C or more to show that it moves with the PT100: on a plateau a backwards crystal would go unseen</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-tec-source" style="width:220px;text-align:left"><option value="pt100">PT100</option><option value="pt100_crystal_d">PT100 + crystal for D</option></select></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Crystal</div><div class="settings-row-desc">Whether the derivative is on the crystal now, or why not, and how far the crystal moved per degree of the PT100 on the last move (1.00 for a calibrated crystal)</div></div><div></div><span id="tec-crystal-live" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);max-width:340px;text-align:right">—</span></div>
+            <div class="settings-row"><div><div class="settings-row-label">Feedback Source</div><div class="settings-row-desc">What P, I and D act on. <b>PT100</b>: all three on the PT100, which sits on the holder, reads once a second and stays the reference for every calibration point. <b>PT100 + crystal for D</b>: P and I on the PT100, the derivative on the crystal's own temperature, solved from its two locked modes. That reads ten times a second with next to no noise and runs ahead of the PT100, so it damps the loop where the PT100's lag and noise allow little derivative. Only the crystal's rate of change counts, never its reading, so it needs no calibration; its slope does count, as a factor on Kd (see Kd). While either mode is unlocked a quarter of Kd acts on the PT100 instead. <b>Crystal</b>: all three on the crystal's temperature, so the loop holds the crystal itself, without the PT100's lag (simulated with 45.3/0.5/1000: 10 °C steps settle to 20 mK in 6-7 min with 30-40 mK overshoot, against about 400 mK with D only on the crystal; an autotune on the crystal gives about 54/0.46/460 and no overshoot). The setpoint is then on the crystal's scale: on a profile that reads 0.3 °C high the holder, and the PT100, sit 0.3 °C low (Crystal, below, shows the offset), and the calibration sequence still judges its tolerance on the PT100. While the crystal has no reading, or reads more than 5 °C from the PT100 (a mode hop), the PT100 plus that offset stands in, at 0.65 × Kp, 0.4 × Ki and the full Kd: the gains its slower response takes. The offset is measured whenever both hold still for 2 minutes; before that the PT100 stands in as it reads. With the crystal in the loop a jump of more than 0.5 °C at once restarts the derivative rather than kick the drive. The PT100 guards t_min/t_max on every source. Nothing checks that the crystal moves with the PT100: on a profile that reads it backwards the loop pushes the temperature on (with D on the crystal, simulated: 29-40 °C swings at 35 °C, 4 min period)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="s-tec-source" style="width:220px;text-align:left"><option value="pt100">PT100</option><option value="pt100_crystal_d">PT100 + crystal for D</option><option value="crystal">Crystal</option></select></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Crystal</div><div class="settings-row-desc">Whether the loop is on the crystal now, or why not, how far the crystal moved per degree of the PT100 on the last move (1.00 for a calibrated crystal), and on Crystal how far its reading sits from the PT100</div></div><div></div><span id="tec-crystal-live" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);max-width:340px;text-align:right">—</span></div>
           </div>
 
           <div class="settings-section-title">PWM</div>
@@ -797,9 +899,9 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
           <div class="settings-section-title">PID</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Kp</div><div class="settings-row-desc">Proportional gain: drive per degree of error on the PT100</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-kp" value="20" step="any" min="0"><span class="settings-unit">%/°C</span></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Ki</div><div class="settings-row-desc">Integral gain: drive added per second per degree of error on the PT100. It stops growing while the drive is at its cap, so a long ramp does not wind it up</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-ki" value="0.2" step="any" min="0"><span class="settings-unit">%/(°C·s)</span></div></div>
-            <div class="settings-row"><div><div class="settings-row-label">Kd</div><div class="settings-row-desc">Derivative gain: drive per °C/s that the temperature moves, on the PT100 or the crystal (Feedback Source). It acts on the temperature, not the error, so a new setpoint does not kick the drive, and it is smoothed over 5 s. On the PT100 about 600 (what the autotune gives); on the crystal about 2000, about four times as much, since the crystal leads the PT100. The crystal's slope multiplies it: keep Kd times the ratio shown under Crystal below about 4500, where the loop starts to ring (2000 copes with a crystal that reads its changes 0.6 to 1.9 times as large as they are). While the crystal is set aside a quarter of Kd acts on the PT100</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-kd" value="0" step="any" min="0"><span class="settings-unit">%·s/°C</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Kp</div><div class="settings-row-desc">Proportional gain: drive per degree of error on the feedback (the crystal on Crystal, the PT100 otherwise)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-kp" value="20" step="any" min="0"><span class="settings-unit">%/°C</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Ki</div><div class="settings-row-desc">Integral gain: drive added per second per degree of error on the feedback. It stops growing while the drive is at its cap, so a long ramp does not wind it up</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-ki" value="0.2" step="any" min="0"><span class="settings-unit">%/(°C·s)</span></div></div>
+            <div class="settings-row"><div><div class="settings-row-label">Kd</div><div class="settings-row-desc">Derivative gain: drive per °C/s that the temperature moves, on the PT100 or the crystal (Feedback Source). It acts on the temperature, not the error, so a new setpoint does not kick the drive, and it is smoothed over 5 s. On the PT100 about 600 (what the autotune gives); on the crystal about 2000, about four times as much, since the crystal leads the PT100. The crystal's slope multiplies it: keep Kd times the ratio shown under Crystal below about 4500, where the loop starts to ring (2000 copes with a crystal that reads its changes 0.6 to 1.9 times as large as they are). While the crystal has no reading (a mode unlocked) a quarter of Kd acts on the PT100. On Crystal the autotune sets Kd with Kp and Ki, and about 500 is what it gives</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-kd" value="0" step="any" min="0"><span class="settings-unit">%·s/°C</span></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Integral Band</div><div class="settings-row-desc">The integral only moves within this distance of the setpoint, or where the temperature has stalled short of it. On the way to a new setpoint it then holds the drive that held the last one, instead of piling up the error of the whole approach and overshooting by it. 0 = it moves everywhere</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="s-tec-iband" value="1" step="0.1" min="0" max="100"><span class="settings-unit">°C</span></div></div>
           </div>
 
@@ -846,6 +948,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
           <div class="settings-section-title">RUN</div>
           <div class="settings-group">
+            <div class="settings-row"><div><div class="settings-row-label">Clear Points At Start</div><div class="settings-row-desc">START deletes the CALIBRATE tab's points first, so the sequence's points are its own; a copy is kept on the Pitaya beside points.json. Off to add to the points there are, say to retake a few that timed out. Either way START zeroes the thickness and opens a run log (only zeroes if one is open)</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><label class="toggle-switch"><input type="checkbox" id="cs-clear-points" checked><span class="toggle-slider"></span></label></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Step Timeout</div><div class="settings-row-desc">How long a point step may take, and a soak beyond its minutes</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="cs-timeout" value="90" step="5" min="5"><span class="settings-unit">min</span></div></div>
             <div class="settings-row"><div><div class="settings-row-label">On Timeout</div><div class="settings-row-desc"><b>Skip</b> goes on to the next step without a point. <b>Take anyway</b> takes one from the last window, marked not settled. <b>Stop</b> ends the sequence with the TEC holding the setpoint</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><select class="settings-input" id="cs-on-timeout" style="width:150px;text-align:left"><option value="skip">Skip</option><option value="take">Take anyway</option><option value="stop">Stop</option></select></div></div>
             <div class="settings-row"><div><div class="settings-row-label">Point Tolerance</div><div class="settings-row-desc">How close the TEMP sensor has to be to the setpoint before a point may be taken, and where a point has to lie to count for its step. Until then the settle detector's automatic points are held back</div></div><div></div><div style="display:flex;align-items:center;gap:6px"><input class="settings-input" type="number" id="cs-tolerance" value="0.5" step="0.1" min="0.05"><span class="settings-unit">°C</span></div></div>
@@ -1003,7 +1106,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 
 <footer>
   <span class="footer-text" id="footer-left">n = 0</span>
-  <span class="footer-text" id="footer-rate" title="Samples a second the instrument actually takes, against the Sample Rate set (Settings → Measurement)"></span>
+  <span class="footer-text" id="footer-rate" title="Samples a second the instrument actually takes, against the Sample Rate set (Settings → System, ADVANCED)"></span>
   <span class="footer-text" id="footer-right">—</span>
 </footer>
 
@@ -1018,9 +1121,14 @@ function ifNull(v, d) { return v == null ? d : v; }
 function deepCopy(o) { return JSON.parse(JSON.stringify(o)); }  // plain data only (chart options)
 
 const DEV_HOSTS = ['localhost', '127.0.0.1', ''];
-const backendHost = DEV_HOSTS.includes(location.hostname) ? 'rp-f0ea58.local' : location.hostname;
-let API_URL = `http://${backendHost}:8000`;
-let WS_URL  = `ws://${backendHost}:8000/ws`;
+const onDevHost = DEV_HOSTS.includes(location.hostname);
+const backendHost = onDevHost ? 'rp-f0ea58.local' : location.hostname;
+// Served by the instrument (port 8000, or 80 for the plain address): talk back to
+// the same host and port, which keeps every call same-origin (the server sends no
+// CORS headers). A page opened from a dev host goes to the instrument on 8000.
+const backendAddr = onDevHost ? `${backendHost}:8000` : location.host;
+let API_URL = `http://${backendAddr}`;
+let WS_URL  = `ws://${backendAddr}/ws`;
 let MAX_PTS_MAIN = 3000;
 let MAX_PTS_MONITOR = 300;
 let MAX_PTS_TEMPS = 3600;  // one hour at the temperature worker's 1 s read interval
@@ -1093,7 +1201,14 @@ let _runPoints = 0;  // measurement points received this run (drives the downloa
 let _runStartFm = null;  // first mass-mode freq of the current run — virgin reference when Virgin Freq is 0
 
 // ---- Tab switching ----
+// The calibration tabs and settings pages (class adv-item) open only with the
+// ADVANCED switch on; with it off they are greyed and say so (setAdvanced).
+function advLocked(el) {
+  return !_showAdvanced && !!el && el.classList.contains('adv-item');
+}
+
 function switchTab(name, el) {
+  if (advLocked(el)) return;
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   el.classList.add('active');
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
@@ -1109,11 +1224,14 @@ function switchTab(name, el) {
 }
 
 function switchSettings(name, el) {
+  if (advLocked(el)) return;
   document.querySelectorAll('.settings-nav-item').forEach(i => i.classList.remove('active'));
   el.classList.add('active');
   document.querySelectorAll('.settings-panel').forEach(p => p.classList.toggle('active', p.id === 'spanel-' + name));
   if (name === 'crystals') initCoeffChartsIfNeeded();
   if (name === 'system') refreshVersion();
+  if (name === 'material' || name === 'meas') refreshMaterials(true);
+  if (name === 'crystals' && matlogOpen()) refreshMaterialLog();
 }
 
 // ---- Chart factory ----
@@ -1167,9 +1285,91 @@ function liveChart(chart) {
   return chart;
 }
 
-function makeChart(id, color) {
+// ---- Deposition-rate units ----
+// A rate runs from ~1e-5 nm/s, the noise of an idle crystal, to a few nm/s, and
+// no one fixed unit reads well over that span (0.00005 nm/s). The rate tiles,
+// the rate charts' headers and their y axes each show pm/s below 1 nm/s and
+// nm/s from there up. They go back to pm/s only below 0.9 nm/s, so a rate
+// sitting at 1 nm/s does not flicker between the two.
+const RATE_PM = { unit: 'pm/s', f: 1e3 };
+const RATE_NM = { unit: 'nm/s', f: 1 };
+function rateUnitFor(nmPerS, current) {
+  return nmPerS >= (current === RATE_NM ? 0.9 : 1) ? RATE_NM : RATE_PM;
+}
+// Fixed-point text, without the "-" of a value that rounds to zero.
+function fixedNoNegZero(x, d) {
+  const s = x.toFixed(d);
+  return Number(s) === 0 ? s.replace('-', '') : s;
+}
+// The decimals that write a tick step exactly: 0.02 -> 2, 0.025 -> 3, 50 -> 0.
+function stepDecimals(step) {
+  if (!(step > 0)) return 0;
+  let d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  while (d < 6 && Math.abs(step * Math.pow(10, d) - Math.round(step * Math.pow(10, d))) > 1e-6) d++;
+  return d;
+}
+// Options of a rate chart: the y axis picks its unit from the range it shows
+// (zoomed or not), writes it as the axis title, and labels its ticks in it.
+// The data stay in nm/s.
+function rateAxisOpts(o) {
+  const y = o.scales.y;
+  y.title = { display: true, text: RATE_PM.unit, color: TC, font: { family: 'DM Mono', size: 9 }, padding: 0 };
+  y.afterDataLimits = function (scale) {
+    // No rate yet (a cleared chart, or a window still filling): the scale
+    // falls back to 0..1, which says nothing about the unit.
+    const pts = scale.chart._pts;
+    if (!pts || !pts[0].some(p => p.y != null)) return;
+    const u = rateUnitFor(Math.max(Math.abs(scale.min), Math.abs(scale.max)), scale.chart._rateUnit);
+    scale.chart._rateUnit = u;
+    scale.options.title.text = u.unit;
+  };
+  y.ticks.callback = function (v, i, ticks) {
+    const u = this.chart._rateUnit || RATE_PM;
+    const step = ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : 0;
+    return fixedNoNegZero(v * u.f, stepDecimals(step * u.f));
+  };
+}
+// A rate tile and its chart header take their unit and decimals from the
+// largest rate of the last 10 s, not from each sample alone, so both hold
+// still while the rate jitters: three significant digits of that largest rate,
+// and no more than three decimals (1 fm/s, finer than the noise of any rate
+// window). 10 s after a deposition stops they are back to the digits of the
+// idle noise.
+const RATE_HOLD_MS = 10000;
+function rateReadout(valueId, unitId, metaId) {
+  return { valueId, unitId, metaId, recent: [], u: RATE_PM };
+}
+const _rateReadouts = {
+  comp:   rateReadout('val-rate',        'val-rate-unit',        'meta-rate'),
+  uncomp: rateReadout('val-rate-uncomp', 'val-rate-uncomp-unit', 'meta-rate-uncomp'),
+};
+// t: the sample's time in ms (sampleTime).
+function showRate(r, v, t) {
+  if (v == null || !isFinite(v)) { setText(r.valueId, '—'); setText(r.metaId, '—'); return; }
+  // |rate| of the last RATE_HOLD_MS, at most 25 a second (the top publish rate).
+  // A clock stepped back would leave the older entries in the future: drop them.
+  const recent = r.recent;
+  while (recent.length && (recent[0].t <= t - RATE_HOLD_MS || recent[recent.length - 1].t > t)) {
+    if (recent[recent.length - 1].t > t) recent.pop(); else recent.shift();
+  }
+  recent.push({ t, a: Math.abs(v) });
+  let peak = 0;
+  for (let i = 0; i < recent.length; i++) if (recent[i].a > peak) peak = recent[i].a;
+  r.u = rateUnitFor(peak, r.u);
+  const mag = peak * r.u.f;
+  const d = mag > 0 ? Math.min(3, Math.max(0, 2 - Math.floor(Math.log10(mag)))) : 3;
+  const s = fixedNoNegZero(v * r.u.f, d);
+  setText(r.valueId, s);
+  setText(r.unitId, r.u.unit);
+  setText(r.metaId, `${s} ${r.u.unit}`);
+}
+
+// tweakOpts(options), when given, adjusts the options before the chart is made.
+function makeChart(id, color, tweakOpts) {
   const ctx = document.getElementById(id); if (!ctx) return null;
-  return liveChart(new Chart(ctx, { type: 'line', data: { datasets: [{ data: [], borderColor: color, borderWidth: 1.5, pointRadius: 0, tension: 0, fill: true, backgroundColor: color + '14' }] }, options: liveOpts() }));
+  const opts = liveOpts();
+  if (tweakOpts) tweakOpts(opts);
+  return liveChart(new Chart(ctx, { type: 'line', data: { datasets: [{ data: [], borderColor: color, borderWidth: 1.5, pointRadius: 0, tension: 0, fill: true, backgroundColor: color + '14' }] }, options: opts }));
 }
 
 function makeDualChart(id, c1, c2) {
@@ -1190,8 +1390,8 @@ function makeDualChart(id, c1, c2) {
 const charts = {
   mainComp:       makeChart('chart-main-comp',        '#2ecc8a'),
   mainUncomp:     makeChart('chart-main-uncomp',      '#4a9eff'),
-  mainRate:       makeChart('chart-main-rate',        '#2ecc8a'),
-  mainRateUncomp: makeChart('chart-main-rate-uncomp', '#4a9eff'),
+  mainRate:       makeChart('chart-main-rate',        '#2ecc8a', rateAxisOpts),
+  mainRateUncomp: makeChart('chart-main-rate-uncomp', '#4a9eff', rateAxisOpts),
   fM:       makeChart('chart-fM',        '#2ecc8a'),
   fT:       makeChart('chart-fT',        '#4a9eff'),
   compA:    makeChart('chart-comp-a',    '#2ecc8a'),
@@ -1358,28 +1558,83 @@ const calibCharts = {
   fT: makeCalibChart('chart-cal-fT-fit', '#4a9eff', 'fT'),
 };
 
+// ---- Drag-to-zoom stays on the chart it started on ----
+// chartjs-plugin-zoom takes the end of a drag from a mouseup on the document,
+// and Chart.js turns that into a position with the event's offsetX/offsetY:
+// offsets from whatever element is under the cursor. A drag that ended over
+// another plot therefore used that plot's offset and zoomed into the wrong
+// span. Capturing the pointer at mousedown sends the moves and the release to
+// the starting canvas (so its rectangle also keeps following the cursor), and
+// the position is clamped to its plot area, so running past an edge zooms to
+// that edge.
+// A drag that starts or ends at the right edge of a live chart zooms to "from
+// here to now": the left end stays where it was put and the right end keeps
+// following new data (setupZoomGroup, trimToWindow). Any other zoom freezes
+// the charts as before. While the button is down the chart is not redrawn, so
+// the data does not scroll away under the rectangle being drawn.
+let _zoomDragCanvas = null;
+let _zoomDragToEdge = false;  // this drag started or ended past, or within 4 px of, the right edge
+function hasDragZoom(chart) {
+  const z = chart && chart.options.plugins && chart.options.plugins.zoom;
+  return !!(z && z.zoom && z.zoom.drag && z.zoom.drag.enabled);
+}
+document.addEventListener('pointerdown', (e) => {
+  const c = e.target;
+  if (e.button !== 0 || !(c instanceof HTMLCanvasElement) || !hasDragZoom(Chart.getChart(c))) return;
+  _zoomDragCanvas = c;
+  _zoomDragToEdge = false;
+  try { c.setPointerCapture(e.pointerId); } catch (err) { /* clamping below still applies */ }
+}, true);
+function clampToZoomDrag(e) {
+  if (!_zoomDragCanvas) return;
+  if (e.type === 'mousemove' && !(e.buttons & 1)) { _zoomDragCanvas = null; return; }  // release was missed
+  const chart = Chart.getChart(_zoomDragCanvas);
+  if (!chart || !chart.chartArea) return;
+  const r = _zoomDragCanvas.getBoundingClientRect(), a = chart.chartArea;
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  if (e.type !== 'mousemove' && x >= a.right - 4) _zoomDragToEdge = true;
+  Object.defineProperty(e, 'offsetX', { value: Math.min(Math.max(x, a.left), a.right) });
+  Object.defineProperty(e, 'offsetY', { value: Math.min(Math.max(y, a.top), a.bottom) });
+}
+// Capture phase on window runs before the plugin's listeners; the bubble-phase
+// mouseup on window runs after its document listener has finished the zoom.
+window.addEventListener('mousedown', clampToZoomDrag, true);
+window.addEventListener('mousemove', clampToZoomDrag, true);
+window.addEventListener('mouseup', clampToZoomDrag, true);
+window.addEventListener('mouseup', () => { _zoomDragCanvas = null; _zoomDragToEdge = false; });
+
 // ---- Synchronized zoom groups (one group per tab) ----
 function setupZoomGroup(chartList) {
   const group = chartList.filter(Boolean);
+  const live = group.length > 0 && group.every(c => c._pts);
   // `syncing` suppresses re-entrant onZoomComplete calls fired by zoomScale()
   // (sync) and resetZoom() — both of which trigger the callback in the plugin.
-  const state = { zoomed: false, syncing: false };
+  // `follow`: the zoom reached the right edge of live charts, which then keep
+  // only their left end and go on drawing new data (see drag-to-zoom above).
+  const state = { zoomed: false, syncing: false, follow: false };
   group.forEach(chart => {
     chart._zoomGroupState = state;
     chart.options.plugins.zoom.zoom.onZoomComplete = ({ chart: c }) => {
       if (state.syncing) return;
       state.zoomed = true;
+      state.follow = live && _zoomDragToEdge;
       const { min, max } = c.scales.x;
       state.syncing = true;
       group.forEach(other => { if (other !== c) other.zoomScale('x', { min, max }, 'none'); });
       state.syncing = false;
+      if (state.follow) group.forEach(other => { delete other.scales.x.options.max; drawLive(other); });
     };
     chart.update('none');
     chart.canvas.addEventListener('dblclick', () => {
       state.zoomed = false;
+      state.follow = false;
       state.syncing = true;
       group.forEach(c => {
         c.resetZoom('none');
+        // Following new data drops the right-hand limit behind the zoom plugin's
+        // back, so it took the zoom's left end for the chart's own limit and the
+        // reset put it back. A live time axis has no limits of its own.
+        if (live) { delete c.scales.x.options.min; delete c.scales.x.options.max; }
         // Trim data that accumulated while frozen, then resume live view
         if (c._maxPts != null) trimToWindow(c, c._maxPts);
         drawLive(c);
@@ -1407,6 +1662,7 @@ const MODE_SWEEP_STEP   = 100;     // Hz
 
 function setSweepBtnState(running) {
   _sweepRunning = running;
+  updateAutoSetBtns();
   ['btn-sweep-fm', 'btn-sweep-ft'].forEach(id => {
     const b = document.getElementById(id);
     if (b) b.disabled = running;
@@ -1457,6 +1713,152 @@ async function runModeSweep(osc) {
   const settle = parseFloat(document.getElementById('sweep-settle').value) || 0.05;
   showToast(`Sweeping ${osc === 1 ? 'fM' : 'fT'} — ${fmtHz(MODE_SWEEP_WINDOW)} around ${(centre/1e6).toFixed(4)} MHz`);
   await startSweep(osc, centre, MODE_SWEEP_WINDOW, MODE_SWEEP_STEP, settle);
+}
+
+// ---- AUTO-CONFIG (domain/autoset.py on the Pitaya) ----
+// The worker runs it as a sweep: the state reads SWEEPING, every point arrives
+// as a sweep point, ABORT stops it, and each stage that starts a new sweep says
+// so (new_trace) so the plot shows one sweep at a time. It ends in a lock.
+const AUTOSET_STAGES = { mass: 'fM SEARCH', mass_fine: 'fM CLOSE-UP', mass_lock: 'fM LOCK',
+                         prenull: 'PRE-NULL', temp: 'fT SEARCH', temp_fine: 'fT CLOSE-UP', null: 'NULL',
+                         null_scan: 'MODE SCAN', null_fine: 'fT CLOSE-UP' };
+let _autosetRunning = false;
+let _autosetLockPending = false; // the lock attempt a run ends in has not finished yet
+let _refNullRunning = false;   // the run in progress is a NULL REFERENCE (Settings), not an AUTO-CONFIG
+let _lastState = 'IDLE';       // newest StateEvent state, for buttons redrawn outside onStateChange
+
+// NULL REFERENCE (Settings → System → Capacitor adjust): AUTO-CONFIG's null on its
+// own, at the temperature mode the instrument already locks to. The worker runs
+// it like an AUTO-CONFIG, so progress shows on the Analysis tab, and it locks again
+// on the same start frequencies however it ends.
+async function startRefNull() {
+  if (_isRunning) { showToast('Stop the log before NULL REFERENCE', true); return; }
+  if (!confirm('NULL REFERENCE sets the reference weight at the temperature mode the instrument locks to '
+             + '(the start frequency in Crystal Settings), without searching for the modes, '
+             + 'then locks again on the same frequencies.\n\n'
+             + 'The lock drops for about 15 s. The crystal profile is not changed.')) return;
+  try {
+    const r = await postOrThrow(`${API_URL}/autoset/null`);
+    const d = await r.json().catch(() => ({}));
+    _autosetRunning = _refNullRunning = true;
+    updateRefNullBtn(_lastState);
+    setAutoSetStatus('NULLING', d.freq_temp != null ? `at the temperature mode near ${(d.freq_temp / 1e6).toFixed(6)} MHz` : '');
+    setSweepBtnState(true);
+    showToast('Nulling the reference — progress on the Analysis tab');
+  } catch (e) {
+    showToast(`NULL REFERENCE refused — ${e.message || e}`, true);
+  }
+}
+
+function updateRefNullBtn(state) {
+  const b = document.getElementById('btn-ref-null');
+  if (!b) return;
+  b.textContent = _refNullRunning ? 'NULLING…' : 'NULL REFERENCE';
+  b.disabled = _autosetRunning || state !== 'IDLE';
+}
+
+async function startAutoSet() {
+  if (_isRunning) { showToast('Stop the log before AUTO-CONFIG', true); return; }
+  if (!confirm('AUTO-CONFIG finds the mass mode (sweeping up from 5 MHz) and the temperature mode, '
+             + 'nulls the reference arm at the temperature mode and locks on both.\n\n'
+             + 'The current lock is dropped, and the frequencies found are saved into the active crystal. '
+             + 'It takes about a minute; ABORT stops it.')) return;
+  try {
+    const r = await postOrThrow(`${API_URL}/autoset/start`);
+    const d = await r.json().catch(() => ({}));
+    _autosetRunning = true;
+    setAutoSetStatus('STARTING', d.ratio != null ? `temperature mode looked for at fM × ${Number(d.ratio).toFixed(5)}` : '');
+    setSweepBtnState(true);
+  } catch (e) {
+    showToast(`AUTO-CONFIG refused — ${e.message || e}`, true);
+  }
+}
+
+function setAutoSetStatus(label, title) {
+  _autosetStage = label;
+  updateAutoSetBtns();
+  const el = document.getElementById('val-autoset');
+  if (!el) return;
+  el.textContent = label;
+  el.title = title || '';
+}
+
+// The AUTO-CONFIG buttons sit on the Main and Monitor tabs, away from the
+// Analysis tab's progress tile, so while one runs they say what it is doing and
+// stop it when pressed (as RUN SWEEP turns into ABORT).
+let _autosetStage = '';
+function updateAutoSetBtns() {
+  document.querySelectorAll('.btn-autoset').forEach(b => {
+    if (_autosetRunning) {
+      b.className = 'btn btn-red btn-autoset';
+      b.textContent = `ABORT · ${_autosetStage || 'AUTO-CONFIG'}`;
+      b.disabled = false;
+    } else {
+      b.className = 'btn btn-blue btn-autoset';
+      b.textContent = 'AUTO-CONFIG';
+      b.disabled = _sweepRunning || _lastState !== 'IDLE';
+    }
+  });
+}
+
+function autoSetClick() {
+  if (_autosetRunning) abortSweep();   // AUTO-CONFIG runs as a sweep; the same abort stops it
+  else startAutoSet();
+}
+
+function onAutoSetProgress(ev) {
+  _autosetRunning = true;
+  if (ev.stage === 'null_scan' || ev.stage === 'null_fine') _refNullRunning = true;
+  updateRefNullBtn(_lastState);
+  // The run drops the lock on purpose, and the worker reports no lock status
+  // while it runs: forget the lock from before it, or the first status after
+  // it would read as a lock lost (see checkLockLost).
+  _prevLockMass = _prevLockTemp = false;
+  setAutoSetStatus(AUTOSET_STAGES[ev.stage] || String(ev.stage).toUpperCase(), ev.message);
+  if (ev.new_trace) {
+    // The lock-point markers follow the oscillator being swept.
+    const sel = document.getElementById('sweep-osc');
+    if (sel) sel.value = String(ev.oscillator_idx);
+    clearSweep();
+    _sweepTotal = ev.points || 0;
+    setSweepBtnState(true);
+  }
+  document.getElementById('val-sweep-status').textContent = 'AUTO-CONFIG';
+}
+
+function onAutoSetResult(ev) {
+  _autosetRunning = false;
+  _refNullRunning = false;
+  // A successful AUTO-CONFIG, and every NULL REFERENCE, ends in a lock attempt.
+  _autosetLockPending = !!ev.ok || ev.kind === 'null';
+  updateRefNullBtn(_lastState);
+  if (ev.kind === 'null') {
+    // Whatever happened, the worker locks again on the same start frequencies.
+    if (ev.ok) {
+      setAutoSetStatus('NULLED', ev.message);
+      showToast(`Reference nulled: ${ev.message}`, false, !!ev.ref_gain_limited);
+      if (ev.ref_gain != null) setRefGainField(ev.ref_gain);
+    } else {
+      setAutoSetStatus(ev.message === 'aborted' ? 'ABORTED' : 'FAILED', ev.message);
+      showToast(`NULL REFERENCE ${ev.message === 'aborted' ? 'aborted' : 'failed — ' + ev.message}; `
+              + 'locking again on the same frequencies', ev.message !== 'aborted', ev.message === 'aborted');
+    }
+    console.log('NULL REFERENCE result', ev);
+    return;
+  }
+  if (ev.ok) {
+    setAutoSetStatus('DONE', ev.message);
+    showToast(`AUTO-CONFIG: ${ev.message}`, false, !!ev.ref_gain_limited);
+    if (ev.ref_gain != null) setRefGainField(ev.ref_gain);
+  } else if (ev.message === 'aborted') {
+    setAutoSetStatus('ABORTED', '');
+    showToast('AUTO-CONFIG aborted — the loops are open: GET LOCK, or run it again', false, true);
+  } else {
+    setAutoSetStatus('FAILED', ev.message);
+    showToast(`AUTO-CONFIG failed — ${ev.message}`, true);
+  }
+  console.log('AUTO-CONFIG result', ev);
+  sendNotif('QCM — Auto-config', ev.ok ? ev.message : `Failed: ${ev.message}`, 'sweepComplete');
 }
 
 // The server lays a centred sweep out symmetrically on the step grid, so the
@@ -1521,11 +1923,14 @@ function onSweepPoint(e) {
   _dirtyCharts.add(sweepCharts.phase);
 
   const n = sweepCharts.amp.data.labels.length;
-  const pct = _sweepTotal > 0 ? Math.round(100 * n / _sweepTotal) : 0;
   setText('val-sweep-n', n);
   document.getElementById('meta-sweep-amp').textContent   = fmt(e.amplitude, 4);
   document.getElementById('meta-sweep-phase').textContent = fmt(unwrapped, 4);
-  document.getElementById('val-sweep-status').textContent = `${pct}%`;
+  // An AUTO-CONFIG search can stop early, so it says what it is doing instead.
+  if (!_autosetRunning) {
+    const pct = _sweepTotal > 0 ? Math.min(100, Math.round(100 * n / _sweepTotal)) : 0;
+    document.getElementById('val-sweep-status').textContent = `${pct}%`;
+  }
 
   updateSweepLockPoints();
 }
@@ -1662,7 +2067,8 @@ function onSweepComplete(ev) {
   _sweepName = (ev && ev.name) || null;
   const btn = document.getElementById('btn-sweep-csv');
   if (btn) btn.disabled = !_sweepName;
-  sendNotif('QCM — Sweep Complete', 'Frequency sweep finished', 'sweepComplete');
+  // An AUTO-CONFIG announces its own end, with what it found.
+  if (!_autosetRunning) sendNotif('QCM — Sweep Complete', 'Frequency sweep finished', 'sweepComplete');
 }
 
 // Download the sweep the Pitaya logged to disk — the same relationship the run
@@ -1717,14 +2123,37 @@ setInterval(() => {
   if (document.hidden) return;  // skip repaints in background tabs; data still accumulates
   for (const c of _dirtyCharts) {
     if (!chartOnVisibleTab(c)) continue;
+    if (c.canvas === _zoomDragCanvas) continue;  // held still under a drag-to-zoom
     drawLive(c);
     _dirtyCharts.delete(c);
   }
 }, CHART_REDRAW_MS);
 
-// A sample's time in ms for the live charts' x axis: the Pitaya's timestamp,
-// or now when the event carries none.
-function sampleTime(e) { return e.timestamp ? e.timestamp * 1000 : Date.now(); }
+// A sample's time in ms for the live charts' x axis: the Pitaya's timestamp
+// moved onto this PC's clock, or now when the event carries none.
+// The Pitaya has no battery-backed clock and the lab network no time server, so
+// every boot restarts its clock from the time fake-hwclock saved (20 Nov 08:19
+// UTC, at each boot on 24 Nov). Its raw timestamps jumped back at a restart and
+// the new samples were drawn left of the old ones: lines doubling back across
+// the old data and fills folded into wedges. The offset added to them is fixed
+// while the Pitaya's clock runs on, so the spacing of the samples stays its
+// own, and is taken anew when that clock jumps: back by more than a few seconds
+// (the workers' events interleave slightly out of order) or forward by more
+// than a minute (no samples for that long, or its clock being set).
+const TS_JUMP_BACK_MS = 5000, TS_JUMP_FWD_MS = 60000;
+let _tsOffset = null;  // ms from the Pitaya's clock to this PC's
+let _tsLast = null;    // latest Pitaya timestamp seen (ms)
+function sampleTime(e) {
+  if (!e.timestamp) return Date.now();
+  const ts = e.timestamp * 1000;
+  if (_tsOffset === null || ts < _tsLast - TS_JUMP_BACK_MS || ts > _tsLast + TS_JUMP_FWD_MS) {
+    _tsOffset = Date.now() - ts;
+    _tsLast = ts;
+  } else if (ts > _tsLast) {
+    _tsLast = ts;
+  }
+  return ts + _tsOffset;
+}
 
 // Draw a live chart from its own points (liveChart). Each dataset gets a fresh
 // copy: assigning `data` is the one way in that works whether or not Chart.js
@@ -1753,12 +2182,23 @@ function push(chart, value, dsIdx = 0, max = MAX_PTS_MAIN, x = Date.now()) {
 // Drop a chart's oldest points beyond `max`, however many there are. Dropping
 // just one per new point, as push() used to, left a lowered window with no
 // effect: the chart stayed at its old length for good. A zoomed chart is frozen
-// and keeps everything; it is trimmed when the zoom is reset.
+// and keeps everything; it is trimmed when the zoom is reset. One following new
+// data (zoomed to the right edge) keeps drawing and keeps every point from its
+// left end on, besides the window's worth that a reset will show.
 function trimToWindow(chart, max) {
   if (!chart) return;
   chart._maxPts = max;
-  if (chart._zoomGroupState && chart._zoomGroupState.zoomed) return;
-  chart._pts.forEach(p => { if (p.length > max) p.splice(0, p.length - max); });
+  const zs = chart._zoomGroupState;
+  if (zs && zs.zoomed && !zs.follow) return;
+  chart._pts.forEach(p => {
+    let k = p.length - max;  // points beyond the window
+    if (zs && zs.follow) {   // ... of which only those before the zoom's left end go
+      let j = 0;
+      while (j < k && p[j].x < chart.scales.x.min) j++;
+      k = j;
+    }
+    if (k > 0) p.splice(0, k);
+  });
   _dirtyCharts.add(chart);
 }
 
@@ -1816,6 +2256,9 @@ function updateCalLockStatus() {
 }
 
 function checkLockLost(newMass, newTemp) {
+  // AUTO-CONFIG and NULL REFERENCE drop the lock on purpose (see onAutoSetProgress),
+  // and the flags flicker through the lock attempt they end in.
+  if (_autosetRunning || _autosetLockPending) { _prevLockMass = newMass; _prevLockTemp = newTemp; return; }
   if (_prevLockMass === true && newMass === false) {
     sendNotif('QCM — Lock Lost', 'Mass mode PLL has lost lock', 'lockLost');
   }
@@ -1913,12 +2356,18 @@ function applyTelemetry(e, t) {
 
 // Raw readings pushed while no run is in progress. Deliberately does not touch
 // the sample counter or the compensated tiles: nothing here is part of a run.
+// The compensated temperature on show, solved live (not held): what a ZERO
+// carries over. null while there is none.
+let _shownTemp = null;
+
 function onTelemetry(e) {
+  _shownTemp = null;
   applyTelemetry(e, sampleTime(e));
 }
 
 function onMeasurement(e) {
   const t = sampleTime(e);
+  _shownTemp = e.calculated_temp != null && !e.temp_held && e.lock_temp ? e.calculated_temp : null;
 
   applyTelemetry(e, t);
   setCompensatedView(e.compensated !== false);
@@ -1933,8 +2382,8 @@ function onMeasurement(e) {
   setTempHeld(!!e.temp_held);
   setText('val-uncomp',  fmt(e.uncompensated_thickness, 4));
   // Rates are null while the rate window fills at the start of a run.
-  setText('val-rate',        fmt(e.calculated_rate, 4));
-  setText('val-rate-uncomp', fmt(e.uncompensated_rate, 4));
+  showRate(_rateReadouts.comp,   e.calculated_rate,    t);
+  showRate(_rateReadouts.uncomp, e.uncompensated_rate, t);
   setText('val-comp-fM', fmt(e.compensated_freq, 2));
   setText('val-comp-a',  fmt(e.calculated_thickness, 4));
   setText('val-uncomp-a',fmt(e.uncompensated_thickness, 4));
@@ -1949,8 +2398,6 @@ function onMeasurement(e) {
 
   setMeta('meta-comp',        e.calculated_thickness,    'nm');
   setMeta('meta-uncomp',      e.uncompensated_thickness, 'nm');
-  setMeta('meta-rate',        e.calculated_rate,         'nm/s');
-  setMeta('meta-rate-uncomp', e.uncompensated_rate,      'nm/s');
   setMeta('meta-comp-a', e.calculated_thickness,  'nm');
   setMeta('meta-temp-a', e.calculated_temp,  '°C');
 
@@ -2089,6 +2536,37 @@ function setWsStatus(s) {
   document.getElementById('ws-dot').className = 'ws-dot ' + s;
   document.getElementById('ws-label').textContent = 'WEBSOCKET';
 }
+// The Pitaya's clock, set from this PC's (POST /clock/sync; see
+// domain/system_clock.py): with no battery-backed clock and no time server it
+// comes up at whatever time it last saved. Sent at every (re)connect and every
+// 10 minutes while connected, which also catches a step the server refused at
+// the time (a run log open, the TEC loop on, a calibration sequence running).
+// The server logs a step itself; a refusal is logged here, once per reason.
+const CLOCK_SYNC_MS = 10 * 60 * 1000;
+let _clockSyncNote = '';
+function fmtSpan(s) {
+  s = Math.abs(s);
+  if (s >= 86400) return (s / 86400).toFixed(1) + ' d';
+  if (s >= 3600) return (s / 3600).toFixed(1) + ' h';
+  if (s >= 60) return (s / 60).toFixed(0) + ' min';
+  return s.toFixed(0) + ' s';
+}
+async function syncPitayaClock() {
+  try {
+    const r = await fetch(`${API_URL}/clock/sync`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ time: Date.now() / 1000 }) });
+    if (!r.ok) return;
+    const res = await r.json();
+    const note = !res.stepped && res.reason
+      ? `Pitaya clock ${fmtSpan(res.offset_s)} ${res.offset_s > 0 ? 'behind' : 'ahead of'} this PC, not set: ${res.reason}`
+      : '';
+    if (note && note !== _clockSyncNote) onLogEvent({ level: 'WARN', message: '[CLOCK] ' + note, timestamp: Date.now() / 1000 });
+    _clockSyncNote = note;
+  } catch (e) { /* backend down: the next connect tries again */ }
+}
+setInterval(() => { if (ws && ws.readyState === WebSocket.OPEN) syncPitayaClock(); }, CLOCK_SYNC_MS);
+
 let _wsOpenedAt = 0;
 let _wsNotifyTimer = null;     // pending "connection lost" alert (debounced)
 let _wsLostNotified = false;   // whether the lost-alert actually fired this outage
@@ -2098,6 +2576,7 @@ function connect() {
   ws.onopen  = () => {
     setWsStatus('connected'); _prevWsConnected = true; _wsOpenedAt = Date.now();
     refreshVersion();  // a restart or reboot can come back running different code
+    syncPitayaClock(); // a reboot brings the Pitaya's clock back at its last saved time
     // Reconnected: cancel the pending alert; if we already alerted, say it's back.
     if (_wsNotifyTimer) { clearTimeout(_wsNotifyTimer); _wsNotifyTimer = null; }
     if (_wsLostNotified) { showToast('Backend reconnected'); _wsLostNotified = false; }
@@ -2132,8 +2611,11 @@ function connect() {
       if (ev.type === 'TelemetryEvent')     onTelemetry(ev);
       if (ev.type === 'StateEvent')         onStateChange(ev.state, !!ev.measuring);
       if (ev.type === 'ZeroEvent')          onZero(ev);
+      if (ev.type === 'DepositEvent')       onDeposit(ev);
       if (ev.type === 'SweepPointEvent')    onSweepPoint(ev);
       if (ev.type === 'SweepCompleteEvent') onSweepComplete(ev);
+      if (ev.type === 'AutoSetProgressEvent') onAutoSetProgress(ev);
+      if (ev.type === 'AutoSetResultEvent') onAutoSetResult(ev);
       if (ev.type === 'CapAdjustEvent')     onCapAdjust(ev);
       if (ev.type === 'OpcStatusEvent')     onOpcStatus(ev);
       if (ev.type === 'TemperatureEvent')   onTemperature(ev);
@@ -2668,6 +3150,7 @@ async function refreshCrystalList(select = null) {
       ? names.map(n => `<option value="${n}"${n === chosen ? ' selected' : ''}>${n === _activeCrystal ? '● ' : ''}${n}</option>`).join('')
       : '<option value="">— no profiles —</option>';
     setText('s-crystal-active', _activeCrystal || 'none');
+    syncMirrors();
   } catch(e) { /* crystals endpoint may not be available on a test server */ }
 }
 
@@ -2676,6 +3159,7 @@ async function refreshCrystalList(select = null) {
 async function onCrystalSelect(name) {
   if (!name) return;
   await loadCrystalForm(name);
+  if (matlogOpen()) refreshMaterialLog();
   showToast(`Loaded "${name}" — ACTIVATE to apply it`);
 }
 
@@ -2685,11 +3169,21 @@ async function activateSelectedCrystal() {
   try {
     const r = await fetch(`${API_URL}/crystals/${encodeURIComponent(name)}/activate`, { method: 'POST' });
     if (!r.ok) { showToast('Activate failed', true); return; }
-    await loadCrystalForm(name);
-    await refreshCrystalList(name);
-    snapshotBaseline();   // the form now matches what the instrument is using
+    await crystalActivated(name);
     showToast(`Crystal "${name}" is now active`);
   } catch(e) { showToast('Activate failed', true); }
+}
+
+// After a crystal was activated (Settings or the MAIN tab): its profile fills
+// the crystal form, which is then the clean baseline for the crystal fields.
+// Pending edits anywhere else stay pending; a full snapshot used to mark them
+// as applied without sending them.
+async function crystalActivated(name) {
+  await loadCrystalForm(name);
+  await refreshCrystalList(name);
+  await refreshMaterials(true);   // its quartz scales the Z-ratio
+  for (const id of CRYSTAL_SETTING_IDS) _baseline[id] = fieldValue(id);
+  updateDirtyState();
 }
 
 async function deleteSelectedCrystal() {
@@ -2772,8 +3266,6 @@ async function loadInitialSettings() {
         document.getElementById('s-tstart-source').value = s.measurement.t_start_source;
         updateTStartLive();
       }
-      if (s.measurement.mat_dens != null)     document.getElementById('s-mat-dens').value   = s.measurement.mat_dens;
-      if (s.measurement.z_ratio != null)      document.getElementById('s-mat-zratio').value = s.measurement.z_ratio;
       if (s.measurement.target_thickness != null) document.getElementById('s-target-thickness').value = s.measurement.target_thickness;
       if (s.measurement.rate_window != null)      document.getElementById('s-rate-window').value = s.measurement.rate_window;
     }
@@ -2813,6 +3305,7 @@ async function loadInitialSettings() {
       if (cc.tempco_ppm != null) { document.getElementById('s-clock-tempco').value = cc.tempco_ppm; _clockTempco = cc.tempco_ppm; }
       if (cc.lag_s != null) { document.getElementById('s-clock-lag').value = +(cc.lag_s / 60).toFixed(2); _clockLag = cc.lag_s; }
     }
+    if (s.ref_gain != null) setRefGainField(s.ref_gain);
   } catch(e) { /* backend not yet reachable */ }
 
   let crystalLoaded = false;
@@ -2862,6 +3355,11 @@ async function loadInitialSettings() {
   } catch(e) { /* older backend without the target endpoint */ }
   updateTargetStatus();
   await loadTecSettings();
+  await refreshMaterials(false);   // after the crystal: its quartz scales the Z-ratio
+  try {   // what RESTORE DEFAULTS would put back, for the dots (markNonDefaults)
+    const d = await fetch(`${API_URL}/settings/defaults`).then(r => r.json());
+    _defaults = d.settings || null;
+  } catch(e) { /* older backend */ }
   snapshotBaseline();   // everything just loaded is the clean baseline
 }
 loadInitialSettings();
@@ -3026,8 +3524,12 @@ function onStateChange(state, measuring) {
   // GET LOCK button: pulse with "LOCKING…" text while locking
   setLockBtnState(state === 'LOCKING');
 
+  _lastState = state;
+  if (_autosetLockPending && state !== 'LOCKING' && state !== 'SWEEPING') _autosetLockPending = false;
   updateStartStopBtns(state);
   updateCapAdjustBtn(state);
+  updateRefNullBtn(state);
+  updateAutoSetBtns();
 
   // Run lifecycle. A run spans re-locks, which move RUNNING -> LOCKING -> RUNNING,
   // so it must NOT be treated as a stop+start. The counter is reset only on a
@@ -3106,6 +3608,18 @@ function showSampleRate(achieved) {
 function onStartFreqAutoUpdated(ev) {
   const mass = document.getElementById('s-crystal-freq-mass');
   const temp = document.getElementById('s-crystal-freq-temp');
+  if (ev.source === 'autoset') {
+    // AUTO-CONFIG has already saved these into the active crystal on the Pitaya,
+    // so the baseline moves with the fields: APPLY has nothing left to write.
+    // It was asked for, so it wins over half-typed edits to the two fields.
+    mass.value = ev.freq_mass;
+    temp.value = ev.freq_temp;
+    _baseline['s-crystal-freq-mass'] = mass.value;
+    _baseline['s-crystal-freq-temp'] = temp.value;
+    updateDirtyState();
+    updateAimHint();
+    return;
+  }
   if (ev.source === 'tracking') {
     // The periodic follow lands throughout a run, so it stays silent and does
     // not count as an edit: it moves the baseline with the fields, leaving APPLY
@@ -3176,20 +3690,24 @@ async function sendCommand(action) {
     if (isNaN(t)) { showToast('Set a valid ambient temperature in Settings.', true); return; }
     // T start from a thermometer is read by the Pitaya as the reference is
     // taken; warn here when it is going to fall back to the typed-in value.
+    // While a compensated temperature is showing the ZERO most likely carries
+    // it over instead (not after a GET LOCK); the toast on the ZeroEvent says
+    // which it was.
     const src = fieldValue('s-tstart-source') || 'manual';
-    if (src !== 'manual' && tStartReading(src) == null) {
+    if (src !== 'manual' && tStartReading(src) == null && _shownTemp == null) {
       const opt = document.querySelector(`#s-tstart-source option[value="${src}"]`);
       showToast(`${opt ? opt.textContent : src} has no current reading — T start is the typed-in ${t} °C`, false, true);
     }
     if (_measMode !== 'uncompensated' && !lockTemp) {
       showToast('The temp mode is not locked: this reference is uncompensated until the next ZERO', false, true);
     }
-    // Film material parameters from the Measurement settings
-    const dens = parseFloat(fieldValue('s-mat-dens'));
-    const zr   = parseFloat(fieldValue('s-mat-zratio'));
+    // The film material and Z-match from the Material tab, as with the
+    // temperature fields: what the form shows is what this reference takes.
+    const material = fieldValue('s-material');
+    const zmatch = fieldValue('s-zmatch');
     url = `${API_URL}/measurement/zero?ambient_temp=${t}&t_start_source=${encodeURIComponent(src)}`
-        + (isNaN(dens) ? '' : `&mat_dens=${dens}`)
-        + (isNaN(zr)   ? '' : `&z_ratio=${zr}`);
+        + (material ? `&material=${encodeURIComponent(material)}` : '')
+        + (material && zmatch ? `&zmatch=${zmatch}` : '');
   } else if (action === 'stop') {
     url = `${API_URL}/measurement/stop`;
   } else if (action === 'lock') {
@@ -3209,6 +3727,10 @@ async function sendCommand(action) {
     return;
   }
   try { await fetch(url, { method: 'POST' }); } catch(e) { console.error('Command failed:', e); }
+  if (action === 'zero') {
+    // The ZERO took the form's material: the Pitaya now has it selected.
+    await refreshMaterials(false);
+  }
 }
 
 // POST that treats an HTTP error as a failure. fetch() only rejects on network
@@ -3382,6 +3904,22 @@ function updateClockLive(e) {
     + (_clockTempco ? `${sign(ppm)}${ppm.toFixed(3)} ppm = ${sign(hz)}${hz.toFixed(2)} Hz on fM` : 'correction off');
 }
 
+// Reference weight (Settings → System → Capacitor adjust). Only sent when it
+// changed; AUTO-CONFIG sets it on the Pitaya and moves the field's baseline with it.
+async function applyRefGain() {
+  if (!isDirty(['s-ref-gain'])) return;
+  const g = parseFloat(fieldValue('s-ref-gain'));
+  if (!isFinite(g)) throw new Error('Reference weight must be a number');
+  await postOrThrow(`${API_URL}/settings/ref_gain?gain=${g}`);
+}
+
+function setRefGainField(v) {
+  const el = document.getElementById('s-ref-gain');
+  if (!el || v == null) return;
+  el.value = +Number(v).toFixed(6);
+  if (_baselineReady) { _baseline['s-ref-gain'] = el.value; updateDirtyState(); }
+}
+
 async function applyStorageReclaim() {
   const prune = document.getElementById('s-prune-runs').value === '1';
   const trim  = document.getElementById('s-trim-run').value === '1';
@@ -3390,14 +3928,13 @@ async function applyStorageReclaim() {
 
 async function applyMeasurementParams() {
   const t    = parseFloat(document.getElementById('s-amb-temp').value);
-  const dens = parseFloat(document.getElementById('s-mat-dens').value);
-  const zr   = parseFloat(document.getElementById('s-mat-zratio').value);
-  if ([t, dens, zr].some(isNaN)) throw new Error('Ambient temp, density and Z-ratio must be numbers');
+  if (isNaN(t)) throw new Error('Ambient temperature must be a number');
   const rateWindow = parseFloat(document.getElementById('s-rate-window').value);
   if (!(rateWindow >= 0.1 && rateWindow <= 300)) throw new Error('Rate window must be 0.1 to 300 s');
   const target = parseFloat(document.getElementById('s-target-thickness').value);
   const src = fieldValue('s-tstart-source') || 'manual';
-  await postOrThrow(`${API_URL}/settings/measurement_params?ambient_temp=${t}&mat_dens=${dens}&z_ratio=${zr}`
+  // The film values come from the Material tab (applyMaterial).
+  await postOrThrow(`${API_URL}/settings/measurement_params?ambient_temp=${t}`
             + `&t_start_source=${encodeURIComponent(src)}`
             + (isNaN(target) ? '' : `&target_thickness=${target}`));
   updateTargetStatus();
@@ -3406,6 +3943,344 @@ async function applyMeasurementParams() {
   await postOrThrow(`${API_URL}/settings/measurement_mode?mode=${mode}`);
   _measMode = mode;
   if (!_isRunning) setCompensatedView(mode !== 'uncompensated');
+}
+
+// ---- Film material (Settings → Material) ----
+// The library and the selection live on the Pitaya (GET /materials). The
+// selection goes through APPLY like the other settings; your own materials and
+// the material log are saved by their own buttons.
+let _matState = null;   // the last GET /materials (or a POST that returns the same)
+
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function findMaterial(name) {
+  const list = (_matState && _matState.materials) || [];
+  for (const m of list) if (m.name === name) return m;
+  return null;
+}
+
+// What a table Z-ratio is multiplied by on a crystal, and which quartz that is.
+function quartzNote(scale) {
+  if (scale == null) return 'unscaled: the crystal\'s Mass Sensitivity gives no quartz impedance';
+  const cut = Math.abs(scale - 1) < 0.03 ? 'AT-cut quartz'
+            : Math.abs(scale - 1.084) < 0.03 ? 'SC-cut quartz'
+            : 'check the crystal\'s Mass Sensitivity';
+  return `×${scale.toFixed(3)}, ${cut}`;
+}
+
+function materialOptionsHtml(list, selected, withManual) {
+  let html = '';
+  if (withManual) {
+    const f = _matState ? _matState.in_force : null;
+    html += `<option value="">Set by hand: ${f ? `${f.mat_dens} kg/m³, z ${f.z_ratio}` : '—'}</option>`;
+  }
+  return html + list.map(m =>
+    `<option value="${escHtml(m.name)}"${m.name === selected ? ' selected' : ''}>`
+    + `${escHtml(m.name)}${m.label ? ' — ' + escHtml(m.label) : ''}</option>`).join('');
+}
+
+// Re-read the library. keepForm: leave the operator's pending choice in the
+// selects alone (only the options and the read-outs change); otherwise they
+// show what the Pitaya has selected, and that becomes their clean baseline.
+async function refreshMaterials(keepForm) {
+  try {
+    _matState = await fetch(`${API_URL}/materials`).then(r => r.json());
+  } catch(e) { return; }   // older backend without the library
+  renderMaterials(keepForm);
+}
+
+function renderMaterials(keepForm) {
+  if (!_matState) return;
+  const sel = document.getElementById('s-material');
+  const zm  = document.getElementById('s-zmatch');
+  const list = _matState.materials || [];
+  const want = keepForm ? sel.value : _matState.selected;
+  const manual = !_matState.selected || want === '';
+  sel.innerHTML = materialOptionsHtml(list, want, manual);
+  sel.value = want;
+  if (sel.value !== want) sel.value = _matState.selected || '';
+  if (!keepForm) {
+    zm.value = _matState.zmatch || 'table';
+    if (_baselineReady) {
+      _baseline['s-material'] = sel.value;
+      _baseline['s-zmatch'] = zm.value;
+      updateDirtyState();
+    }
+  }
+  const add = document.getElementById('matlog-add-material');
+  if (add) {
+    const prev = add.value || _matState.selected;
+    add.innerHTML = materialOptionsHtml(list, prev, false);
+    if (prev) add.value = prev;
+  }
+  renderMaterialList();
+  updateMaterialInfo();
+}
+
+function updateMaterialInfo() {
+  if (!_matState) return;
+  const name = fieldValue('s-material');
+  const zmatch = fieldValue('s-zmatch') || 'table';
+  const m = findMaterial(name);
+  const q = _matState.quartz || {};
+  const f = _matState.in_force || {};
+  const on = q.crystal ? ` on ${q.crystal}` : ' (no active crystal: the default profile)';
+  if (m) {
+    setText('mat-density', `${m.density} kg/m³`);
+    setText('mat-ztable', m.z_ratio.toFixed(3));
+    setText('mat-zcrystal', zmatch === 'off' ? '1 (Z-match off)'
+      : `${(m.z_ratio * (q.scale || 1)).toFixed(3)}${on} (${quartzNote(q.scale)})`);
+  } else {
+    setText('mat-density', `${f.mat_dens} kg/m³ (set by hand)`);
+    setText('mat-ztable', '—');
+    setText('mat-zcrystal', `${f.z_ratio} (set by hand, used as it stands)`);
+  }
+  const pending = (name || '') !== (_matState.selected || '') || zmatch !== _matState.zmatch;
+  const inForce = `${_matState.selected || 'set by hand'}: ${f.mat_dens} kg/m³, z ${f.z_ratio}`
+    + (pending ? ' · APPLY (or ZERO) to change' : '');
+  setText('mat-inforce', inForce);
+  setText('meas-mat-inforce', inForce);
+  syncMirrors();
+}
+
+// APPLY: only when the selection changed. It applies to the next reference.
+async function applyMaterial() {
+  if (!isDirty(['s-material', 's-zmatch'])) return;
+  const name = fieldValue('s-material');
+  if (!name) return;   // "set by hand" is kept, not chosen
+  const zmatch = fieldValue('s-zmatch') || 'table';
+  const r = await postOrThrow(`${API_URL}/settings/material?name=${encodeURIComponent(name)}&zmatch=${zmatch}`);
+  _matState = await r.json();
+  renderMaterials(true);
+  if (_measuring) _applyNote = 'Settings applied; the new film values apply from the next ZERO';
+}
+
+function renderMaterialList() {
+  const el = document.getElementById('mat-list');
+  if (!el || !_matState) return;
+  const list = _matState.materials || [];
+  if (!list.length) { el.innerHTML = '<div class="cs-empty">The list is empty: add a material below</div>'; return; }
+  el.innerHTML = list.map(m => {
+    const n = escHtml(m.name);
+    const inUse = _matState.selected && m.name.toLowerCase() === _matState.selected.toLowerCase();
+    return `<div class="cs-row"><span class="mat-name">${n}</span><span class="mat-label">${escHtml(m.label || '')}</span>`
+      + `<span class="mat-num">${m.density} kg/m³</span><span class="mat-num">z ${m.z_ratio}</span>`
+      + `<span class="cs-note">${inUse ? 'in use' : ''}</span>`
+      + `<button class="cs-btn" title="${inUse ? 'In use: select another material first' : 'Remove ' + n + ' from the list'}" data-mat="${n}" onclick="deleteMaterial(this.dataset.mat)"${inUse ? ' disabled' : ''}>×</button></div>`;
+  }).join('');
+}
+
+async function saveMaterial() {
+  const name = (fieldValue('mat-new-name') || '').trim();
+  const density = parseFloat(fieldValue('mat-new-density'));
+  const z = parseFloat(fieldValue('mat-new-z'));
+  if (!name) { showToast('Give the material a name', true); return; }
+  if (!(density > 0)) { showToast('Density must be a positive number of kg/m³', true); return; }
+  if (!(z > 0)) { showToast('The Z-ratio must be a positive number', true); return; }
+  const old = ((_matState && _matState.materials) || []).filter(m => m.name.toLowerCase() === name.toLowerCase())[0];
+  if (old && !confirm(`Change ${old.name} from ${old.density} kg/m³, z ${old.z_ratio} to ${density} kg/m³, z ${z}?`)) return;
+  try {
+    const r = await postOrThrow(`${API_URL}/materials?name=${encodeURIComponent(name)}&density=${density}&z_ratio=${z}`);
+    _matState = await r.json();
+    renderMaterials(true);
+    ['mat-new-name', 'mat-new-density', 'mat-new-z'].forEach(id => { document.getElementById(id).value = ''; });
+    showToast(`${old ? 'Changed' : 'Added'} ${name}`);
+  } catch(e) { showToast(`Not saved — ${e.message || e}`, true); }
+}
+
+async function deleteMaterial(name) {
+  if (!confirm(`Remove ${name} from the material list?\n\nEntries already in crystal logs keep their values.`)) return;
+  try {
+    const r = await fetch(`${API_URL}/materials/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    if (!r.ok) {
+      let detail = '';
+      try { detail = (await r.json()).detail || ''; } catch(e) {}
+      throw new Error(detail || r.statusText);
+    }
+    _matState = await r.json();
+    renderMaterials(true);
+    showToast(`Removed ${name}`);
+  } catch(e) { showToast(`Not removed — ${e.message || e}`, true); }
+}
+
+// ---- Mirrored controls ----
+// The Measurement page gathers the settings a deposition usually needs; the
+// crystal and the film also stay on their own pages. A mirror carries
+// data-mirror="<id of the control it copies>": that control is the one APPLY,
+// UNDO and the dirty check use, and the two are kept the same both ways.
+function syncMirrors() {
+  document.querySelectorAll('[data-mirror]').forEach(m => {
+    const c = document.getElementById(m.dataset.mirror);
+    if (!c) return;
+    if (m.tagName === 'SELECT' && m.innerHTML !== c.innerHTML) m.innerHTML = c.innerHTML;
+    if (m.value !== c.value) m.value = c.value;
+  });
+  syncMainSetup();
+}
+// In the capture phase, so the control it copies holds the new value before the
+// dirty check (which re-syncs every mirror) sees this event. A select fires
+// input before change; change then also runs the original's own handlers.
+['input', 'change'].forEach(type => document.addEventListener(type, e => {
+  const m = e.target && e.target.closest ? e.target.closest('[data-mirror]') : null;
+  if (!m) return;
+  const c = document.getElementById(m.dataset.mirror);
+  if (!c) return;
+  if (c.value !== m.value) c.value = m.value;
+  if (type === 'change') c.dispatchEvent(new Event('change', { bubbles: true }));
+}, true));
+
+// ---- Material log: what has been deposited on each crystal ----
+let _matlogTimer = null;
+
+function fmtFilm(nm) {
+  if (nm == null || !isFinite(nm)) return '—';
+  return Math.abs(nm) < 1 ? `${(nm * 1000).toFixed(1)} pm` : `${Number(nm).toFixed(3)} nm`;
+}
+function fmtArealMass(ng) {
+  if (ng == null || !isFinite(ng)) return '—';
+  return Math.abs(ng) >= 1e4 ? `${(ng / 1000).toFixed(1)} µg/cm²` : `${Number(ng).toFixed(Math.abs(ng) < 10 ? 2 : 1)} ng/cm²`;
+}
+function fmtLocal(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return escHtml(iso);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// The crystal the log is shown for: the one selected on the Crystal page.
+function matlogCrystal() { return fieldValue('s-crystal-select') || _activeCrystal || ''; }
+function matlogOpen() {
+  const sec = document.getElementById('matlog-section');
+  return !!sec && sec.style.display !== 'none';
+}
+
+function toggleMaterialLog() {
+  const sec = document.getElementById('matlog-section');
+  const open = sec.style.display === 'none';
+  sec.style.display = open ? '' : 'none';
+  document.getElementById('matlog-caret').textContent = open ? '▾' : '▸';
+  if (open) refreshMaterialLog();
+}
+
+async function refreshMaterialLog() {
+  const name = matlogCrystal();
+  if (!name) { renderMaterialLog(null); return; }
+  try {
+    const r = await fetch(`${API_URL}/crystals/${encodeURIComponent(name)}/deposits`);
+    renderMaterialLog(r.ok ? await r.json() : null);
+  } catch(e) { renderMaterialLog(null); }
+}
+
+function renderMaterialLog(d) {
+  const sum = document.getElementById('matlog-summary');
+  const list = document.getElementById('matlog-list');
+  if (!d) { sum.textContent = 'No crystal log to show'; list.innerHTML = ''; return; }
+  const s = d.summary || {};
+  const deposits = (d.deposits || []).slice().reverse();   // newest first
+  const lines = [];
+  if (!s.count) {
+    lines.push(`Nothing logged on <b>${escHtml(d.crystal)}</b> yet.`);
+  } else {
+    const stack = (s.layers || []).map(l => `<b>${escHtml(l.material)}</b> ${fmtFilm(l.thickness_nm)}`).join(' → ');
+    lines.push(`${s.count} entr${s.count === 1 ? 'y' : 'ies'} on <b>${escHtml(d.crystal)}</b>. Stack, oldest first: ${stack}`);
+    const totals = (s.materials || []).map(m => `${escHtml(m.material)} ${fmtFilm(m.thickness_nm)} (${fmtArealMass(m.areal_mass_ng_cm2)})`).join(', ');
+    lines.push(`In all: ${totals}`);
+    if (s.df_entries && d.freq_mass > 0) {
+      const delta = s.total_df_hz / d.freq_mass;
+      let line = `Logged shift Σ Δf <b>${s.total_df_hz.toFixed(1)} Hz</b>, ${(delta * 100).toFixed(4)} % of the mass mode`
+               + (s.df_entries < s.count ? ` (${s.df_entries} of ${s.count} entries have a Δf)` : '');
+      // The Z-ratio's effect on a new layer at this load: π²δ²|1 − z²|.
+      const m = findMaterial(fieldValue('s-material'));
+      const q = d.quartz || {};
+      if (m && fieldValue('s-zmatch') !== 'off') {
+        const z = m.z_ratio * (q.scale || 1);
+        const eff = Math.PI * Math.PI * delta * delta * Math.abs(1 - z * z) * 100;
+        line += `. At this load the Z-ratio changes a new ${escHtml(m.name)} layer's thickness by `
+              + (eff < 0.001 ? 'less than 0.001 %' : `about ${eff.toPrecision(2)} %`);
+      }
+      lines.push(line);
+    }
+  }
+  sum.innerHTML = lines.join('<br>');
+  if (!deposits.length) { list.innerHTML = '<div class="cs-empty">No entries</div>'; return; }
+  const head = '<div class="ml-row ml-head"><span>Date</span><span>Material</span><span class="ml-r">Film</span>'
+             + '<span class="ml-r">Areal mass</span><span class="ml-r">Δf</span><span class="ml-r">z</span><span>Run · note</span><span></span></div>';
+  list.innerHTML = head + deposits.map(e => {
+    const df = (e.f_start != null && e.f_end != null) ? `${(e.f_start - e.f_end).toFixed(1)} Hz` : '—';
+    const flags = (e.open && _isRunning && d.active ? '<span class="ml-flag live">LOGGING</span>' : '')
+                + (e.source === 'manual' ? '<span class="ml-flag">BY HAND</span>' : '')
+                + (e.compensated === false ? '<span class="ml-flag warn" title="Not temperature-compensated: every frequency change counted as film">UNCOMP</span>' : '');
+    const runs = (e.runs || []).map(r => String(r).replace(/^qcm_run_/, '').replace(/\.csv$/, '')).join(', ');
+    const note = [runs, e.note].filter(Boolean).map(escHtml).join(' · ');
+    const id = escHtml(e.id);
+    return `<div class="ml-row${e.open && _isRunning && d.active ? ' ml-open' : ''}" title="${escHtml(`${e.id}: ${e.density} kg/m³, z ${e.z_ratio}` + (e.end && e.end !== e.start ? `, until ${fmtLocal(e.end)}` : ''))}">`
+      + `<span>${fmtLocal(e.start)}</span><span class="ml-mat">${escHtml(e.material || 'by hand')}</span>`
+      + `<span class="ml-r">${fmtFilm(e.thickness_nm)}</span><span class="ml-r">${fmtArealMass(e.areal_mass_ng_cm2)}</span>`
+      + `<span class="ml-r">${df}</span><span class="ml-r">${e.z_ratio != null ? Number(e.z_ratio).toFixed(3) : '—'}</span>`
+      + `<span class="cs-note">${flags}${note}</span>`
+      + `<button class="cs-btn" title="Remove this entry" data-id="${id}" onclick="deleteMaterialLogEntry(this.dataset.id)">×</button></div>`;
+  }).join('');
+}
+
+// A deposit is written on the Pitaya before its event is passed on, so a
+// re-read straight after sees it. Bunched: an entry updates once a minute, and
+// a ZERO sends one closing and one opening.
+function onDeposit(ev) {
+  if (!matlogOpen()) return;
+  clearTimeout(_matlogTimer);
+  _matlogTimer = setTimeout(refreshMaterialLog, 1000);
+}
+
+async function addMaterialLogEntry() {
+  const crystal = matlogCrystal();
+  const material = fieldValue('matlog-add-material');
+  const t = parseFloat(fieldValue('matlog-add-thickness'));
+  const date = fieldValue('matlog-add-date');
+  const note = (fieldValue('matlog-add-note') || '').trim();
+  if (!crystal) { showToast('No crystal selected', true); return; }
+  if (!material) { showToast('Choose the material', true); return; }
+  if (!isFinite(t)) { showToast('Give the film thickness on the crystal in nm', true); return; }
+  // A date alone is that day here, noon local time, sent as UTC.
+  let when = '';
+  if (date) {
+    const p = date.split('-').map(Number);
+    const d = new Date(p[0], p[1] - 1, p[2], 12, 0, 0);
+    if (!isNaN(d.getTime())) when = d.toISOString().slice(0, 19) + '+00:00';
+  }
+  try {
+    const r = await postOrThrow(`${API_URL}/crystals/${encodeURIComponent(crystal)}/deposits`
+      + `?material=${encodeURIComponent(material)}&thickness_nm=${t}`
+      + (when ? `&date=${encodeURIComponent(when)}` : '') + (note ? `&note=${encodeURIComponent(note)}` : ''));
+    renderMaterialLog(await r.json());
+    ['matlog-add-thickness', 'matlog-add-note'].forEach(id => { document.getElementById(id).value = ''; });
+    showToast(`Added ${fmtFilm(t)} of ${material} to ${crystal}'s log`);
+  } catch(e) { showToast(`Not added — ${e.message || e}`, true); }
+}
+
+async function deleteMaterialLogEntry(id) {
+  const crystal = matlogCrystal();
+  if (!crystal || !confirm(`Remove this entry from ${crystal}'s material log?`)) return;
+  try {
+    const r = await fetch(`${API_URL}/crystals/${encodeURIComponent(crystal)}/deposits/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!r.ok) throw new Error(r.statusText);
+    renderMaterialLog(await r.json());
+  } catch(e) { showToast(`Not removed — ${e.message || e}`, true); }
+}
+
+async function clearMaterialLog() {
+  const crystal = matlogCrystal();
+  if (!crystal) return;
+  if (!confirm(`Empty ${crystal}'s material log?\n\nEvery entry goes and cannot be recovered. For a crystal that has been cleaned, or a log full of test runs.`)) return;
+  try {
+    const r = await fetch(`${API_URL}/crystals/${encodeURIComponent(crystal)}/deposits`, { method: 'DELETE' });
+    if (!r.ok) throw new Error(r.statusText);
+    renderMaterialLog(await r.json());
+    showToast(`${crystal}'s material log is empty`);
+  } catch(e) { showToast(`Not cleared — ${e.message || e}`, true); }
 }
 
 async function applyAcquisition() {
@@ -3426,16 +4301,21 @@ async function applyAllSettings() {
   await applyOscSettings(1);
   await applyOscSettings(2);
   await applyMeasurementParams();
+  await applyMaterial();
   await applyAcquisition();
   await applyOutputMode();
   await applyLockSettings();
   await applyClockCorrection();
+  await applyRefGain();
   await applyStorageReclaim();
   // Only when the crystal form itself changed. APPLY used to push it every time,
   // so editing an unrelated field re-saved the profile from whatever happened to
   // be in the form — and re-activated it — quietly overwriting a stored
   // calibration with a stale one.
-  if (isDirty(CRYSTAL_SETTING_IDS)) await applyCrystal();
+  if (isDirty(CRYSTAL_SETTING_IDS)) {
+    await applyCrystal();
+    await refreshMaterials(true);   // the crystal's quartz scales the Z-ratio
+  }
   if (isDirty(TEC_SETTING_IDS)) await applyTecSettings();
 }
 
@@ -3514,11 +4394,14 @@ async function toggleTecAutotune() {
   }
   if (isDirty(TEC_SETTING_IDS)) { showToast('APPLY the TEC changes first: the autotune runs on the applied settings', true); return; }
   const sp = _tec ? _tec.setpoint : '?';
+  const src = _tec ? _tec.source : '';
   if (!confirm(`Autotune the TEC loop at ${sp} °C?\n\n`
-             + `The Peltier is switched on and driven ±${fieldValue('s-tec-at-amp')} % each time the temperature `
-             + `crosses the setpoint, until the oscillation repeats itself, typically 20–60 min. The gains it `
-             + `finds replace the current ${_tec && _tec.source === 'pt100_crystal_d' ? 'Kp and Ki (Kd, on the crystal, stays)' : 'ones'}, `
+             + `The Peltier is switched on and driven ±${fieldValue('s-tec-at-amp')} % each time `
+             + `${src === 'crystal' ? 'the crystal' : 'the PT100'} crosses the setpoint, until the oscillation `
+             + `repeats itself, typically 20–60 min. The gains it `
+             + `finds replace the current ${src === 'pt100_crystal_d' ? 'Kp and Ki (Kd, on the crystal, stays)' : 'ones'}, `
              + `and the loop then goes on holding ${sp} °C.\n\n`
+             + (src === 'crystal' ? 'Keep both modes locked: the autotune stops if the crystal loses its reading.\n\n' : '')
              + `Change the setpoint on the CALIBRATE tab first if this is not mid-range.`)) return;
   try { await postOrThrow(`${API_URL}/tec/autotune/start`); }
   catch(e) { showToast(`Autotune not started — ${e.message || e}`, true); }
@@ -3540,9 +4423,16 @@ function onTecStatus(st) {
   if (!st.available) live = st.reason || 'not available';
   else {
     const t = st.temperature == null ? '—' : `${st.temperature.toFixed(2)} °C`;
+    // On Crystal, what the loop holds (the setpoint is on its scale) comes first.
+    let fb = '';
+    if (st.source === 'crystal') {
+      const f = st.feedback == null ? '—' : `${st.feedback.toFixed(2)} °C`;
+      fb = st.on === 'crystal' ? `crystal ${f} · ` : `PT100 + offset ${f} · `;   // the message says why
+    }
     // With D on the crystal, say where the derivative is right now.
-    const dOn = st.crystal_d ? (st.crystal_d.in_use ? ' · D on crystal' : ' · D on PT100 (crystal set aside)') : '';
-    live = `PT100 ${t}${dOn} · set ${st.setpoint.toFixed(2)} °C · drive ${st.output >= 0 ? '+' : ''}${st.output.toFixed(1)} %`;
+    const dOn = st.source === 'pt100_crystal_d' && st.crystal
+      ? (st.crystal.in_use ? ' · D on crystal' : ' · D on PT100 (no crystal reading)') : '';
+    live = `${fb}PT100 ${t}${dOn} · set ${st.setpoint.toFixed(2)} °C · drive ${st.output >= 0 ? '+' : ''}${st.output.toFixed(1)} %`;
     const note = st.fault || st.message || (st.temperature == null ? st.reading_problem : null) || st.save_error;
     if (note) live += ` · ${note}`;
   }
@@ -3551,15 +4441,29 @@ function onTecStatus(st) {
     el.textContent = live;
     el.style.color = st.mode === 'fault' ? 'var(--red)' : '';
   }
-  const cd = st.crystal_d;
-  let cl = 'only with PT100 + crystal for D as the feedback source';
+  const cd = st.crystal;
+  const whole = st.source === 'crystal';
+  let cl = 'only with PT100 + crystal for D or Crystal as the feedback source';
+  // Nothing on the Pitaya acts on a backwards crystal any more: say so here.
+  const backwards = !!cd && typeof cd.scale === 'number' && cd.scale < 0;
   if (cd) {
-    cl = cd.in_use ? 'derivative on the crystal' : `set aside: ${cd.dropped} — a quarter of Kd on the PT100`;
+    if (whole) {
+      cl = cd.in_use ? 'P, I and D on the crystal'
+                     : `no reading: ${cd.dropped} — on the PT100 + offset, at gains for the PT100`;
+      // where the holder sits against the PT100 when the crystal holds the setpoint;
+      // measured once both have held still for 2 min
+      cl += typeof cd.offset === 'number'
+        ? ` · reads ${cd.offset >= 0 ? '+' : ''}${cd.offset.toFixed(2)} °C from the PT100`
+        : ' · offset from the PT100 not measured yet (2 min holding still)';
+    } else {
+      cl = cd.in_use ? 'derivative on the crystal' : `no reading: ${cd.dropped} — a quarter of Kd on the PT100`;
+    }
     // the crystal's change per PT100 change on the last move (1 = calibrated): a factor on Kd
     if (typeof cd.scale === 'number') cl += ` · moves ${cd.scale.toFixed(2)}× the PT100`;
+    if (backwards) cl += whole ? ' — backwards: the loop pushes the temperature on' : ' — backwards: the derivative pushes the loop on';
   }
   setText('tec-crystal-live', cl);
-  document.getElementById('tec-crystal-live').style.color = cd && !cd.in_use ? 'var(--orange)' : '';
+  document.getElementById('tec-crystal-live').style.color = cd && (!cd.in_use || backwards) ? 'var(--orange)' : '';
 
   const on = document.getElementById('cal-tec-on');
   on.checked = !!st.enabled;
@@ -3648,6 +4552,7 @@ function csConfig() {
     tolerance: parseFloat(fieldValue('cs-tolerance')),
     at_end: fieldValue('cs-at-end'),
     reference: parseFloat(fieldValue('cs-gen-ref')),
+    clear_points: document.getElementById('cs-clear-points').checked,
     generator,
   };
 }
@@ -3672,6 +4577,7 @@ async function loadCalSequence() {
     document.getElementById('cs-on-timeout').value = c.on_timeout;
     document.getElementById('cs-tolerance').value = c.tolerance;
     document.getElementById('cs-at-end').value = c.at_end;
+    document.getElementById('cs-clear-points').checked = c.clear_points !== false;
     if (!(c.generator && c.generator.reference != null)) document.getElementById('cs-gen-ref').value = c.reference;
     _csSteps = c.steps.map(s => Object.assign({ minutes: 0, max_fm_drift: 0 }, s));
     renderCsSteps();
@@ -3864,7 +4770,14 @@ async function toggleCalSequence() {
   if (csUpdateDirty()) { showToast('SAVE SEQUENCE first (Settings → Calibration Sequence): the Pitaya runs the saved one', true); return; }
   if (!_csSteps.length) { showToast('The sequence has no steps yet: EDIT SEQUENCE', true); return; }
   csSummary();
+  const n = _calPoints.length;
+  const clearing = document.getElementById('cs-clear-points').checked && n
+    ? `The ${n} point${n === 1 ? '' : 's'} on the CALIBRATE tab ${n === 1 ? 'is' : 'are'} cleared first (a copy is kept on the Pitaya).\n`
+    : (n ? `The ${n} point${n === 1 ? '' : 's'} on the CALIBRATE tab ${n === 1 ? 'stays' : 'stay'}: the new ones are added.\n` : '');
+  const logging = _isRunning ? 'The thickness is zeroed; the run log already open carries on.'
+                             : 'The thickness is zeroed and a run log is started.';
   if (!confirm(`Start the calibration sequence?\n\n${document.getElementById('cs-summary').textContent}.\n\n`
+             + clearing + logging + '\n\n'
              + 'The TEC is switched on and AUTO goes on; points are taken by the settle detector with its '
              + 'current WINDOW, drift limits and HOLD. Keep both modes locked throughout.')) return;
   try { await postOrThrow(`${API_URL}/calibration/sequence/start`); }
@@ -3898,13 +4811,13 @@ const CRYSTAL_SETTING_IDS = [
 // Every settings input that APPLY commits. OPC fields are excluded (they have
 // their own CONNECT action).
 const SETTING_IDS = [
-  's-meas-mode', 's-mat-dens', 's-mat-zratio', 's-amb-temp', 's-tstart-source', 's-target-thickness',
+  's-meas-mode', 's-material', 's-zmatch', 's-amb-temp', 's-tstart-source', 's-target-thickness',
   's-rate-window', 's-sample-rate', 's-publish-rate', 's-log-rate',
   's-osc1-int', 's-osc1-lpf', 's-osc1-inv', 's-osc1-agc', 's-osc1-gain', 's-osc1-amp',
   's-osc2-int', 's-osc2-lpf', 's-osc2-inv', 's-osc2-agc', 's-osc2-gain', 's-osc2-amp',
   's-lock-phase', 's-lock-std', 's-auto-relock', 's-temp-hold',
   's-freq-track', 's-freq-track-interval', 's-output-mode',
-  's-lock-aim', 's-lock-aim-temp', 's-clock-tempco', 's-clock-lag',
+  's-lock-aim', 's-lock-aim-temp', 's-clock-tempco', 's-clock-lag', 's-ref-gain',
   's-prune-runs', 's-trim-run',
   ...CRYSTAL_SETTING_IDS,
   ...TEC_SETTING_IDS,
@@ -3939,6 +4852,310 @@ function updateDirtyState() {
   // parameters are the ones that wait for the next START), so don't promise
   // otherwise here.
   if (hint) hint.textContent = dirty ? 'Pending changes — not applied yet' : 'No pending changes';
+  syncMirrors();
+  markNonDefaults();
+}
+
+// ---- Advanced settings ----
+// Settings that are rarely changed are shown only with the toolbar's ADVANCED
+// switch on (remembered per browser). They stay on their own page, next to
+// the settings they belong with; hidden, they still apply, still count for
+// APPLY and UNDO, and the switch's hint says how many of them are not at
+// their defaults. Marked here rather than in the markup, so the list is in
+// one place: whole sections (a title and everything up to the next title),
+// and single rows by the id of their control.
+const ADVANCED_SECTIONS = {
+  'spanel-system': ['SAMPLING', 'PLL — OSCILLATOR 1', 'PLL — OSCILLATOR 2', 'LOCK DETECTION',
+                    'LOCK RECOVERY', 'BOARD CLOCK', 'OUTPUT', 'CAPACITOR ADJUST'],
+  'spanel-tec': ['PWM', 'PID'],
+};
+const ADVANCED_ROWS = ['s-lock-aim', 's-lock-aim-temp', 's-crystal-freq-virgin',
+                       's-tec-at-amp', 's-tec-at-hyst', 's-tec-at-rule'];
+let _showAdvanced = false;
+
+function markAdvanced() {
+  Object.keys(ADVANCED_SECTIONS).forEach(panelId => {
+    const panel = document.getElementById(panelId);
+    if (!panel) return;
+    panel.querySelectorAll('.settings-section-title').forEach(title => {
+      const text = title.textContent.trim();
+      if (!ADVANCED_SECTIONS[panelId].some(t => text.indexOf(t) === 0)) return;
+      for (let el = title; el && (el === title || !el.classList.contains('settings-section-title'));
+           el = el.nextElementSibling) el.classList.add('adv');
+    });
+  });
+  ADVANCED_ROWS.forEach(id => {
+    const el = document.getElementById(id);
+    const row = el && el.closest('.settings-row');
+    if (row) row.classList.add('adv');
+  });
+}
+
+function setAdvanced(on) {
+  _showAdvanced = !!on;
+  const content = document.querySelector('.settings-content');
+  if (content) content.classList.toggle('show-adv', _showAdvanced);
+  document.body.classList.toggle('basic', !_showAdvanced);   // greys the calibration tabs and pages
+  document.querySelectorAll('.tab.adv-item, .settings-nav-item.adv-item').forEach(el => {
+    el.title = _showAdvanced ? ''
+      : 'For calibration. To use it, open SETTINGS and switch ADVANCED on (top right of the settings page)';
+    if (_showAdvanced) el.removeAttribute('aria-disabled'); else el.setAttribute('aria-disabled', 'true');
+  });
+  if (!_showAdvanced) {   // leave a calibration page that is open
+    const tab = document.querySelector('.tab.adv-item.active');
+    if (tab) switchTab('main', document.querySelector('.tab[onclick*="\'main\'"]'));
+    const page = document.querySelector('.settings-nav-item.adv-item.active');
+    if (page) switchSettings('meas', document.querySelector('.settings-nav-item[onclick*="\'meas\'"]'));
+  }
+  const sw = document.getElementById('settings-advanced');
+  if (sw) sw.checked = _showAdvanced;
+  try { localStorage.setItem('qcm.settings.advanced', _showAdvanced ? '1' : '0'); } catch(e) {}
+  const crystals = document.getElementById('spanel-crystals');
+  if (_showAdvanced && crystals && crystals.classList.contains('active')) initCoeffChartsIfNeeded();
+  markNonDefaults();
+}
+
+// ---- Settings that are not at their defaults ----
+// A dot before the label, for every setting RESTORE DEFAULTS covers that
+// differs from the value it would put back (DEFAULT_SETTINGS on the Pitaya,
+// GET /settings/defaults), judged on the field as it stands. The crystal, the
+// TEC gains, the board clock and the OPC link belong to this instrument and
+// have no default.
+let _defaults = null;
+const DEFAULT_KEYS = {   // settings field -> its path in DEFAULT_SETTINGS
+  's-meas-mode': 'measurement_mode', 's-material': 'material', 's-zmatch': 'zmatch',
+  's-amb-temp': 'ambient_temp', 's-tstart-source': 't_start_source',
+  's-target-thickness': 'target_thickness', 's-rate-window': 'rate_window',
+  's-sample-rate': 'sample_rate', 's-publish-rate': 'publish_rate', 's-log-rate': 'log_rate',
+  's-output-mode': 'output_mode', 's-lock-phase': 'lock_phase_tolerance', 's-lock-std': 'lock_phase_std',
+  's-auto-relock': 'auto_relock', 's-temp-hold': 'temp_hold', 's-freq-track': 'freq_tracking',
+  's-freq-track-interval': 'freq_track_interval', 's-lock-aim': 'lock_aim', 's-lock-aim-temp': 'lock_aim_temp',
+  's-prune-runs': 'prune_old_runs', 's-trim-run': 'trim_current_run',
+};
+['1', '2'].forEach(n => {
+  const osc = { int: 'int_gain', lpf: 'lpf_freq', inv: 'inverted', agc: 'agc_enabled', gain: 'manual_gain', amp: 'target_amp' };
+  Object.keys(osc).forEach(k => { DEFAULT_KEYS[`s-osc${n}-${k}`] = ['osc_settings', n, osc[k]]; });
+});
+
+function defaultFor(id) {
+  let v = _defaults;
+  for (const k of [].concat(DEFAULT_KEYS[id])) {
+    if (v == null) return undefined;
+    v = v[k];
+  }
+  return v;
+}
+
+function isAtDefault(el, d) {
+  if (typeof d === 'boolean') return el.value === (d ? '1' : '0');
+  if (typeof d === 'number') {
+    const x = parseFloat(el.value);
+    return isFinite(x) && Math.abs(x - d) <= 1e-9 * Math.max(1, Math.abs(d));
+  }
+  return String(el.value) === String(d);
+}
+
+function defaultText(el, d) {
+  const v = typeof d === 'boolean' ? (d ? '1' : '0') : String(d);
+  if (el.tagName === 'SELECT') {
+    for (const o of el.options) if (o.value === v) return o.textContent.trim();
+  }
+  return v;
+}
+
+// The dot is a button: clicking it puts the default in the field, and from
+// there it is an edit like any other, sent by APPLY and taken back by UNDO.
+// A mirror's dot resets the control it copies.
+function defaultDot(row, id) {
+  const label = row.querySelector('.settings-row-label');
+  if (!label) return null;
+  let dot = label.querySelector('.nd-reset');
+  if (!dot) {
+    dot = document.createElement('button');
+    dot.type = 'button';            // never a form submit
+    dot.className = 'nd-reset';
+    dot.dataset.setting = id;
+    dot.addEventListener('click', e => { e.stopPropagation(); resetToDefault(dot.dataset.setting); });
+    label.insertBefore(dot, label.firstChild);
+  }
+  return dot;
+}
+
+function settingName(el) {
+  const row = el.closest('.settings-row');
+  const label = row && row.querySelector('.settings-row-label');
+  if (!label) return el.id;
+  const copy = label.cloneNode(true);   // without the dot and the info button
+  copy.querySelectorAll('button').forEach(b => b.remove());
+  return copy.textContent.trim();
+}
+
+function defaultWithUnit(el, d) {
+  const row = el.closest('.settings-row');
+  const unit = row && row.querySelector('.settings-unit');
+  const u = unit ? unit.textContent.trim() : '';
+  return defaultText(el, d) + (u ? ' ' + u : '');
+}
+
+function resetToDefault(id) {
+  const el = document.getElementById(id);
+  const d = defaultFor(id);
+  if (!el || d == null) return;
+  const old = el.value;
+  el.value = typeof d === 'boolean' ? (d ? '1' : '0') : String(d);
+  if (!isAtDefault(el, d)) {        // a list without it: the material taken off the list
+    el.value = old;
+    showToast(`${settingName(el)}: the default, ${d}, is not in the list`, true);
+    return;
+  }
+  // Through the field's own handlers (the material info, the aim hint, the
+  // target readout) and the dirty check, as if it had been picked by hand.
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  showToast(`${settingName(el)} back to the default, ${defaultWithUnit(el, d)}: APPLY to send it`);
+}
+
+function markNonDefaults() {
+  if (!_defaults) return;
+  let hidden = 0;
+  Object.keys(DEFAULT_KEYS).forEach(id => {
+    const el = document.getElementById(id);
+    const row = el && el.closest('.settings-row');
+    if (!row) return;
+    const d = defaultFor(id);
+    const off = d != null && !isAtDefault(el, d);
+    row.classList.toggle('nondefault', off);
+    const tip = off ? `Not the default, which is ${defaultWithUnit(el, d)}. Click the dot to put it back, then APPLY` : '';
+    const label = row.querySelector('.settings-row-label');
+    if (label) label.title = tip;
+    const dot = defaultDot(row, id);
+    if (dot) { dot.title = tip; dot.setAttribute('aria-label', off ? `Put ${settingName(el)} back to its default` : ''); }
+    if (off && row.closest('.adv')) hidden++;
+  });
+  document.querySelectorAll('[data-mirror]').forEach(m => {
+    const row = m.closest('.settings-row');
+    const c = document.getElementById(m.dataset.mirror);
+    const crow = c && c.closest('.settings-row');
+    if (!row || !crow) return;
+    row.classList.toggle('nondefault', crow.classList.contains('nondefault'));
+    const l = row.querySelector('.settings-row-label'), cl = crow.querySelector('.settings-row-label');
+    if (l && cl) l.title = cl.title;
+    if (!DEFAULT_KEYS[m.dataset.mirror]) return;
+    const dot = defaultDot(row, m.dataset.mirror), cdot = crow.querySelector('.nd-reset');
+    if (dot && cdot) { dot.title = cdot.title; dot.setAttribute('aria-label', cdot.getAttribute('aria-label')); }
+  });
+  const hint = document.getElementById('adv-hint');
+  if (hint) {
+    hint.textContent = (!_showAdvanced && hidden)
+      ? `${hidden} hidden setting${hidden === 1 ? '' : 's'} not at the default` : '';
+    hint.title = hint.textContent ? 'Show the advanced settings' : '';
+  }
+}
+
+// ---- What acts at once ----
+// Most of the panel waits for APPLY. These act the moment they are pressed or
+// changed, and carry a small triangle (see the legend under the page list).
+const ACT_NOW_CALLS = ['activateSelectedCrystal', 'deleteSelectedCrystal',
+  "document.getElementById('crystal-upload-input')", 'saveMaterial', 'addMaterialLogEntry',
+  'clearMaterialLog', 'toggleCapAdjust', 'startRefNull', 'connectOpc', 'toggleTecAutotune',
+  'saveCalSequence', 'restoreDefaults'];
+const ACT_NOW_FIELDS = ['s-tec-enabled', 's-opc-enabled'];
+
+function markActNow() {
+  // An attribute, not a class: some of these buttons have their className
+  // rewritten as their state changes (START/STOP CAP ADJUST, AUTOTUNE).
+  document.querySelectorAll('#panel-settings .btn[onclick]').forEach(b => {
+    const call = b.getAttribute('onclick') || '';
+    if (!ACT_NOW_CALLS.some(f => call.indexOf(f) === 0)) return;
+    b.setAttribute('data-act-now', '');
+    b.title = (b.title ? b.title.replace(/\.?\s*$/, '. ') : '') + 'Acts at once, without APPLY';
+  });
+  ACT_NOW_FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    const row = el && el.closest('.settings-row');
+    const label = row && row.querySelector('.settings-row-label');
+    if (!label) return;
+    label.classList.add('act-now');
+    label.title = 'Acts at once, without APPLY';
+  });
+  // The notification switches keep to this browser and save as they are flicked.
+  document.querySelectorAll('#spanel-notif .notif-label').forEach(l => {
+    l.classList.add('act-now');
+    l.title = 'Acts at once, without APPLY';
+  });
+}
+
+markAdvanced();
+markActNow();
+(function () {
+  let saved = '0';
+  try { saved = localStorage.getItem('qcm.settings.advanced') || '0'; } catch(e) {}
+  setAdvanced(saved === '1');
+  const hint = document.getElementById('adv-hint');
+  if (hint) hint.addEventListener('click', () => setAdvanced(true));
+})();
+
+// ---- MAIN tab: the next deposition's crystal, film and target ----
+// Each acts at once: a crystal is activated, the material is selected for the
+// next reference, the target is set. Settings follows, and its baseline with
+// it, so none of them shows there as a pending change.
+let _mainMaterialHtml = '';
+function syncMainSetup() {
+  const mc = document.getElementById('main-crystal');
+  const sc = document.getElementById('s-crystal-select');
+  if (mc && sc && document.activeElement !== mc) {
+    if (mc.innerHTML !== sc.innerHTML) mc.innerHTML = sc.innerHTML;
+    mc.value = _activeCrystal || '';
+  }
+  const mm = document.getElementById('main-material');
+  if (mm && _matState && document.activeElement !== mm) {
+    const html = materialOptionsHtml(_matState.materials || [], _matState.selected, !_matState.selected);
+    if (html !== _mainMaterialHtml) { mm.innerHTML = html; _mainMaterialHtml = html; }
+    mm.value = _matState.selected || '';
+  }
+  const mt = document.getElementById('main-target');
+  if (mt && document.activeElement !== mt) {
+    const v = _baselineReady ? _baseline['s-target-thickness'] : fieldValue('s-target-thickness');
+    if (v != null) mt.value = v;
+  }
+}
+
+async function mainSetCrystal(name) {
+  if (!name || name === _activeCrystal) { syncMainSetup(); return; }
+  if (!confirm(`Activate crystal "${name}"?\n\nIts calibration and start frequencies take over at once. `
+             + 'The thickness reference in force was taken with the old ones: ZERO before the next deposition.')) {
+    syncMainSetup();
+    return;
+  }
+  try {
+    await postOrThrow(`${API_URL}/crystals/${encodeURIComponent(name)}/activate`);
+    await crystalActivated(name);
+    showToast(`Crystal "${name}" is now active`);
+  } catch(e) { syncMainSetup(); showToast(`Not activated — ${e.message || e}`, true); }
+}
+
+async function mainSetMaterial(name) {
+  if (!name) { syncMainSetup(); return; }
+  try {
+    const r = await postOrThrow(`${API_URL}/settings/material?name=${encodeURIComponent(name)}`);
+    _matState = await r.json();
+    renderMaterials(false);   // Settings shows it as applied
+    showToast(_measuring ? `${name} from the next ZERO` : `Material ${name}`);
+  } catch(e) { syncMainSetup(); showToast(`Material not set — ${e.message || e}`, true); }
+}
+
+async function mainSetTarget(value) {
+  const t = parseFloat(value);
+  if (!(t >= 0)) { syncMainSetup(); showToast('The target is 0 nm (none) or more', true); return; }
+  try {
+    await postOrThrow(`${API_URL}/settings/target_thickness?value=${t}`);
+    const el = document.getElementById('s-target-thickness');
+    el.value = t;
+    if (_baselineReady) _baseline['s-target-thickness'] = el.value;
+    updateTargetStatus();
+    updateDirtyState();
+    showToast(t > 0 ? `Target ${t} nm` : 'No target');
+  } catch(e) { syncMainSetup(); showToast(`Target not set — ${e.message || e}`, true); }
 }
 
 // ---- Defaults ----
@@ -3953,8 +5170,8 @@ async function restoreDefaults() {
   if (!confirm(
       'Restore the standard settings?\n\n'
     + 'Oscillator gains, LPF cutoffs, feedback inversion, drive gain control (back to '
-    + 'manual at 1.0), output mode, lock detection, '
-    + 'auto re-lock, the measurement mode (compensated), the film parameters, the T start source (manual) and the target thickness go back to the values '
+    + 'manual at 0.25), sampling rates, output mode, lock detection, '
+    + 'auto re-lock, the measurement mode (compensated), the film material (gold, Z-match from the table), the T start source (manual) and the target thickness go back to the values '
     + 'that ship with the software, immediately. Unapplied edits in this panel are discarded.\n\n'
     + 'The active crystal and the OPC connection describe this instrument, so they are '
     + 'left as they are.'
@@ -4000,13 +5217,6 @@ if (settingsContent) {
 // reflects what is in the box even before APPLY commits it.
 const targetThicknessInput = document.getElementById('s-target-thickness');
 if (targetThicknessInput) targetThicknessInput.addEventListener('input', updateTargetStatus);
-
-function toggleCrystalAdvanced(btn) {
-  const adv = document.getElementById('crystal-advanced');
-  const open = adv.classList.toggle('open');
-  document.getElementById('crystal-advanced-caret').textContent = open ? '▾' : '▸';
-  if (open) initCoeffChartsIfNeeded();
-}
 
 // ---- Coefficient polynomial charts ----
 let _coeffCharts = { fM: null, fT: null };
@@ -4304,16 +5514,17 @@ async function clearCalPoints() {
   } catch(e) { showToast('Points not cleared: no connection', true); }
 }
 
-// Redraw the scatter, recompute the cubic fit (when ≥ 4 points), and refresh
-// the coefficient readout + fit lines.
+// Redraw the scatter, recompute the cubic fit (when ≥ 4 points) and its line.
 function refreshCalCharts() {
   const pts = _calPoints;
-  setText('cal-point-count', pts.length);
-  setText('meta-cal-fM-fit', `${pts.length} pts`);
-  setText('meta-cal-fT-fit', `${pts.length} pts`);
+  const n = pts.length;
+  const meta = n >= 4 ? `${n} pts` : `${n} pts · ${4 - n} more to fit`;
+  setText('cal-point-count', n);
+  setText('meta-cal-fM-fit', meta);
+  setText('meta-cal-fT-fit', meta);
 
   _calCoefM = _calCoefT = null;
-  if (pts.length >= 4) {
+  if (n >= 4) {
     const ts = pts.map(p => p.t);
     _calCoefM = polyfit3(ts, pts.map(p => p.fM));
     _calCoefT = polyfit3(ts, pts.map(p => p.fT));
@@ -4322,12 +5533,9 @@ function refreshCalCharts() {
   drawCalChart(calibCharts.fM, _calCoefM, 'fM');
   drawCalChart(calibCharts.fT, _calCoefT, 'fT');
 
-  renderCalCoeffs();
+  const btn = document.getElementById('btn-cal-transfer');
+  if (btn) btn.disabled = !(_calCoefM && _calCoefT);
   updateCalClockEstimate();
-
-  const hint = document.getElementById('cal-fit-hint');
-  if (hint) hint.textContent = pts.length >= 4 ? `cubic fit over ${pts.length} points`
-                             : `add ${4 - pts.length} more point${4 - pts.length === 1 ? '' : 's'} to fit`;
 }
 
 // Draw one calibration chart. Points and the fit are shown constant-free: once
@@ -4438,17 +5646,6 @@ async function promptDeleteCalPoint(i) {
     const r = await fetch(`${API_URL}/calibration/points/${p.id}`, { method: 'DELETE' });
     showToast(r.ok ? 'Point deleted' : 'Point not deleted', !r.ok);
   } catch(e) { showToast('Point not deleted: no connection', true); }
-}
-
-// Fitted coefficients minus the constant (temperature-invariant) term, which
-// the compensation algorithm derives from the start frequencies rather than the fit.
-function renderCalCoeffs() {
-  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = (v == null) ? '—' : Number(v).toPrecision(7); };
-  const m = _calCoefM || [], t = _calCoefT || [];
-  set('cal-fM3', m[0]); set('cal-fM2', m[1]); set('cal-fM1', m[2]);
-  set('cal-fT3', t[0]); set('cal-fT2', t[1]); set('cal-fT1', t[2]);
-  const btn = document.getElementById('btn-cal-transfer');
-  if (btn) btn.disabled = !(_calCoefM && _calCoefT);
 }
 
 // ---- Transfer-to-crystal comparison popup ----

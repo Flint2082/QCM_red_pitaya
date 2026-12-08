@@ -1,0 +1,92 @@
+{
+ "oscillators": {
+  "1": {
+   "int_gain": 1e-07,
+   "lpf_freq": 200.0,
+   "inverted": true,
+   "agc_enabled": false,
+   "manual_gain": 0.25,
+   "target_amp": 1024.0
+  },
+  "2": {
+   "int_gain": 1e-07,
+   "lpf_freq": 200.0,
+   "inverted": true,
+   "agc_enabled": false,
+   "manual_gain": 0.25,
+   "target_amp": 1024.0
+  }
+ },
+ "output_mode": 0,
+ "measurement": {
+  "mode": "compensated",
+  "ambient_temp": 52.5,
+  "t_start_source": "pt100",
+  "mat_dens": 12020.0,
+  "z_ratio": 1.0,
+  "target_thickness": 0.0,
+  "rate_window": 5.0
+ },
+ "acquisition": {
+  "sample_rate": 100.0,
+  "publish_rate": 10.0,
+  "log_rate": 10.0,
+  "limits": {
+   "sample_rate": [
+    1.0,
+    100.0
+   ],
+   "publish_rate": [
+    1.0,
+    25.0
+   ],
+   "log_rate": [
+    0.0,
+    100.0
+   ]
+  }
+ },
+ "pll": {
+  "window_size": 4096,
+  "capture_range": 2048.0
+ },
+ "lock_detect": {
+  "phase_tolerance": 0.2,
+  "phase_std": 0.1
+ },
+ "auto_relock": false,
+ "temp_hold": true,
+ "freq_tracking": {
+  "enabled": true,
+  "interval": 10.0
+ },
+ "storage_reclaim": {
+  "prune_old_runs": true,
+  "trim_current_run": true
+ },
+ "lock_frequencies": {
+  "mass": 5979200,
+  "temp": 6563000
+ },
+ "lock_aim": {
+  "mode": "ratio",
+  "temperature": 30.0,
+  "ratio": 1.097796304709318,
+  "temp": 6563943.7
+ },
+ "clock_correction": {
+  "tempco_ppm": 0.25,
+  "lag_s": 480.0,
+  "ref_c": 45.0
+ },
+ "coefficients": {
+  "fM_0": 5978919.607642948,
+  "fM_1": 13.128513363488514,
+  "fM_2": -0.18002310606141345,
+  "fM_3": 0.0008184297125903573,
+  "fT_0": 6569640.495344172,
+  "fT_1": -184.90814350363195,
+  "fT_2": -0.4482131157620716,
+  "fT_3": 0.008324371440167108
+ }
+}

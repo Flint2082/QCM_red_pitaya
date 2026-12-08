@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from messaging.defines import OutputMode
 
 @dataclass
@@ -30,9 +31,10 @@ class StartMeasurementCommand(ApiCommand):
     """Start logging; zero takes a new reference first with these parameters."""
     ambient_temp: float
     mat_dens: float = 19320.0  # kg/m^3 — deposited film density
-    z_ratio: float = 1.0       # quartz/film acoustic impedance ratio
+    z_ratio: float = 1.0       # Lu-Lewis z for this crystal's cut; 1.0 = no Z-match (period formula)
     t_start_source: str = "manual"  # T start from ambient_temp, "crystal", or an LTC2986 sensor key
     zero: bool = False
+    material: str = ""         # library name the film values came from, "" = set by hand
 
 @dataclass
 class ZeroCommand(ApiCommand):
@@ -41,6 +43,7 @@ class ZeroCommand(ApiCommand):
     mat_dens: float = 19320.0
     z_ratio: float = 1.0
     t_start_source: str = "manual"
+    material: str = ""
 
 @dataclass
 class SetReferenceParamsCommand(ApiCommand):
@@ -49,6 +52,7 @@ class SetReferenceParamsCommand(ApiCommand):
     mat_dens: float = 19320.0
     z_ratio: float = 1.0
     t_start_source: str = "manual"
+    material: str = ""
 
 @dataclass
 class StopMeasurementCommand(ApiCommand):
@@ -70,7 +74,34 @@ class StartSweepCommand(ApiCommand):
 
 @dataclass
 class AbortSweepCommand(ApiCommand):
-    pass
+    pass  # also stops an AUTO-CONFIG, which runs as a sweep
+
+@dataclass
+class StartAutoSetCommand(ApiCommand):
+    """Find both modes, null the reference arm and lock — see the worker command."""
+    start_freq: float
+    stop_freq: float
+    step_size: float
+    ratio: float
+    span: float
+    b_step: float
+    settle_time: float
+    pick: str = "upper"
+    pick_min_ratio: float = 0.0
+    null: bool = True
+
+@dataclass
+class StartRefNullCommand(ApiCommand):
+    """NULL REFERENCE — see the worker command."""
+    freq_mass: float
+    freq_temp: float
+    span: float
+    b_step: float
+    settle_time: float
+
+@dataclass
+class SetRefGainCommand(ApiCommand):
+    gain: float  # weight of the reference arm in DELTA = IN1 - gain * IN2
 
 # ===========================================
 # Setting commands
@@ -188,3 +219,12 @@ class StartCapAdjustCommand(ApiCommand):
 @dataclass
 class StopCapAdjustCommand(ApiCommand):
     pass
+
+@dataclass
+class StepClockCommand(ApiCommand):
+    """Step the wall clock forward to a client's time (server.clock_sync). The
+    worker sets `done` when it has, or has refused; `result` then says which."""
+    target: float          # the client's time, Unix seconds, when it was received
+    requested_mono: float  # time.monotonic() at that moment
+    done: threading.Event = field(default_factory=threading.Event)
+    result: dict = field(default_factory=dict)

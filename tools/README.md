@@ -111,9 +111,9 @@ qcm.get_lock()
 time.sleep(2)                       # give the loops time to settle
 print("state:", qcm.state())        # -> "RUNNING" once locked
 
-# 3. Start a measurement run. ambient_temp is required; the others have
-#    sensible defaults (gold density, Z-ratio 1.0).
-qcm.start_measurement(ambient_temp=23.0, mat_dens=19320.0, z_ratio=0.381)
+# 3. Start a measurement run. The film is the material selected on the
+#    instrument (Settings -> Material) unless you name one from materials().
+qcm.start_measurement(ambient_temp=23.0, material="Au")
 
 # 4. Stream live measurements over the WebSocket.
 for m in qcm.stream_measurements(limit=20):
@@ -196,8 +196,13 @@ All methods are on `QCMClient`. Frequencies are in Hz unless noted.
 | method | endpoint | notes |
 |--------|----------|-------|
 | `get_lock()` | `POST /measurement/get_lock` | lock both PLLs at the active crystal's frequencies |
-| `start_measurement(ambient_temp, mat_dens=19320.0, z_ratio=1.0, zero=True)` | `POST /measurement/start` | opens the run log; `zero` zeroes the thickness first, as a start always did. The instrument measures whether or not a log is open |
-| `zero(ambient_temp=None, mat_dens=None, z_ratio=None)` | `POST /measurement/zero` | thickness back to 0 without touching the log; parameters left out keep the stored ones |
+| `start_measurement(ambient_temp, mat_dens=None, z_ratio=None, zero=True, material=None, zmatch=None)` | `POST /measurement/start` | opens the run log; `zero` zeroes the thickness first, as a start always did. The instrument measures whether or not a log is open. The film is the stored material unless `material` (a library name) or `zmatch` (`"table"`/`"off"`) is given; `mat_dens`/`z_ratio` set it by hand instead, `z_ratio` used as it stands. Before the material library these defaulted to 19320 and 1.0 and were always sent |
+| `zero(ambient_temp=None, mat_dens=None, z_ratio=None, material=None, zmatch=None)` | `POST /measurement/zero` | thickness back to 0 without touching the log; parameters left out keep the stored ones |
+| `materials()` | `GET /materials` | the material library, the selected material and Z-match mode, the film values in force, and the active crystal's quartz scale |
+| `set_material(name, zmatch=None)` | `POST /settings/material` | select the film for the next reference |
+| `save_material(name, density, z_ratio)` / `delete_material(name)` | `POST /materials`, `DELETE /materials/{name}` | add, change or remove a material in the list (not the selected one); Z-ratio as tables give it, against AT-cut quartz |
+| `deposits(crystal)` | `GET /crystals/{name}/deposits` | the crystal's material log, with totals per material and per layer |
+| `add_deposit(crystal, material, thickness_nm, date=None, note="")` | `POST /crystals/{name}/deposits` | add a deposit by hand. `DELETE /crystals/{name}/deposits/{id}` removes one, `DELETE /crystals/{name}/deposits` empties the log |
 | `stop_measurement()` | `POST /measurement/stop` | closes the run log; the measurement carries on |
 | `state()` | `GET /state` | returns the state string |
 | `set_target_thickness(value)` | `POST /settings/target_thickness` | nm; 0 = no target |
@@ -298,7 +303,7 @@ qcm.set_freq_tracking(True, interval=10.0)
 | `set_coefficients(fM_0..fM_3, fT_0..fT_3)` | `POST /settings/coefficients` (compensation polynomial) |
 | `settings()` | `GET /settings` (everything at once) |
 | `get_coefficients()` | `GET /settings/coefficients` (from the active crystal) |
-| `set_measurement_params(ambient_temp, mat_dens, z_ratio, target_thickness=None)` | `POST /settings/measurement_params` (persist run parameters without starting a run) |
+| `set_measurement_params(ambient_temp, mat_dens=None, z_ratio=None, target_thickness=None, material=None, zmatch=None)` | `POST /settings/measurement_params` (persist run parameters without starting a run; film values left out keep the stored ones) |
 | `set_measurement_mode(mode)` | `POST /settings/measurement_mode` — `"compensated"` (default, both modes) or `"uncompensated"` (mass mode only, temp oscillator parked, no temperature) |
 
 ### Drive gain and AGC
@@ -570,7 +575,7 @@ The API is plain HTTP, so you can drive it from anything. Parameters are
 
 ```bash
 curl -X POST "http://192.168.1.50:8000/measurement/get_lock"
-curl -X POST "http://192.168.1.50:8000/measurement/start?ambient_temp=23&z_ratio=0.381"
+curl -X POST "http://192.168.1.50:8000/measurement/start?ambient_temp=23&material=Au"
 curl       "http://192.168.1.50:8000/state"
 curl -X POST "http://192.168.1.50:8000/measurement/stop"
 ```
@@ -608,13 +613,15 @@ them on the holder. Four hours of holder time take a few seconds.
 python tools/tec_simulator.py                                   # the standard 15-65 °C sequence, plotted
 python tools/tec_simulator.py --setpoints 25,45,25 --dwell 30
 python tools/tec_simulator.py --source pt100 --gains 39.9,0.196,585
+python tools/tec_simulator.py --source crystal --gains 54.5,0.462,464  # P, I and D on the crystal
 python tools/tec_simulator.py --gains 40,0.2,2500 --crystal-scale 1.8 --no-plot
 python tools/tec_simulator.py --tf 25,40,60                     # small-signal transfer functions
 ```
 
 By default it runs "PT100 + crystal for D" with Kp 39.9, Ki 0.196 and Kd 2000.
 `--crystal-scale` makes the crystal read its changes that many times too large,
-like a profile from another crystal; with D on the crystal that multiplies Kd.
+like a profile from another crystal; with D on the crystal that multiplies Kd,
+and on `--source crystal` all three gains.
 
 From Python, `tec_simulator.run(schedule, t_end, settings, params, ...)` returns
 the crystal, PT100 and drive once a second. `crystal_error=` adds a calibration
@@ -736,10 +743,10 @@ by tick from `src/domain/tec_controller.py` and `src/workers/tec_worker.py`.
   - the PID: P and I on the PT100, the derivative on the measurement through
     a 5 s filter, conditional integration, the integral band, a step on each
     fresh reading at least 0.5 s apart;
-  - the derivative on the crystal with its checks (a jump; a crystal moving
-    backwards or 0.25–2× off; a first move to measure it), the rejoin wait,
-    a quarter of Kd on the PT100 meanwhile, and the derivative restarting when
-    the crystal joins or leaves;
+  - the derivative on the crystal whenever it has a reading (NaN counts as
+    none), a quarter of Kd on the PT100 while it has none, the derivative
+    restarting when the crystal joins or leaves and on a jump of its reading,
+    and the crystal/PT100 move ratio for the status;
   - the trips on t_min/t_max.
 
   It leaves out the relay autotune and the handling of stale readings.
@@ -761,17 +768,130 @@ by tick from `src/domain/tec_controller.py` and `src/workers/tec_worker.py`.
 - **Check against `tec_simulator.py`** (which runs the Python code itself),
   noise off, setpoints 25 → 35 → 45 → 35 °C:
   - PT100 source, Kd 585: 1.0 mK rms;
-  - D on the crystal, Kd 2000, crystal_scale 1.7 and a +7 °C offset: 4.9 mK
-    rms, all of it a 56 mK blip for some 20 s where the crystal first joins,
-    halfway up the first ramp (629 s in Simulink, 630 s in Python);
-  - a backwards crystal (crystal_scale −1): 0.1 mK rms; it never joins in
-    either;
+  - D on the crystal, Kd 2000, crystal_scale 1.7 and a +7 °C offset: 1.5 mK
+    rms;
+  - a backwards crystal (crystal_scale −1): the loop swings between full
+    heating and full cooling in both, by the same amount at the same period
+    (29.0–40.0 °C, 252 s at 35 °C; 36.6–47.9 °C, 273 s at 45 °C), though not
+    in step: an unstable loop takes off from whatever differs first;
   - settling times equal to 0.1 min.
 
-  That is after taking out a step-timing offset of 1 s (0.5 s on the crystal).
-  The offset is only the harnesses' setpoint timing: Simulink changes the
-  setpoint on a reading's tick, while the Python harness changes it between
-  readings. The same second, landing on the join mid-ramp, makes the blip.
+  The PT100 case is after taking out a step-timing offset of 1 s. The offset
+  is only the harnesses' setpoint timing: Simulink changes the setpoint on a
+  reading's tick, while the Python harness changes it between readings.
+  (Checked 18 Nov 2026, after the crystal's checks were taken out.)
+
+### Root locus
+
+[`simulink/tec_root_locus.m`](simulink/tec_root_locus.m) draws the root locus of
+the loop, linearised where it holds a temperature and opened at the drive. It
+needs the Control System Toolbox.
+
+```matlab
+tec_root_locus                              % D on the crystal, Kp 39.9, Ki 0.196, Kd 2000, 40 °C
+tec_root_locus('gains', 'pitaya')           % the gains and source set on rp-f0ea58 now
+tec_root_locus('gains', [53 1.06 2000], 'vary', 'kd')   % the locus over Kd, Kp and Ki held
+tec_root_locus('source', 'pt100', 'gains', [39.9 0.196 585])
+tec_root_locus('T', 15)                     % on the cooling side: half the plant gain
+tec_root_locus('crystal_scale', 1.8)        % a crystal read on another crystal's profile
+tec_root_locus('d_filter', 2, 'step', 0.1)  % a 2 s derivative filter, a step every 0.1 s
+tec_root_locus('designer', true)            % also open Control System Designer, to drag the gain
+out = tec_root_locus(...);                  % the models, closed-loop poles, stable range
+```
+
+- **What is varied:** by default a factor k on all three gains, k = 1 being the
+  gains given; with `'vary'` one gain while the other two stay.
+- **The figure:** two views, the slow poles and a wide one. The squares are the
+  closed-loop poles at the gains given, the diamonds where the locus crosses
+  into the right half-plane. Click a branch for the gain, damping and period
+  at that point.
+- **Printed:** the plant gain and holding drive at T, the stable range of the
+  varied gain, the imaginary-axis crossings worked out with the exact delays,
+  the phase margin, and the closed-loop poles with their damping and period.
+- **The loop it models:**
+  - P and I on the PT100. D on the PT100, or on the crystal, through the PID's
+    5 s filter. A crystal_scale other than 1 multiplies the crystal's D.
+  - The sample-and-hold is a delay of half a step on top of the holder's
+    2.3 s: 0.25 s with D on the crystal (a step every 0.5 s), 0.5 s on the
+    PT100 (every 1 s).
+  - With D on the crystal, the PT100 reading is also 0.5 s old on average.
+  - The delays are replaced by 4th-order Padé approximants for the locus.
+  - It holds only around the setpoint, with the crystal read: the integral
+    band, the output limit and the fallback to the PT100 while the crystal
+    is unlocked are not in it.
+- **What it gives at 40 °C:**
+
+  | Gains (Kp, Ki, Kd) | Stable up to | Slow poles | D-on-crystal mode |
+  |---|---|---|---|
+  | 39.9, 0.196, 2000 | 2.5× | ζ 0.78, and 136 s real | ζ 0.30, 29 s period |
+  | 53, 1.06, 2000 | 2.5× | ζ 0.36, 336 s period | ζ 0.31, 29 s period |
+  | 39.9, 0.196, 585, on the PT100 | 3.3× | ζ 0.46, 74 s period | – |
+
+  With the first gains, Kd alone may go up to 5150 before the loop goes
+  unstable, at a 20 s period. That fits Kd × crystal scale < 4500 from the
+  simulations.
+- **Faster steps or a shorter derivative filter** change little: a step every
+  0.1 s instead of 0.5 s raises that Kd limit to 5550, and a 1 s filter
+  instead of 5 s lifts the D-on-crystal mode's damping from 0.30 to 0.39. The
+  holder's 2.3 s delay and 12 s crystal lag set the limits.
+
+### Designing the gains
+
+[`simulink/tec_pid_design.m`](simulink/tec_pid_design.m) designs Kp and Ki for
+a Kd you choose.
+
+```matlab
+tec_pid_design                              % Kd 2000 on the crystal, crossover 0.02 rad/s, 60°
+tec_pid_design('kd', 1000)
+tec_pid_design('kd', 1000, 'wc', 0.015, 'pm', 65)
+tec_pid_design('source', 'pt100', 'kd', 585)
+tec_pid_design('kd', 1000, 'app', true)     % then tune Kp and Ki by hand in the PID Tuner
+d = tec_pid_design(...);                    % d.gains = [Kp Ki Kd]
+```
+
+- **How:** the derivative closes a loop of its own, from the drive through
+  the crystal (or the PT100) and `Kd·s/(5s + 1)` back to the drive. With Kd
+  fixed, P and I act on the plant with that loop closed, and are designed on
+  it like any PI controller: `pidtune` for the crossover `wc` (rad/s) and the
+  phase margin `pm`, or by hand in the PID Tuner (`'app', true`).
+- **What it prints:**
+  - for the design, and the gains on the Pitaya (or `'compare'`): the stable
+    range, the least damping, the slowest time constant and the crystal's
+    rms wander from 13 mK of PT100 reading noise, each for a crystal read
+    0.6×, 1× and 1.9× its true change;
+  - the same for a range of Kd at the designed Kp and Ki.
+- **The plot:** a 0.5 °C setpoint step (inside the 1 °C integral band, where
+  the loop is linear), the drive for it, and a heat load of 1 % drive.
+- **The noise model** is the closed loop's response to white PT100 noise
+  (13 mK per 1 s reading). It gives the same holding noise as
+  `tec_simulator.py`: 1.5 mK for 39.9/0.196/2000 on the crystal, 3.5 mK for
+  39.9/0.196/585 on the PT100.
+- **What it shows at 40 °C:**
+
+  | Kp / Ki / Kd | Damping (crystal 1× / 1.9×) | Stable to | Noise | 0.5 °C step |
+  |---|---|---|---|---|
+  | 53 / 1.06 / 2000 | 0.31 / 0.09 | 2.5× | 2.4 mK | overshoots 55 %, rings |
+  | 39.9 / 0.196 / 2000 | 0.30 / 0.09 | 2.5× | 1.5 mK | overshoots 20 % |
+  | 59.6 / 0.391 / 2000 (design) | 0.30 / 0.09 | 2.5× | 2.0 mK | overshoots 20 % |
+  | 38 / 0.22 / 1000 (design) | 0.55 / 0.32 | 4.9× | 1.9 mK | overshoots 17 % |
+
+  - **Kd** trades damping for noise: from 2000 down to 1000 the least damping
+    goes from 0.30 to 0.55 and the noise from 1.5 to 1.9 mK. Above 2500 a
+    crystal read 1.9× goes unstable.
+  - **Ki** above about 0.4 costs phase margin and adds noise: Ki 1.06 leaves
+    35° at the PI.
+  - **The setpoint overshoot** comes from P and I acting on the error, and
+    the phase margin sets it. At Kd 1000 and 0.02 rad/s, measured on the
+    PT100, all settling to 2 % in about 7 min:
+
+    | Phase margin | Kp / Ki | Overshoot |
+    |---|---|---|
+    | 50° | 35.6 / 0.349 | 27 % |
+    | 60° | 38 / 0.22 | 17 % |
+    | 70° | 39.4 / 0.084 | 6 % |
+
+    At 80° Ki drops to 0.014 and settling takes 32 min. A small Ki also
+    takes longer to work off a slow disturbance, such as the room drifting.
 
 ### Accuracy and limits
 
@@ -799,3 +919,207 @@ by tick from `src/domain/tec_controller.py` and `src/workers/tec_worker.py`.
   wrong at the next by the change in the crystal's calibration error: most
   likely half_cal's, −0.4 °C to +1.1 °C against the PT100 across 15-65 °C. The
   replays of those runs used that controller.
+
+---
+
+## 10. Archiving and comparing calibrations
+
+Two tools keep calibration runs comparable across crystals:
+[`cal_archive.py`](cal_archive.py) stores each calibration session in a fixed
+layout, and [`cal_summary.py`](cal_summary.py) analyses every session the same
+way and tabulates them.
+
+### Archive a session the day it is taken
+
+A run CSV on the Pitaya is the only copy, and the logger deletes finished runs
+when the SD card fills (see "When the disk fills up"). The calibration points
+are cleared between crystals. Archive right after the sequence:
+
+```bash
+python tools/cal_archive.py list                         # runs, their points, what is archived
+python tools/cal_archive.py pull qcm_run_2026-11-17_151450 --crystal infi2439_SC_2 \
+    --mode upper --mount 1 --profile infi2439_SC_2_20261117_high_B_mode \
+    --note "anything the log does not say"
+```
+
+It uses only the HTTP API (no SSH key, standard library only) and changes
+nothing on the Pitaya. A session is one crystal, one seating in the holder, one
+B-mode and one run:
+
+```
+calibrations/
+  infi2439_SC_2/
+    crystal.json                    fill in: supplier, lot, label, notes
+    2026-11-17_1514_m1_upper/       start time _ mount number _ B-mode
+      run.csv.gz                    the run, all parts merged (not in git)
+      points.json                   this run's calibration points, raw
+      settings_at_start.json        the log's own SETTINGS row
+      sequence.json tec.json settings.json   only when archived within 12 h
+      profile.json                  the profile fitted from these points
+      session.json                  crystal, mount, mode, notes, file hashes
+      summary.json loop.png         written by cal_summary.py
+      run_refit.csv.gz refit.png    the run recompensated with its own fit (csv not in git)
+  summary.csv  curves.csv           one row per session; curves on a 5 °C grid
+```
+
+- **Mount** is the seating number. Reseating a crystal makes a new mount, so
+  crystal-to-crystal differences can be told from mount-to-mount ones.
+- **Mode** is the B-mode used as the thermometer, upper or lower. Never pool
+  the two.
+- **Config** (sequence, TEC, settings) is taken only while it can still be the
+  run's own, by default within 12 h of the run's end; `--config` /
+  `--no-config` override it.
+- **Files are never overwritten.** Running `pull` again only adds what is
+  missing, and it stops on a file whose content would change (`--force`).
+- **After the fact:** a session can be built from local files instead:
+  `--log` (CSV parts in order), `--points-from` (points.json copies),
+  `--point-ids` (points taken with no log open), `--sequence-file`,
+  `--tec-file`, `--profile-file`.
+- **Clock-dependent fields** (`fM_corr`, `fT_corr`, `clock_ppm`) are dropped from
+  the points; the summary recomputes them from the raw frequencies.
+
+### Summarise
+
+```bash
+python tools/cal_summary.py --plot                       # every session, plus loop.png each
+python tools/cal_summary.py calibrations/infi2439_SC_2/2026-11-17_1514_m1_upper
+python tools/cal_summary.py --points merged              # add plateaus that have no recorded point
+```
+
+It needs numpy (and matplotlib for `--plot`). Per session it:
+
+- keeps the samples with both modes locked, averages them to 1 s, and takes
+  the board clock out the way the instrument does (`--tempco`, `--lag`);
+- fits the profile's cubics through the points and solves the crystal's
+  temperature from fT − ρ·fM, as `absolute_temperature()` does;
+- reports the residual (fM minus the fit at that temperature) as rms over the
+  points, leave-one-out, and peak-to-peak over the continuous log;
+- measures hysteresis two ways:
+  - **points:** heating minus cooling points, using only points at least
+    10 °C inside the range and 10 °C past the last reversal. It is done once
+    through the B-mode and once with the PT100 alone, which involves no B-mode
+    at all;
+  - **continuous:** a cubic per leg plus a shared ramp-rate term, fitted to the
+    1 s data of the longest heating and cooling legs. This gives the branch
+    gap at 30/40/50 °C and the rate term;
+- derives a point from the end of every TEC plateau in the log. These stand in
+  when fewer than 4 points were recorded, and are checked against the recorded
+  ones otherwise: on 13–17 Nov they agree to 0.06 Hz in fM;
+- checks the stored profile against the refit, and the B-mode against the
+  amplitude trend (the upper mode fades with temperature, the lower grows);
+- recompensates the whole run with the session's own fit (below).
+
+**Recompensation.** The compensated columns a run logs were computed with
+whatever profile was active during the run, usually an older calibration. They
+say little about the calibration the run produced. `run_refit.csv.gz` is the run
+log row for row, with the six derived columns recomputed with the session's own
+fit: `comp_mass_freq_hz`, `thickness_comp_nm`, `thickness_uncomp_nm`, both
+rates and `temperature_c`. A `REFIT` event row comes first and says how they
+were recomputed. It opens like any run log (`tools/csv_plotter.py
+calibrations/.../run_refit.csv.gz`).
+
+It runs the instrument's own code (`TempCompAlgorithm`, `RateEstimator`) under
+the instrument's rules:
+- **Frequencies:** each row's frequencies are divided by its `clock_ppm`. A log
+  without that column takes the clock error from its die temperature instead.
+- **Reference:** the first calibration point. The recorder takes a point
+  only once the temperature has settled, so the PT100 there is the crystal's
+  temperature.
+  - The compensated thickness reads 0 at that point, and rows before it are
+    worked out against it too.
+  - `--ref log` takes the reference where the instrument does, at the log's
+    first locked row and again after every ZERO. On a run started while the
+    TEC is still moving this gives the wrong T start. On 18 Nov the PT100 read
+    25.56 °C while the crystal was at 24.46 °C, which turned 0.005 nm rms
+    into 0.027 nm.
+- **T start:** the PT100 at the reference. `--t-start crystal` takes the
+  crystal's own temperature from the fit instead, but that depends on the fit
+  being checked. Without a PT100 reading it falls back to the crystal, and
+  `summary.json` records which source was used.
+- **Temperature hold:** the temperature is held while the temp-mode lock flag
+  is down.
+- **Rate:** the rate is fitted over the run's rate window.
+
+Replayed with the run's own profile and T start, this reproduces the logged
+columns on 18 Nov:
+- compensated frequency to 0.05 Hz;
+- thickness to 0.0004 nm;
+- temperature to 0.01 °C;
+- rate to 1e-5 nm/s.
+
+The rate is fitted to the logged rows rather than every sample, so it is a
+little noisier than the logged one.
+
+The summary rates how well temperature is cancelled over the span of the points
+(`refit` in `summary.json`, and the columns in `summary.csv`):
+- `uncomp_p2p_nm`: what temperature alone does to the thickness;
+- `comp_rms_nm` and `comp_p2p_nm`: what is left after compensation (rms about
+  the mean);
+- `suppression`: the ratio of the two peak-to-peak values;
+- `live_comp_rms_nm`: the same rms for the columns as logged.
+
+With `--plot`, `refit.png` shows the crystal's temperature, the uncompensated
+and compensated thickness, and the compensated thickness on its own scale.
+`--no-refit` skips the whole step. The step takes ~5 s for a 2 h run and about
+a minute for a day.
+
+`summary.csv` has one row per session. `curves.csv` holds each mode's curve
+relative to 25 °C on a 5 °C grid. Compare crystals by these curves, not by
+their cubic coefficients, which are strongly correlated with each other. Rerun
+the summary whenever `cal_summary.py` changes: every session is then analysed by
+the same code, and `summary.json` records which version.
+
+## 11. Noise tests
+
+Two tools compare the instrument's noise between hardware changes (fan speed,
+power supply, housing): [`noise_rec.py`](noise_rec.py) records on the Pitaya,
+and [`noise_report.py`](noise_report.py) analyses the recordings on the PC.
+
+The recorder only listens to `/ws`. It sends nothing to the instrument: no lock,
+zero, log or setting change. It runs on the Pitaya so that a dropped SSH or
+network connection cannot cut a recording short:
+
+```bash
+scp tools/noise_rec.py root@rp-f0ea58.local:/root/
+ssh root@rp-f0ea58.local "mkdir -p /root/noise_runs; setsid nohup /root/QCM_red_pitaya/.venv/bin/python /root/noise_rec.py baseline 1200 > /root/noise_runs/baseline.out 2>&1 < /dev/null &"
+```
+
+Each run lands in `/root/noise_runs/<pitaya time>_<label>/` (`ws.jsonl.gz`,
+`before.json`, `after.json`, and `DONE` once complete). Copy the run
+directories to the PC and compare them, the reference run first:
+
+```bash
+python tools/noise_report.py --last=15 out/ runs/20261120_102134_baseline runs/..._fan_low
+```
+
+It writes `metrics.json`, `metrics.csv` (one column per run),
+`allan.png`, `spectra.png` and a `timeseries_<run>.png` per run. The docstring
+lists the metrics.
+
+For a fair comparison:
+
+- Keep everything else the same: crystal, TEC (off), sample and publish rates,
+  the open browser tabs.
+- Let the board settle after each change. A fan or supply change moves the
+  board temperature, and with it the reference clock (about 0.3 ppm per °C),
+  for 20–30 min. Watch the TSic and die temperatures in the time-series figure.
+  `--last` judges the same length of settled data from every run.
+- Short-τ numbers (residual noise, spikes, Allan deviation at 0.1–1 s) are
+  barely affected by drift. Long-τ numbers (10 s and more) mostly measure the
+  thermal drift.
+- The 10 Hz stream is every tenth sample of the 100 Hz loop, not an average,
+  so noise above 5 Hz folds into it, including tones from a fan or a switching
+  supply.
+
+## 12. Diffing Altium files
+
+[`altium_text.py`](altium_text.py) prints a SchDoc or PcbDoc as text (parts
+with values and footprints, notes, netlist; footprint placement and which kind
+of layout primitive changed), so `git diff` and `git log -p` show schematic and
+PCB changes. Enable it once per clone:
+
+```bash
+git config diff.altium.textconv "python tools/altium_text.py"
+```
+
+See [Hardware/README.md](../Hardware/README.md#seeing-what-changed) for examples.

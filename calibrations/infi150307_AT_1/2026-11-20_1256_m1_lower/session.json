@@ -1,0 +1,61 @@
+{
+ "crystal": "infi150307_AT_1",
+ "mount": 1,
+ "mode": "lower",
+ "holder": null,
+ "run": "qcm_run_2026-11-20_125645",
+ "start_utc": "2026-11-20T12:56:45+00:00",
+ "end_utc": "2026-11-20T14:25:20+00:00",
+ "log_rows": 53157,
+ "complete": true,
+ "points": {
+  "count": 13,
+  "ids": [
+   216,
+   217,
+   218,
+   219,
+   220,
+   221,
+   222,
+   223,
+   224,
+   225,
+   226,
+   227,
+   228
+  ],
+  "sources": [
+   "http://rp-f0ea58.local:8000/calibration"
+  ]
+ },
+ "events": [
+  {
+   "time": "2026-11-20T12:56:45+00:00",
+   "event": "RUN_START",
+   "detail": "T=29.8281 mat_dens=12020.0 z_ratio=1.0 mode=compensated T_source=pt100"
+  },
+  {
+   "time": "2026-11-20T14:25:20+00:00",
+   "event": "RUN_STOP",
+   "detail": ""
+  }
+ ],
+ "profile": "infi150307_AT_1_lower_B_mode",
+ "config": "taken from the Pitaya 0.0 h after the run ended",
+ "notes": [
+  "AT-cut crystal. Temperature mode: the lower B-mode near 6561.5 kHz (user, 20 Nov); the 09:23 run used the upper one near 6568.1 kHz.",
+  "Mount number assumed: same seating as the 09:23 upper-mode run (not recorded)."
+ ],
+ "archived_utc": "2026-11-20T14:27:53+00:00",
+ "archive_tool": "v1.0.0-54-gbb0a630-dirty",
+ "files": {
+  "points.json": "c12b858d2379d1062bf504cd68d354a1e32c079bebb59503cdfc5f039c465200",
+  "profile.json": "33a96793325e30209688c06e90a6fc267f96002f677f29fb52543f6b4a2141c2",
+  "run.csv.gz": "11c4e83c24e1c6ea29beca5e5f570268095d7fe89fdab8178c7c557934b3bcc9",
+  "sequence.json": "3b6f6a146bddd93704b3f55090c1a4c8f482bea1bca76fed3783a1b66c74fe68",
+  "settings.json": "5d0cb3e78f15e534494d253d3aa4d6db11d34dffdd65548a6b591665b0570796",
+  "settings_at_start.json": "08c419b3ac122e876b0c807dfc7aecbe10b1757cde9953e3065b665f1350a97f",
+  "tec.json": "9edfa2e8e90d357dcf8e531daf7d7242ac3ac8fa6ad3444ff28372d2e98587ea"
+ }
+}

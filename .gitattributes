@@ -33,3 +33,9 @@
 ## PC that has no way to re-download it.
 *.whl binary
 *.woff2 binary
+
+## Altium design files are binary; git diff shows a text view of them (parts,
+## notes, netlist, footprint placement) through tools/altium_text.py once
+## diff.altium.textconv is set in the clone (see Hardware/README.md)
+*.SchDoc binary diff=altium
+*.PcbDoc binary diff=altium

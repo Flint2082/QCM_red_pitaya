@@ -1,0 +1,58 @@
+{
+ "crystal": "infi2439_SC_3",
+ "mount": 1,
+ "mode": "upper",
+ "holder": null,
+ "run": "qcm_run_2026-11-19_111708",
+ "start_utc": "2026-11-19T11:17:08+00:00",
+ "end_utc": "2026-11-19T13:19:55+00:00",
+ "log_rows": 73669,
+ "complete": true,
+ "points": {
+  "count": 13,
+  "ids": [
+   176,
+   177,
+   178,
+   179,
+   180,
+   181,
+   182,
+   183,
+   184,
+   185,
+   186,
+   187,
+   188
+  ],
+  "sources": [
+   "http://rp-f0ea58.local:8000/calibration"
+  ]
+ },
+ "events": [
+  {
+   "time": "2026-11-19T11:17:08+00:00",
+   "event": "RUN_START",
+   "detail": "T=24.9893 mat_dens=12020.0 z_ratio=1.0 mode=compensated T_source=pt100"
+  },
+  {
+   "time": "2026-11-19T13:19:55+00:00",
+   "event": "RUN_STOP",
+   "detail": ""
+  }
+ ],
+ "profile": "infi2439_SC_3_20261119_high_B_mode",
+ "config": "taken from the Pitaya 0.0 h after the run ended",
+ "notes": [],
+ "archived_utc": "2026-11-19T13:20:50+00:00",
+ "archive_tool": "v1.0.0-51-g3f1150c-dirty",
+ "files": {
+  "points.json": "d2fc3c1a44fdf6c9dfa0b1ffd528f9c498b40c5bc4472c72ef08f5f0403a94de",
+  "profile.json": "946af4075f0601377cdcff4a3f452e72f800e9ac43786337dadc672a52291ee1",
+  "run.csv.gz": "3af383d55fb20cfdb9ac30a4126d24f8da210f4808b7b4c6ad37f4065d21a080",
+  "sequence.json": "58950f59ab6801da621a5939b81249d7da2bc5fc9d152d778775999d04c10c50",
+  "settings.json": "53e24e3e98e42fa5dc98058056d1c7316730a99f03c6e33fb5a01374a1bf974a",
+  "settings_at_start.json": "18ca87e8a0eb87a485040a9b7d2d65809d4de01204ac2a1fd2f50b0812ae413c",
+  "tec.json": "d79dbf30209b1e2370e907aa274a531f9089fe43d48d35560d59dc0010a39e08"
+ }
+}

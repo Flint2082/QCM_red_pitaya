@@ -30,6 +30,32 @@ class SweepCompleteEvent(Event):
     name: str | None = None  # CSV the sweep was recorded to, None = not recorded
 
 @dataclass
+class AutoSetProgressEvent(Event):
+    """An AUTO-CONFIG stage starting. new_trace: the points after this are a new
+    sweep (the client clears its sweep plot); points: how many it will have."""
+    stage: str
+    message: str
+    oscillator_idx: int
+    new_trace: bool = False
+    points: int = 0
+
+@dataclass
+class AutoSetResultEvent(Event):
+    """How an AUTO-CONFIG or a NULL REFERENCE ended (domain/autoset.AutoSetResult)."""
+    ok: bool
+    message: str
+    kind: str = "autoset"   # "autoset" or "null"
+    freq_mass: float | None = None
+    freq_temp: float | None = None
+    strength_mass: float | None = None
+    strength_temp: float | None = None
+    modes: list = field(default_factory=list)
+    ref_gain: float | None = None
+    ref_gain_limited: bool = False
+    leftover_lock: float | None = None
+    leftover_total: float | None = None
+
+@dataclass
 class MeasurementEvent(Event):
     data: MeasurementData
 
@@ -106,6 +132,29 @@ class ZeroEvent(Event):
     compensated: bool
     t_start: float
     t_source: str
+
+@dataclass
+class DepositEvent(Event):
+    """The film measured since one thickness reference, for the crystal's
+    material log: sent when a log opens on the reference, once a minute while
+    it is logged, and when the log stops or a ZERO takes a new reference
+    during it. A reference nothing was logged on is never sent. While no log
+    is open the entry does not change; a new log on the same reference brings
+    it up to the whole film since the reference. Times are Unix
+    seconds; thickness_nm is the film on the crystal (tooling ratio taken out);
+    f_start/f_end are the temperature-clean mass-mode frequency at the
+    reference and at the last sample with the mass mode locked."""
+    id: str
+    material: str
+    mat_dens: float
+    z_ratio: float
+    start: float
+    end: float
+    thickness_nm: float
+    f_start: float
+    f_end: float
+    compensated: bool
+    open: bool
 
 @dataclass
 class TargetReachedEvent(Event):

@@ -1,0 +1,14 @@
+LTspice 24.0.9 for Windows
+Circuit: * D:\Repos\QCM_red_pitaya\Claude outputs\cap_null_2026-11-27\null_compare.asc
+Start Time: Fri Nov 27 12:07:44 2026
+solver = Normal
+Maximum thread count: 4
+tnom = 27
+temp = 27
+method = modified trap
+WARNING: Less than two connections to node d_ideal.  This node is used by b1.
+WARNING: Less than two connections to node d_match.  This node is used by b2.
+WARNING: Less than two connections to node d_k.  This node is used by b3.
+Direct Newton iteration for .op point succeeded.
+Total elapsed time: 0.108 seconds.
+

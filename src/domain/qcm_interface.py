@@ -116,6 +116,15 @@ OUTPUT_GAIN_FRAC_BITS = 32
 OUTPUT_GAIN_MAX = 0.5                  # half scale — see above
 OUTPUT_GAIN_RAW_MAX = 2 ** 31 - 1      # largest word that is positive read either way
 
+# Weight of the reference arm in the error signal: the FPGA forms
+# DELTA = IN1 - ref_gain * IN2 before both PLLs. It replaces turning the trim
+# capacitor: scaling the reference copy is what the capacitor did, set from
+# software and to a far finer step (domain/autoset.py finds the value). Its
+# width, binary point and sign are read from the .fpg (FPGAInterface.
+# register_format) rather than assumed here. A bitstream without the register
+# subtracts IN2 at unity, as before.
+REF_GAIN_REGISTER = "ref_gain"
+
 
 class QCMInterface:
     def __init__(self, fpga):
@@ -304,6 +313,30 @@ class QCMInterface:
             print("[QCM] Bitstream has no output_gain registers — drive gain "
                   "control and AGC are inactive (fixed hardware drive)")
 
+        # Reference-arm weight (see REF_GAIN_REGISTER). None when this bitstream
+        # has no such register, or the .fpg does not say how to write it.
+        self._ref_gain_fmt = None
+        if self.fpga.has_register(REF_GAIN_REGISTER):
+            fmt = getattr(self.fpga, "register_format", lambda name: None)(REF_GAIN_REGISTER)
+            if fmt is None:
+                print(f"[QCM] {REF_GAIN_REGISTER} is in the register map but the .fpg gives "
+                      f"no format for it — reference weighting left as the bitstream set it")
+            else:
+                self._ref_gain_fmt = fmt
+                # The register powers up at its init_val, 0 in the 2026-11-27
+                # build: no reference subtracted at all. Unity is what every
+                # bitstream before the register did, so that is where it starts;
+                # the server then writes this box's own null over it, if it has
+                # one (settings "ref_gain").
+                if self.getRefGain() == 0:
+                    self.setRefGain(1.0)
+                lo, hi = self.refGainRange()
+                print(f"[QCM] {REF_GAIN_REGISTER}: {'signed' if fmt['signed'] else 'unsigned'} "
+                      f"{fmt['bits']}.{fmt['bin_pt']}, {lo:g} to {hi:g}; now {self.getRefGain():.6f}")
+        else:
+            print(f"[QCM] Bitstream has no {REF_GAIN_REGISTER} register — the reference arm "
+                  f"is subtracted at unity; null it with the trim capacitor")
+
         # Front-panel LEDs; LED 1 comes on here, the bitstream being loaded.
         self.leds = StatusLEDs(self.fpga)
 
@@ -346,6 +379,43 @@ class QCMInterface:
             self.fpga.write_register(register_name='output_gain_' + str(osc_index), value=raw)
             self._output_gain_raw[osc_index] = raw
         return raw / 2 ** OUTPUT_GAIN_FRAC_BITS
+
+    def hasRefGain(self) -> bool:
+        return self._ref_gain_fmt is not None
+
+    def refGainRange(self) -> tuple[float, float]:
+        """Smallest and largest weight the register can hold."""
+        fmt = self._ref_gain_fmt
+        if fmt is None:
+            return (1.0, 1.0)
+        bits, scale = fmt["bits"], 2 ** fmt["bin_pt"]
+        if fmt["signed"]:
+            return (-(2 ** (bits - 1)) / scale, (2 ** (bits - 1) - 1) / scale)
+        return (0.0, (2 ** bits - 1) / scale)
+
+    def setRefGain(self, gain: float):
+        """Write the reference-arm weight, clamped to what the register holds and
+        rounded to its step. Returns the value now in force, or None without
+        the register."""
+        fmt = self._ref_gain_fmt
+        if fmt is None:
+            return None
+        lo, hi = self.refGainRange()
+        gain = min(max(float(gain), lo), hi)
+        raw = int(round(gain * 2 ** fmt["bin_pt"]))
+        word = raw & ((1 << fmt["bits"]) - 1)   # two's complement when signed
+        self.fpga.write_register(register_name=REF_GAIN_REGISTER, value=word)
+        return raw / 2 ** fmt["bin_pt"]
+
+    def getRefGain(self):
+        """The weight in the register, read back from it; None without one."""
+        fmt = self._ref_gain_fmt
+        if fmt is None:
+            return None
+        raw = self.fpga.read_register(REF_GAIN_REGISTER) & ((1 << fmt["bits"]) - 1)
+        if fmt["signed"]:
+            raw = self.to_signed(raw, fmt["bits"])
+        return raw / 2 ** fmt["bin_pt"]
 
     def setAGC(self, osc_index, enabled=None, manual_gain=None, target_amp=None):
         """Configure automatic gain control for one oscillator; only the fields
@@ -708,6 +778,15 @@ class QCMInterface:
             
             
     
+    def probe(self, osc_index: int, freq: float, settle: float):
+        """One open-loop point: park this oscillator's tone at `freq`, give the
+        demodulator `settle` s, and return (amplitude, phase). The caller sets
+        the loops up for it (standby, the integrator at 0), as a sweep does."""
+        self.setFreq(osc_index, freq)
+        self.reset()  # restart the demodulator on the new tone
+        time.sleep(settle)
+        return self.getMag(osc_index), self.getPhase(osc_index)
+
     def sweep(self, osc_index: int, start: float, stop: float, step: float, timestep: float):
         self.standby(1)
         self.standby(2)
@@ -861,6 +940,8 @@ class QCMInterface:
             },
             "parked": sorted(self._parked),
             "window_size": self.WINDOW_SIZE,
+            # Weight of the reference arm in DELTA; None on a bitstream without it.
+            "ref_gain": self.getRefGain(),
             "agc": {
                 "available":  self._has_output_gain,
                 "loop_gain":  self.AGC_LOOP_GAIN,
@@ -918,7 +999,23 @@ class QCMInterface:
             print(f"Reference set: fM={self.fM_start}, fT={self.fT_start}, T={self.T_start}")
         else:
             print(f"Reference set (uncompensated, mass mode only): fM={self.fM_start}")
-        
+
+    def measuredTemperature(self) -> float | None:
+        """The temperature the compensation solves from the frequencies now,
+        under the current reference: what a ZERO carries into the next one (see
+        QCMWorker._take_reference). A look only: the running solve is left where
+        it was. None without a compensated reference or a solution."""
+        tc = getattr(self, 'temp_comp', None)
+        if tc is None or not self.compensated:
+            return None
+        scale = self.clockScale()
+        last = tc._last_T
+        try:
+            T = tc.FreqToTemp(self.getFreq(2) / scale, self.getFreq(1) / scale)[0]
+        finally:
+            tc._last_T = last
+        return float(T) if T is not None and math.isfinite(T) else None
+
     def getTelemetry(self) -> TelemetryData:
         """One sample of everything the hardware reports directly. Needs no
         measurement reference and no calibration, so it is available in every

@@ -1,0 +1,228 @@
+{
+ "time": 1795170094.0851648,
+ "/settings": {
+  "oscillators": {
+   "1": {
+    "int_gain": 1e-07,
+    "lpf_freq": 200.0,
+    "inverted": true,
+    "agc_enabled": false,
+    "manual_gain": 0.25,
+    "target_amp": 1024.0
+   },
+   "2": {
+    "int_gain": 1e-07,
+    "lpf_freq": 200.0,
+    "inverted": true,
+    "agc_enabled": false,
+    "manual_gain": 0.25,
+    "target_amp": 1024.0
+   }
+  },
+  "output_mode": 0,
+  "measurement": {
+   "mode": "compensated",
+   "ambient_temp": 23.0,
+   "t_start_source": "pt100",
+   "mat_dens": 12020.0,
+   "z_ratio": 1.0,
+   "target_thickness": 0.0,
+   "rate_window": 5.0
+  },
+  "acquisition": {
+   "sample_rate": 100.0,
+   "publish_rate": 10.0,
+   "log_rate": 10.0,
+   "limits": {
+    "sample_rate": [
+     1.0,
+     100.0
+    ],
+    "publish_rate": [
+     1.0,
+     25.0
+    ],
+    "log_rate": [
+     0.0,
+     100.0
+    ]
+   }
+  },
+  "pll": {
+   "window_size": 4096,
+   "capture_range": 2048.0
+  },
+  "lock_detect": {
+   "phase_tolerance": 0.2,
+   "phase_std": 0.1
+  },
+  "auto_relock": false,
+  "temp_hold": true,
+  "freq_tracking": {
+   "enabled": true,
+   "interval": 10.0
+  },
+  "storage_reclaim": {
+   "prune_old_runs": true,
+   "trim_current_run": true
+  },
+  "lock_frequencies": {
+   "mass": 5978100.0,
+   "temp": 6561500.0
+  },
+  "lock_aim": {
+   "mode": "fixed",
+   "temperature": 30.0,
+   "ratio": 1.0975678117693979,
+   "temp": 6561370.1
+  },
+  "clock_correction": {
+   "tempco_ppm": 0.25,
+   "lag_s": 480.0,
+   "ref_c": 45.0
+  },
+  "coefficients": {
+   "fM_0": 5978115.667139996,
+   "fM_1": 0.5793535928012006,
+   "fM_2": -0.0900465686385262,
+   "fM_3": 0.0008837426389992635,
+   "fT_0": 6561954.49702072,
+   "fT_1": -17.37760257553886,
+   "fT_2": -0.1393227166561986,
+   "fT_3": 0.0013284930529829514
+  }
+ },
+ "/tec": {
+  "settings": {
+   "pwm_freq": 100.0,
+   "kp": 60.0,
+   "ki": 0.776,
+   "kd": 500.0,
+   "source": "crystal",
+   "max_output": 100.0,
+   "heat_dir": 0,
+   "setpoint": 25.0,
+   "t_min": 5.0,
+   "t_max": 75.0,
+   "at_amplitude": 30.0,
+   "at_hysteresis": 0.1,
+   "at_rule": "tyreus_luyben",
+   "i_band": 1.0
+  },
+  "status": {
+   "available": true,
+   "reason": null,
+   "enabled": false,
+   "mode": "off",
+   "fault": null,
+   "message": null,
+   "save_error": null,
+   "source": "crystal",
+   "source_name": "Crystal",
+   "temperature": 23.2607421875,
+   "feedback": 23.36231808110034,
+   "reading_problem": null,
+   "setpoint": 25.0,
+   "output": 0.0,
+   "p": 0.0,
+   "i": 0.0,
+   "d": 0.0,
+   "crystal": {
+    "in_use": true,
+    "dropped": null,
+    "crystal": 23.36231808110034,
+    "scale": null,
+    "offset": 0.07867819706071089
+   },
+   "on": "crystal",
+   "d_on": "crystal",
+   "registers": {
+    "PWM_en": 0,
+    "PWM_thresh": 0
+   },
+   "autotune": null,
+   "last_tune": null,
+   "timestamp": 1795170094.1610308
+  },
+  "sources": {
+   "pt100": "PT100",
+   "pt100_crystal_d": "PT100 + crystal for D",
+   "crystal": "Crystal"
+  },
+  "rules": {
+   "tyreus_luyben": "Tyreus-Luyben (gentle)",
+   "no_overshoot": "Ziegler-Nichols, no overshoot",
+   "ziegler_nichols": "Ziegler-Nichols (fast)"
+  },
+  "limits": {
+   "pwm_freq": [
+    100.0,
+    100000.0
+   ],
+   "kp": [
+    0.0,
+    1000.0
+   ],
+   "ki": [
+    0.0,
+    100.0
+   ],
+   "kd": [
+    0.0,
+    100000.0
+   ],
+   "max_output": [
+    0.0,
+    100.0
+   ],
+   "setpoint": [
+    -20.0,
+    100.0
+   ],
+   "t_min": [
+    -20.0,
+    100.0
+   ],
+   "t_max": [
+    -20.0,
+    100.0
+   ],
+   "at_amplitude": [
+    1.0,
+    100.0
+   ],
+   "at_hysteresis": [
+    0.0,
+    5.0
+   ],
+   "i_band": [
+    0.0,
+    100.0
+   ]
+  }
+ },
+ "/version": {
+  "software": {
+   "version": "v1.0.0-69-g2ebeb96",
+   "commit": "2ebeb962a81c17643b66883f9205656aa3232365",
+   "commit_date": "2026-11-20T08:20:51+00:00",
+   "dirty": false,
+   "restart_needed": false
+  },
+  "fpga": {
+   "fpg": "qcm_rp_2026-11-16_1439.fpg",
+   "build_date": "2026-11-16T14:34:07",
+   "bitstream_sha256": "41becb737534b7beda53636f1a4bd2972a4c56ad8ba151f6913f877cd240ef00",
+   "fabric_build_time": null
+  }
+ },
+ "/state": {
+  "state": "IDLE",
+  "measuring": true
+ },
+ "uptime": "7315.88 11314.28",
+ "loadavg": "0.70 0.54 0.46 3/89 583",
+ "df": "/dev/root       29968824 8023680  20660652  28% /",
+ "qcm_ps": "PID %CPU   RSS     ELAPSED COMMAND\n  351 41.2 52788    02:01:18 /root/QCM_red_pitaya/.venv/bin/python main.py",
+ "die_raw": "2575"
+}

@@ -2,9 +2,12 @@
 #
 # running the calibration Peltier's temperature loop (domain/tec_controller.py)
 # reading the feedback temperature: the PT100 from the temperature worker, and
-#   on "PT100 + crystal for D" the crystal's own temperature fed in by the
-#   server for the derivative, while domain/tec_controller.CrystalCheck trusts
-#   it (the PT100 at a quarter of Kd otherwise)
+#   the crystal's own temperature fed in by the server: on "PT100 + crystal
+#   for D" for the derivative, on "Crystal" for P, I and D, whenever there is
+#   a current one (domain/tec_controller.CrystalCheck). Without one the
+#   PT100 stands in: for D at a quarter of Kd, and on "Crystal" plus the
+#   crystal's offset from it, at gains for its lag (STAND_IN_SHARES). The
+#   PT100 guards t_min/t_max on every source
 # writing the FPGA's PWM registers
 # switching the TEC off on a limit, a lost reading, an error or a shutdown
 # reporting every step as a TecStatusEvent
@@ -20,7 +23,7 @@
 import threading
 import time
 import traceback
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from domain.tec_controller import (GAINS, LIMITS, PID, REGISTERS, RULES, SETTINGS_FILE, SOURCES, CrystalCheck,
                                    RelayAutotune, Settings, load_settings, pwm_words, save_settings,
@@ -32,9 +35,24 @@ class TECWorker(threading.Thread):
     TICK_S = 0.1            # s between looks for a new reading
     MIN_STEP_S = 0.5        # s, least time between two control steps (the crystal reads at ~10 Hz)
     CRYSTAL_D = "pt100_crystal_d"   # the source with the derivative on the crystal
+    CRYSTAL = "crystal"             # the source with P, I and D on the crystal
     MAX_DT = 5.0            # s, longest step the integral takes in one go
     SENSOR_MAX_AGE = 3.0    # s, an LTC2986 round older than this is not current
     CRYSTAL_MAX_AGE = 2.0   # s, likewise for the crystal temperature
+    # °C: on "Crystal", a reading further than this from the PT100 is set aside
+    # (a mode hop, or the profile of another crystal). The PT100's lag behind
+    # the crystal reaches ~2 °C in full-drive ramps on the holder model, and a
+    # poor profile adds ~1 °C (half_cal: -0.4 to +1.1 °C over 15-65 °C).
+    CRYSTAL_MAX_DIFF_C = 5.0
+    # (Kp, Ki, Kd) shares while the PT100 stands in for the crystal on
+    # "Crystal". The relay autotune finds Ku 120-136 %/°C and Tu 54-56 s on the
+    # crystal, 88 and 92 s on the PT100 (holder model, and the 13 Nov
+    # autotune); Tyreus-Luyben then gives the PT100 0.65 times the Kp, 0.4
+    # times the Ki and about the same Kd. Simulated, a 10 °C step finished on
+    # the PT100 overshoots 4-50 mK with 45.3/0.5/1000 (1.3-1.4 °C at full
+    # gains), 0.3-0.5 °C with 54.5/0.462/464 (1.8-2.0 °C), and settles in
+    # 9-16 min.
+    STAND_IN_SHARES = (0.65, 0.4, 1.0)
     STALE_S = 5.0           # s without a reading: drive to zero and hold the integral
     STALE_FAULT_S = 60.0    # s without a reading: switch off
     IDLE_PUBLISH_S = 1.0    # s between status events while nothing is stepping
@@ -64,10 +82,12 @@ class TECWorker(threading.Thread):
         self.last_tune: dict | None = None
         self._crystal: tuple[float | None, float | None] = (None, None)   # (timestamp, °C)
         self._check = CrystalCheck()
-        self._crystal_d = False                  # the derivative was on the crystal at the last reading
+        self._on_crystal = False                 # the crystal was in use at the last reading
         self._last_ts: float | None = None       # timestamp of the reading last stepped on
         self._last_good: float = time.time()     # when a usable reading last came in
-        self._reading = (None, None, "no reading yet")   # (timestamp, PT100 °C, problem)
+        # (timestamp, PT100 °C, feedback °C, problem); the feedback is what P
+        # and I act on: the PT100, the crystal, or the PT100 plus its offset
+        self._reading = (None, None, None, "no reading yet")
         self._d_pv: float | None = None          # what the derivative acts on: the crystal, or the PT100
         self._last_publish = 0.0
         self._written: dict[str, int] = {}
@@ -101,8 +121,8 @@ class TECWorker(threading.Thread):
         print("TEC worker stopped")
 
     def _tick(self, now: float):
-        ts, pv, self._d_pv, problem = self._read(now)
-        self._reading = (ts, pv, problem)
+        ts, p, pv, self._d_pv, problem = self._read(now)
+        self._reading = (ts, p, pv, problem)
         self._watch_crystal()
         fresh =(pv is not None and ts != self._last_ts
                  and (self._last_ts is None or ts - self._last_ts >= self.MIN_STEP_S))
@@ -110,7 +130,7 @@ class TECWorker(threading.Thread):
             self._last_good = now
         if self.mode in ("pid", "autotune"):
             if fresh:
-                self._step(ts, pv, now)
+                self._step(ts, p, pv, now)
                 self._publish(now)
                 return
             if now - self._last_good > self.STALE_FAULT_S:
@@ -123,36 +143,72 @@ class TECWorker(threading.Thread):
         if now - self._last_publish >= self.IDLE_PUBLISH_S:
             self._publish(now)
 
+    def _uses_crystal(self) -> bool:
+        return self.settings.source in (self.CRYSTAL_D, self.CRYSTAL)
+
     def _watch_crystal(self):
-        """React to the derivative moving between the crystal and the PT100."""
-        crystal_d = self.settings.source == self.CRYSTAL_D and self._check.in_use
-        if crystal_d == self._crystal_d:
+        """React to the loop moving between the crystal and the PT100, and to
+        a jump in the crystal's reading."""
+        on_crystal = self._uses_crystal() and self._check.in_use
+        whole = self.settings.source == self.CRYSTAL
+        jumped, self._check.jumped = self._check.jumped, None
+        if on_crystal == self._on_crystal:
+            if on_crystal and jumped is not None:
+                # A mode hop or a false lock: no rate of the temperature.
+                self._pid.forget_measurement()
+                print(f"[TEC] Crystal reading jumped {jumped:+.2f} °C: derivative restarted")
+                if self.mode in ("pid", "autotune"):
+                    self.message = (f"crystal reading jumped {jumped:+.2f} °C (mode hop or false lock?): "
+                                    f"derivative restarted")
             return
-        self._crystal_d = crystal_d
+        self._on_crystal = on_crystal
         # The derivative's reading switches between the crystal and the PT100:
-        # start it afresh rather than take the switch for a step. P and I act
-        # on the PT100 either way and carry straight on.
+        # start it afresh rather than take the switch for a step. P and I carry
+        # straight on: on the PT100 either way, or on "Crystal" between the
+        # crystal and the PT100 plus their offset, which agree.
         self._pid.forget_measurement()
-        if crystal_d or self.settings.source != self.CRYSTAL_D:
-            if crystal_d:
-                print("[TEC] Derivative on the crystal")
-            if self.message and self.message.startswith("crystal dropped"):
+        if on_crystal or not self._uses_crystal():
+            if on_crystal:
+                print("[TEC] On the crystal" if whole else "[TEC] Derivative on the crystal")
+            if self.message and self.message.startswith("no crystal reading"):
                 self.message = None
             return
         why = self._check.dropped
-        print(f"[TEC] Crystal dropped ({why}): derivative on the PT100")
+        if whole:
+            off = self._check.offset
+            instead = (f"the PT100 {off:+.2f} °C" if off is not None
+                       else "the PT100 (no offset measured yet)")
+            print(f"[TEC] No crystal reading ({why}): on {instead}")
+        else:
+            instead = None
+            print(f"[TEC] No crystal reading ({why}): derivative on the PT100")
+        if self.mode == "autotune" and self._tune and not self._tune.approaching and whole:
+            # The relay measures the loop on the crystal; the PT100's lag
+            # would change the oscillation under it.
+            self._tune.error = f"the crystal lost its reading ({why})"
+            self._tune_failed()
+            return
         if self.mode in ("pid", "autotune"):
-            self.message = f"crystal dropped: {why}"   # the status says where the derivative is
+            # the status says where the derivative is
+            self.message = f"no crystal reading: {why}" + (f"; on {instead}" if instead else "")
 
-    def _step(self, ts: float, pv: float, now: float):
+    def _step(self, ts: float, p: float, pv: float, now: float):
+        """One control step: p is the PT100, pv the feedback P and I act on."""
         dt = min(ts - self._last_ts, self.MAX_DT) if self._last_ts is not None else 0.0
         self._last_ts = ts
         s = self.settings
-        # The derivative: on the crystal while it is trusted, on the PT100 with
-        # its own source, and on the PT100 at a share of Kd when the crystal
-        # has dropped out (see CrystalCheck).
-        kd = s.kd * CrystalCheck.PT100_KD_SHARE if s.source == self.CRYSTAL_D and not self._crystal_d else s.kd
-        over = self._over_limit(pv)
+        # While the crystal has no reading the PT100 stands in: on "PT100 +
+        # crystal for D" the derivative acts on it at a share of Kd (see
+        # CrystalCheck), on "Crystal" all three at gains for its lag.
+        kd = s.kd
+        if self._uses_crystal() and not self._on_crystal:
+            if s.source == self.CRYSTAL:
+                kp_share, ki_share, kd_share = self.STAND_IN_SHARES
+                kd = s.kd * kd_share
+                s = replace(s, kp=s.kp * kp_share, ki=s.ki * ki_share)
+            else:
+                kd = s.kd * CrystalCheck.PT100_KD_SHARE
+        over = self._over_limit(p)
         if over:
             self._trip(over)
             return
@@ -179,12 +235,14 @@ class TECWorker(threading.Thread):
             self.message = None
         self._drive(out)
 
-    def _over_limit(self, pv: float) -> str | None:
-        """Why the PT100 reading pv trips the loop, or None. The crystal's
-        reading is never checked: it need not be calibrated."""
+    def _over_limit(self, p: float) -> str | None:
+        """Why the PT100 reading p trips the loop, or None. The PT100 guards the
+        limits on every source; the crystal's reading never does: it need not
+        be calibrated (on "Crystal" it only has to lie within
+        CRYSTAL_MAX_DIFF_C of the PT100 to be used)."""
         s = self.settings
-        if not s.t_min <= pv <= s.t_max:
-            return f"PT100 read {pv:.2f} °C, outside the limits {s.t_min:g} to {s.t_max:g} °C"
+        if not s.t_min <= p <= s.t_max:
+            return f"PT100 read {p:.2f} °C, outside the limits {s.t_min:g} to {s.t_max:g} °C"
         return None
 
     def _tune_failed(self):
@@ -200,10 +258,11 @@ class TECWorker(threading.Thread):
         # Three significant figures: the measurement is not good to more, and
         # the settings form stays readable.
         gains = {k: float(f"{min(max(r[k], LIMITS[k][0]), LIMITS[k][1]):.3g}") for k in GAINS}
-        # The relay runs on the PT100, so it measures what P and I on the
-        # PT100 can take, and a derivative on the PT100. With D on the crystal
-        # Kd stays: the crystal leads the PT100 and takes about four times the
-        # derivative (see CrystalCheck), which the relay cannot tell.
+        # The relay runs on the feedback. On the PT100 it measures what P and
+        # I on the PT100 can take, and a derivative on the PT100: with D on
+        # the crystal Kd stays, as the crystal leads the PT100 and takes about
+        # four times the derivative (see CrystalCheck), which the relay cannot
+        # tell. On "Crystal" the relay runs on the crystal and all three count.
         keep_kd = s.source == self.CRYSTAL_D
         taken = {k: v for k, v in gains.items() if not (keep_kd and k == "kd")}
         self.settings = Settings(**{**asdict(s), **taken})
@@ -222,28 +281,36 @@ class TECWorker(threading.Thread):
     # Feedback temperature
     # ==================================================
 
-    def _read(self, now: float) -> tuple[float | None, float | None, float | None, str | None]:
-        """(timestamp, PT100 °C, °C for the derivative, None), or (None, None,
-        None, why not). The PT100 is required. With D on the crystal, a crystal
-        reading CrystalCheck trusts goes to the derivative and its timestamp
-        paces the steps (the crystal reads ten times a second, the PT100 once);
-        otherwise the PT100 serves both."""
+    def _read(self, now: float) -> tuple[float | None, float | None, float | None, float | None, str | None]:
+        """(timestamp, PT100 °C, feedback °C for P and I, °C for the
+        derivative, None), or (None, None, None, None, why not). The PT100 is
+        required on every source: it guards the limits. With a current crystal
+        reading, on "PT100 + crystal for D" it goes to the derivative and on
+        "Crystal" to all three, and its timestamp paces the steps (the crystal
+        reads ten times a second, the PT100 once). Without one, or on "PT100",
+        the PT100 serves; on "Crystal" plus the crystal's offset from it."""
         p_ts, p, problem = self._sensor("pt100", now)
         if p is None:
-            return None, None, None, f"PT100: {problem}"
-        if self.settings.source != self.CRYSTAL_D:
-            return p_ts, p, p, None
+            return None, None, None, None, f"PT100: {problem}"
+        if not self._uses_crystal():
+            return p_ts, p, p, p, None
+        whole = self.settings.source == self.CRYSTAL
         c_ts, c = self._crystal
         c_problem = None
         if c is None or c_ts is None:
             c_problem = "crystal temperature not solved (both modes locked?)"
         elif now - c_ts > self.CRYSTAL_MAX_AGE:
             c_problem = "no current crystal temperature"
+        elif whole and abs(c - p) > self.CRYSTAL_MAX_DIFF_C:
+            c_problem = (f"the crystal reads {c:.2f} °C, {c - p:+.1f} °C from the PT100 "
+                         f"(mode hop, or a profile of another crystal?)")
         if c_problem:
             c_ts = c = None
         if self._check.update(p, c_ts, c, c_problem):
-            return c_ts, p, c, None
-        return p_ts, p, p, None
+            return c_ts, p, (c if whole else p), c, None
+        if whole:
+            return p_ts, p, p + (self._check.offset or 0.0), p, None
+        return p_ts, p, p, p, None
 
     def _sensor(self, key: str, now: float):
         reading = self._temperatures()
@@ -306,20 +373,26 @@ class TECWorker(threading.Thread):
     # ==================================================
 
     def _status(self, now: float) -> dict:
-        ts, pv, problem = self._reading
+        ts, p, pv, problem = self._reading
         s = self.settings
+        if s.source != self.CRYSTAL:
+            on = "pt100"
+        else:
+            on = "crystal" if self._on_crystal else "pt100_offset"
         return {
             "available": self.available, "reason": self.reason,
             "enabled": self.mode in ("pid", "autotune"), "mode": self.mode,
             "fault": self.fault, "message": self.message, "save_error": self.save_error,
             "source": s.source, "source_name": SOURCES[s.source],
-            "temperature": pv, "reading_problem": problem,
+            # the PT100, and what P and I act on (the setpoint's scale)
+            "temperature": p, "feedback": pv, "reading_problem": problem,
             "setpoint": s.setpoint, "output": self.output,
             "p": self._pid.p, "i": self._pid.i, "d": self._pid.d,
-            # D on the crystal: whether the crystal is in use (and why not),
-            # its newest reading and how it moves against the PT100.
-            "crystal_d": self._check.status() if s.source == self.CRYSTAL_D else None,
-            "d_on": "crystal" if self._crystal_d else "pt100",
+            # With the crystal in the loop: whether it is in use (and why not),
+            # its newest reading, how it moves against the PT100, its offset.
+            "crystal": self._check.status() if self._uses_crystal() else None,
+            "on": on,   # P and I: pt100 | crystal | pt100_offset (the PT100 standing in on "Crystal")
+            "d_on": "crystal" if self._on_crystal else "pt100",
             "registers": dict(self._written),
             "autotune": self._tune.progress(now) if self._tune else None,
             "last_tune": self.last_tune,
@@ -362,7 +435,7 @@ class TECWorker(threading.Thread):
             updated = validated(asdict(self.settings), changes)
             if updated["source"] != self.settings.source:
                 self._pid.forget_measurement()   # the new reading is not a step in the old one
-                self._check.reset()              # the crystal's checks start over when chosen again
+                self._check.reset()              # the crystal's ratio is measured afresh when chosen again
             self.settings = Settings(**updated)
             self.save_error = save_settings(self.settings, self._settings_path)
             if self.mode in ("pid", "autotune") and self.output != 0:
@@ -397,11 +470,14 @@ class TECWorker(threading.Thread):
         with self._lock:
             if not self.available:
                 raise RuntimeError(self.reason)
-            ts, pv, _, problem = self._read(time.time())
+            ts, _, pv, _, problem = self._read(time.time())
             if pv is None:
                 raise RuntimeError(f"no feedback temperature: {problem}")
             if self.mode == "autotune":
                 return
+            if self.settings.source == self.CRYSTAL and not self._check.in_use:
+                raise RuntimeError(f"no crystal reading ({self._check.dropped}): the autotune on "
+                                   f"\"Crystal\" runs on the crystal and needs both modes locked")
             if self.mode != "pid":
                 self._pid.reset()
                 self._last_ts = None

@@ -52,20 +52,58 @@ class QCMClient:
     def get_lock(self):
         return self._post("/measurement/get_lock")
 
-    def start_measurement(self, ambient_temp: float = 23.0, mat_dens: float = 19320.0, z_ratio: float = 1.0,
-                          zero: bool = True):
+    def start_measurement(self, ambient_temp: float = 23.0, mat_dens: float | None = None,
+                          z_ratio: float | None = None, zero: bool = True,
+                          material: str | None = None, zmatch: str | None = None):
         """Start a run log. The instrument measures whenever the mass mode is
         locked; this opens the log and, with zero (the default, as a start used
-        to), zeroes the thickness first."""
-        return self._post("/measurement/start", ambient_temp=ambient_temp, mat_dens=mat_dens, z_ratio=z_ratio,
-                          zero=str(zero).lower())
+        to), zeroes the thickness first.
 
-    def zero(self, ambient_temp: float | None = None, mat_dens: float | None = None, z_ratio: float | None = None):
+        The film is the instrument's selected material unless given:
+        `material` is a library name (materials()), `zmatch` "table" or "off".
+        mat_dens / z_ratio set the film values by hand instead (z_ratio is then
+        used as it stands, for this crystal's cut); they used to default to
+        gold with z = 1 and were always sent."""
+        return self._post("/measurement/start", ambient_temp=ambient_temp, mat_dens=mat_dens, z_ratio=z_ratio,
+                          zero=str(zero).lower(), material=material, zmatch=zmatch)
+
+    def zero(self, ambient_temp: float | None = None, mat_dens: float | None = None, z_ratio: float | None = None,
+             material: str | None = None, zmatch: str | None = None):
         """Zero the thickness here, without touching the run log. Parameters
         left out keep the instrument's stored ones."""
-        params = {k: v for k, v in (("ambient_temp", ambient_temp), ("mat_dens", mat_dens),
-                                    ("z_ratio", z_ratio)) if v is not None}
-        return self._post("/measurement/zero", **params)
+        return self._post("/measurement/zero", ambient_temp=ambient_temp, mat_dens=mat_dens,
+                          z_ratio=z_ratio, material=material, zmatch=zmatch)
+
+    # ------------------------------------------------------------- film material
+    def materials(self) -> dict:
+        """The material library, the selected material and Z-match mode, the
+        film values in force, and the active crystal's quartz scale."""
+        return self._get("/materials")
+
+    def set_material(self, name: str, zmatch: str | None = None) -> dict:
+        """Select the film material (and optionally "table"/"off" Z-match) for
+        the next reference."""
+        return self._post("/settings/material", name=name, zmatch=zmatch)
+
+    def save_material(self, name: str, density: float, z_ratio: float) -> dict:
+        """Add a material to the list, or change the one with this name:
+        density in kg/m3, the Z-ratio as tables give it (against AT-cut quartz)."""
+        return self._post("/materials", name=name, density=density, z_ratio=z_ratio)
+
+    def delete_material(self, name: str) -> dict:
+        """Remove a material from the list (not the selected one)."""
+        return self._delete(f"/materials/{requests.utils.quote(name, safe='')}")
+
+    def deposits(self, crystal: str) -> dict:
+        """A crystal's material log: entries oldest first, plus totals."""
+        return self._get(f"/crystals/{crystal}/deposits")
+
+    def add_deposit(self, crystal: str, material: str, thickness_nm: float,
+                    date: str | None = None, note: str = "") -> dict:
+        """Add a deposit to a crystal's log by hand (e.g. one made before the
+        log existed). date: ISO 8601, default now."""
+        return self._post(f"/crystals/{crystal}/deposits", material=material,
+                          thickness_nm=thickness_nm, date=date, note=note or None)
 
     def stop_measurement(self):
         """Close the run log; the measurement carries on."""
@@ -202,12 +240,15 @@ class QCMClient:
         """The compensation coefficients in force (from the active crystal)."""
         return self._get("/settings/coefficients")
 
-    def set_measurement_params(self, ambient_temp: float, mat_dens: float, z_ratio: float,
-                               target_thickness: float | None = None):
+    def set_measurement_params(self, ambient_temp: float, mat_dens: float | None = None,
+                               z_ratio: float | None = None, target_thickness: float | None = None,
+                               material: str | None = None, zmatch: str | None = None):
         """Persist the film/run parameters (and optionally the target) without
-        starting a run. They take effect at the next start_measurement()."""
+        starting a run. They take effect at the next reference. Film values
+        left out keep the stored ones."""
         return self._post("/settings/measurement_params", ambient_temp=ambient_temp,
-                          mat_dens=mat_dens, z_ratio=z_ratio, target_thickness=target_thickness)
+                          mat_dens=mat_dens, z_ratio=z_ratio, target_thickness=target_thickness,
+                          material=material, zmatch=zmatch)
 
     # ------------------------------------------------------------------ defaults
     def defaults(self) -> dict:

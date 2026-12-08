@@ -154,15 +154,15 @@ class Application(threading.Thread):
         if isinstance(command, ac.StartMeasurementCommand):
             self.worker_command_queue.put(wc.StartMeasurementCommand(
                 ambient_temp=command.ambient_temp, mat_dens=command.mat_dens, z_ratio=command.z_ratio,
-                t_start_source=command.t_start_source, zero=command.zero))
+                t_start_source=command.t_start_source, zero=command.zero, material=command.material))
         elif isinstance(command, ac.ZeroCommand):
             self.worker_command_queue.put(wc.ZeroCommand(
                 ambient_temp=command.ambient_temp, mat_dens=command.mat_dens, z_ratio=command.z_ratio,
-                t_start_source=command.t_start_source))
+                t_start_source=command.t_start_source, material=command.material))
         elif isinstance(command, ac.SetReferenceParamsCommand):
             self.worker_command_queue.put(wc.SetReferenceParamsCommand(
                 ambient_temp=command.ambient_temp, mat_dens=command.mat_dens, z_ratio=command.z_ratio,
-                t_start_source=command.t_start_source))
+                t_start_source=command.t_start_source, material=command.material))
         elif isinstance(command, ac.StopMeasurementCommand):
             self.worker_command_queue.put(wc.StopMeasurementCommand())
         elif isinstance(command, ac.RetryRunLogCommand):
@@ -173,6 +173,16 @@ class Application(threading.Thread):
             self.worker_command_queue.put(wc.StartSweepCommand(command.oscillator_idx, command.start_freq, command.stop_freq, command.step_size, command.settle_time))
         elif isinstance(command, ac.AbortSweepCommand):
             self.worker_command_queue.put(wc.AbortSweepCommand())
+        elif isinstance(command, ac.StartAutoSetCommand):
+            self.worker_command_queue.put(wc.StartAutoSetCommand(
+                command.start_freq, command.stop_freq, command.step_size, command.ratio,
+                command.span, command.b_step, command.settle_time, command.pick,
+                command.pick_min_ratio, command.null))
+        elif isinstance(command, ac.StartRefNullCommand):
+            self.worker_command_queue.put(wc.StartRefNullCommand(
+                command.freq_mass, command.freq_temp, command.span, command.b_step, command.settle_time))
+        elif isinstance(command, ac.SetRefGainCommand):
+            self.worker_command_queue.put(wc.SetRefGainCommand(command.gain))
         elif isinstance(command, ac.SetFrequencyCommand):
             self.worker_command_queue.put(wc.SetFrequencyCommand(command.oscillator_idx, command.frequency))
         elif isinstance(command, ac.SetIntegratorGainCommand):
@@ -214,6 +224,10 @@ class Application(threading.Thread):
             self.worker_command_queue.put(wc.StartCapAdjustCommand(command.freq_mass, command.freq_temp))
         elif isinstance(command, ac.StopCapAdjustCommand):
             self.worker_command_queue.put(wc.StopCapAdjustCommand())
+        elif isinstance(command, ac.StepClockCommand):
+            # The same Event and dict: the server waits on them for the worker's answer.
+            self.worker_command_queue.put(wc.StepClockCommand(
+                command.target, command.requested_mono, command.done, command.result))
         elif isinstance(command, ac.SetCoefficientsCommand):
             self.worker_command_queue.put(wc.SetCoefficientsCommand(
                 command.fM_0, command.fM_1, command.fM_2, command.fM_3,
@@ -251,12 +265,35 @@ class Application(threading.Thread):
             self._emit(ae.ZeroEvent(auto=event.auto, compensated=event.compensated,
                                     t_start=event.t_start, t_source=event.t_source))
 
+        elif isinstance(event, we.DepositEvent):
+            self._emit(ae.DepositEvent(
+                id=event.id, material=event.material, mat_dens=event.mat_dens,
+                z_ratio=event.z_ratio, start=event.start, end=event.end,
+                thickness_nm=event.thickness_nm, f_start=event.f_start, f_end=event.f_end,
+                compensated=event.compensated, open=event.open))
+
         elif isinstance(event, we.SweepPointEvent):
             self._emit(ae.SweepPointEvent(
                 frequency=event.frequency, amplitude=event.amplitude, phase=event.phase))
 
         elif isinstance(event, we.SweepCompleteEvent):
             self._emit(ae.SweepCompleteEvent(name=event.name))
+
+        elif isinstance(event, we.AutoSetProgressEvent):
+            self._emit(ae.AutoSetProgressEvent(
+                stage=event.stage, message=event.message, oscillator_idx=event.oscillator_idx,
+                new_trace=event.new_trace, points=event.points))
+
+        elif isinstance(event, we.AutoSetResultEvent):
+            what = "NULL REFERENCE" if event.kind == "null" else "AUTO-CONFIG"
+            print(f"[Application] {what} {'done' if event.ok else 'failed'}: {event.message}")
+            self._emit(ae.AutoSetResultEvent(
+                ok=event.ok, message=event.message, kind=event.kind,
+                freq_mass=event.freq_mass, freq_temp=event.freq_temp,
+                strength_mass=event.strength_mass, strength_temp=event.strength_temp,
+                modes=list(event.modes), ref_gain=event.ref_gain,
+                ref_gain_limited=event.ref_gain_limited,
+                leftover_lock=event.leftover_lock, leftover_total=event.leftover_total))
 
         elif isinstance(event, we.MeasurementEvent):
             if self.system_state:

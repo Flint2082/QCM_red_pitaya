@@ -410,7 +410,7 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
         <div class="ms-hint" id="main-hint"><span class="ms-hint-dot"></span><span id="main-hint-text">Connecting…</span></div>
 
         <div class="ms-section">
-          <div class="ms-title"><span class="comp-label" data-uncomp="Thickness (uncomp.)">Thickness</span><span>nm</span></div>
+          <div class="ms-title"><span class="comp-label" data-uncomp="Thickness (uncomp.)">Thickness</span><span id="val-comp-unit">pm</span></div>
           <div class="ms-big" id="val-comp">—</div>
           <div class="ms-target" id="ms-target" style="display:none" title="The compensated thickness against the target (Target, below). The time is at the rate shown">
             <div class="ms-target-bar"><div class="ms-target-fill" id="ms-target-fill"></div></div>
@@ -419,7 +419,7 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
           <div class="ms-grid">
             <div class="ms-cell" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label comp-label" data-uncomp="Rate (uncomp.)">Rate</div><div class="stat-value" id="val-rate" style="color:var(--green)">—</div><div class="stat-unit" id="val-rate-unit">pm/s</div></div>
             <div class="ms-cell"><div class="stat-label">Temperature</div><div class="stat-value" id="val-T" style="color:var(--orange)">—</div><div class="stat-unit" id="val-T-unit">°C</div></div>
-            <div class="ms-cell"><div class="stat-label">Uncomp. thickness</div><div class="stat-value" id="val-uncomp" style="color:var(--blue)">—</div><div class="stat-unit">nm</div></div>
+            <div class="ms-cell"><div class="stat-label">Uncomp. thickness</div><div class="stat-value" id="val-uncomp" style="color:var(--blue)">—</div><div class="stat-unit" id="val-uncomp-unit">pm</div></div>
             <div class="ms-cell" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label">Uncomp. rate</div><div class="stat-value" id="val-rate-uncomp" style="color:var(--blue)">—</div><div class="stat-unit" id="val-rate-uncomp-unit">pm/s</div></div>
           </div>
         </div>
@@ -494,8 +494,8 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
       <div class="stat"><div class="stat-label">Mass Mode Freq</div><div class="stat-value" id="val-fM" style="color:var(--green)">—</div><div class="stat-unit">Hz</div></div>
       <div class="stat"><div class="stat-label">Temp Mode Freq</div><div class="stat-value" id="val-fT" style="color:var(--blue)">—</div><div class="stat-unit">Hz</div></div>
       <div class="stat"><div class="stat-label">Comp. Mass Freq</div><div class="stat-value" id="val-comp-fM" style="color:var(--purple)">—</div><div class="stat-unit">Hz</div></div>
-      <div class="stat"><div class="stat-label comp-label" data-uncomp="Thickness (Uncomp.)">Comp. Thickness</div><div class="stat-value" id="val-comp-a" style="color:var(--green)">—</div><div class="stat-unit">nm</div></div>
-      <div class="stat"><div class="stat-label">Uncomp. Thickness</div><div class="stat-value" id="val-uncomp-a">—</div><div class="stat-unit">nm</div></div>
+      <div class="stat"><div class="stat-label comp-label" data-uncomp="Thickness (Uncomp.)">Comp. Thickness</div><div class="stat-value" id="val-comp-a" style="color:var(--green)">—</div><div class="stat-unit" id="val-comp-a-unit">pm</div></div>
+      <div class="stat"><div class="stat-label">Uncomp. Thickness</div><div class="stat-value" id="val-uncomp-a">—</div><div class="stat-unit" id="val-uncomp-a-unit">pm</div></div>
       <div class="stat"><div class="stat-label">Temperature</div><div class="stat-value" id="val-T-a" style="color:var(--orange)">—</div><div class="stat-unit" id="val-T-a-unit">°C</div></div>
       <div class="stat" title="Phase-error standard deviation over the lock window. Lower is better; this is what the lock decision is made on."><div class="stat-label">Mass Lock σ</div><div class="stat-value" id="val-q-mass">—</div><div class="stat-unit">mrad</div></div>
       <div class="stat" title="Phase-error standard deviation over the lock window. Lower is better; this is what the lock decision is made on."><div class="stat-label">Temp Lock σ</div><div class="stat-value" id="val-q-temp">—</div><div class="stat-unit">mrad</div></div>
@@ -1418,6 +1418,62 @@ function stepDecimals(step) {
   while (d < 6 && Math.abs(step * Math.pow(10, d) - Math.round(step * Math.pow(10, d))) > 1e-6) d++;
   return d;
 }
+
+// ---- Thickness units ----
+// The same for the thickness: a sub-nm film (25 pm of Pd) read 0.0250 nm. The
+// tiles, the plot headers and their y axes show pm below 1 nm and nm from
+// there up, back to pm below 0.9 nm. d: the decimals a tile shows, 0.01 pm
+// or 0.1 pm (the noise of one sample is ~0.05 pm). The data stay in nm.
+const THICK_PM = { unit: 'pm', f: 1e3, d: 2 };
+const THICK_NM = { unit: 'nm', f: 1, d: 4 };
+function thickUnitFor(nm, current) {
+  return Math.abs(nm) >= (current === THICK_NM ? 0.9 : 1) ? THICK_NM : THICK_PM;
+}
+function thickReadout(valueId, unitId, metaId) {
+  return { valueId, unitId, metaId, u: THICK_PM };
+}
+const _thickReadouts = {
+  comp:    thickReadout('val-comp',     'val-comp-unit',     null),
+  uncomp:  thickReadout('val-uncomp',   'val-uncomp-unit',   null),
+  compA:   thickReadout('val-comp-a',   'val-comp-a-unit',   'meta-comp-a'),
+  uncompA: thickReadout('val-uncomp-a', 'val-uncomp-a-unit', null),
+};
+// A thickness as text with its unit, for messages: 52.31 pm, 5.012 nm.
+function fmtThick(nm) {
+  const v = Number(nm);
+  if (!isFinite(v)) return '—';
+  const u = thickUnitFor(v, null);
+  return `${fixedNoNegZero(v * u.f, u === THICK_PM ? 2 : 3)} ${u.unit}`;
+}
+function showThick(r, v) {
+  if (v == null || !isFinite(v)) { setText(r.valueId, '—'); if (r.metaId) setText(r.metaId, '—'); return; }
+  r.u = thickUnitFor(v, r.u);
+  const s = fixedNoNegZero(v * r.u.f, r.u.d);
+  setText(r.valueId, s);
+  setText(r.unitId, r.u.unit);
+  if (r.metaId) setText(r.metaId, `${s} ${r.u.unit}`);
+}
+
+// A y axis in one of two units, picked from the range it shows (zoomed or
+// not), written as its title, and labelling its ticks in it: unitFor is
+// rateUnitFor or thickUnitFor, first the unit it starts in.
+function unitAxis(y, unitFor, first) {
+  y.title = { display: true, text: first.unit, color: TC, font: { family: 'DM Mono', size: 9 }, padding: 0 };
+  y.afterDataLimits = function (scale) {
+    // No data yet (a cleared chart, a window still filling): the scale falls
+    // back to 0..1, which says nothing about the unit.
+    const any = scale.chart.data.datasets.some(ds => !ds.hidden && ds.data.some(p => p.y != null));
+    if (!any) return;
+    const u = unitFor(Math.max(Math.abs(scale.min), Math.abs(scale.max)), scale.chart._unit);
+    scale.chart._unit = u;
+    scale.options.title.text = u.unit;
+  };
+  y.ticks.callback = function (v, i, ticks) {
+    const u = this.chart._unit || first;
+    const step = ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : 0;
+    return fixedNoNegZero(v * u.f, stepDecimals(step * u.f));
+  };
+}
 // A rate tile and its chart header take their unit and decimals from the
 // largest rate of the last 10 s, not from each sample alone, so both hold
 // still while the rate jitters: three significant digits of that largest rate,
@@ -1481,7 +1537,7 @@ function makeDualChart(id, c1, c2) {
 const charts = {
   fM:      makeChart('chart-fM',        '#2ecc8a'),
   fT:       makeChart('chart-fT',        '#4a9eff'),
-  compA:    makeChart('chart-comp-a',    '#2ecc8a'),
+  compA:    makeChart('chart-comp-a',    '#2ecc8a', o => unitAxis(o.scales.y, thickUnitFor, THICK_PM)),
   tempA:    makeChart('chart-temp-a',    '#f5a623'),
   lpf1:     makeDualChart('chart-lpf1',   '#2ecc8a', '#a78bfa'),
   lpf2:     makeDualChart('chart-lpf2',   '#4a9eff', '#a78bfa'),
@@ -2562,8 +2618,8 @@ function storeSeries(key, t0, t1, px) {
 }
 
 // ---- What a plot can show ----
-// kind sets the axis and the readout: nm, rate (pm/s or nm/s, see
-// rateUnitFor), degC, Hz (drawn from a round base, written on the axis, as a
+// kind sets the axis and the readout: nm (pm or nm, see thickUnitFor), rate
+// (pm/s or nm/s, see rateUnitFor), degC, Hz (drawn from a round base, written on the axis, as a
 // 6 MHz axis would have no room for its digits), amp, mrad (from rad).
 const PLOT_SERIES = [
   { id: 'thick',      group: 'Deposition', label: 'THICKNESS', uncomp: 'THICKNESS (UNCOMP.)', cols: ['thick'],            colors: ['#2ecc8a'], kind: 'nm' },
@@ -2588,7 +2644,7 @@ function seriesLabel(d) { return !_compView && d.uncomp ? d.uncomp : d.label; }
 function fmtKind(kind, v, u) {
   if (v == null || !isFinite(v)) return '—';
   switch (kind) {
-    case 'nm':   return v.toFixed(4);
+    case 'nm':   return fixedNoNegZero(v * u.f, u.d);
     case 'rate': {
       const mag = Math.abs(v) * u.f;
       const d = mag > 0 ? Math.min(3, Math.max(0, 2 - Math.floor(Math.log10(mag)))) : 3;
@@ -2601,7 +2657,7 @@ function fmtKind(kind, v, u) {
   }
   return String(v);
 }
-const KIND_UNIT = { nm: 'nm', degC: '°C', Hz: 'Hz', amp: '', mrad: 'mrad' };
+const KIND_UNIT = { degC: '°C', Hz: 'Hz', amp: '', mrad: 'mrad' };   // nm and rate: their unit objects
 
 // Grouped digits for an axis base: 5983000 -> "5 983 000".
 function groupDigits(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
@@ -2761,22 +2817,9 @@ function slotYAxis(kind) {
   y.afterFit = scale => { scale.width = 68; };
   const title = { display: false, text: '', color: TC, font: { family: 'DM Mono', size: 9 }, padding: 0 };
   y.title = title;
-  if (kind === 'rate') {
-    title.display = true;
-    title.text = RATE_PM.unit;
-    y.afterDataLimits = function (scale) {
-      const any = scale.chart.data.datasets.some(ds => !ds.hidden && ds.data.some(p => p.y != null));
-      if (!any) return;
-      const u = rateUnitFor(Math.max(Math.abs(scale.min), Math.abs(scale.max)), scale.chart._rateUnit);
-      scale.chart._rateUnit = u;
-      scale.options.title.text = u.unit;
-    };
-    y.ticks.callback = function (v, i, ticks) {
-      const u = this.chart._rateUnit || RATE_PM;
-      const step = ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : 0;
-      return fixedNoNegZero(v * u.f, stepDecimals(step * u.f));
-    };
-  } else if (kind === 'Hz' || kind === 'mrad' || kind === 'degC' || kind === 'nm') {
+  if (kind === 'rate') unitAxis(y, rateUnitFor, RATE_PM);
+  else if (kind === 'nm') unitAxis(y, thickUnitFor, THICK_PM);
+  else if (kind === 'Hz' || kind === 'mrad' || kind === 'degC') {
     title.display = true;
     title.text = KIND_UNIT[kind];
   }
@@ -2870,7 +2913,7 @@ function applySlotPick(i) {
     ds.fill = fill ? 'origin' : false;
     ds.backgroundColor = fill ? col + '14' : 'transparent';
   });
-  c._rateUnit = null;
+  c._unit = null;
   c._kind = d.kind;
   c.config.options.scales.y = slotYAxis(d.kind);
   c.update('none');
@@ -2998,9 +3041,13 @@ function updateSlotReadouts() {
     if (!el) return;
     const d = SERIES_BY_ID[slot.pick];
     const vals = d.cols.map(k => (t != null ? storeValueAt(k, t) : storeLatest(k)));
-    let u = RATE_PM;
-    if (d.kind === 'rate') u = rateUnitFor(Math.max.apply(null, vals.map(v => (v == null ? 0 : Math.abs(v)))), slot.chart._rateUnit);
-    const unit = d.kind === 'rate' ? u.unit : KIND_UNIT[d.kind];
+    // A rate or a thickness in the unit of the largest value shown, held
+    // against flicker like the plot's axis.
+    const big = Math.max.apply(null, vals.map(v => (v == null ? 0 : Math.abs(v))));
+    let u = null;
+    if (d.kind === 'rate') u = rateUnitFor(big, slot.chart._unit);
+    if (d.kind === 'nm') u = thickUnitFor(big, slot.chart._unit);
+    const unit = u ? u.unit : KIND_UNIT[d.kind];
     let html = t != null ? `<span class="when">${fmtClock(t, true)}</span>` : '';
     html += vals.map((v, k) => (d.names ? `<span class="sub" style="color:${d.colors[k]}">${d.names[k]}</span> ` : '') + fmtKind(d.kind, v, u)).join(' ');
     if (unit) html += ` <span class="sub">${unit}</span>`;
@@ -3118,8 +3165,11 @@ function updateTargetBar() {
   const f = th == null ? 0 : Math.max(0, Math.min(1, th / target));
   document.getElementById('ms-target-fill').style.width = `${(100 * f).toFixed(1)}%`;
   box.classList.toggle('reached', _targetReached);
-  const d = Math.max(1, Math.min(4, 2 - Math.floor(Math.log10(target))));   // 25 nm: 1 decimal, 0.05 nm: 4
-  setText('ms-target-text', th == null ? `target ${target} nm` : `${th.toFixed(d)} of ${target} nm · ${Math.floor(100 * f)} %`);
+  // In the target's unit: 25 nm with 1 decimal, 5 nm with 2, 50 pm with 2.
+  const u = thickUnitFor(target, null);
+  const d = u === THICK_PM ? 2 : Math.max(1, Math.min(2, 2 - Math.floor(Math.log10(target))));
+  const goal = `${+(target * u.f).toPrecision(6)} ${u.unit}`;
+  setText('ms-target-text', th == null ? `target ${goal}` : `${fixedNoNegZero(th * u.f, d)} of ${goal} · ${Math.floor(100 * f)} %`);
   let eta = '';
   if (_targetReached) eta = 'REACHED';
   else if (th != null && th < target && _lastRate > 0) eta = `≈ ${fmtDuration((target - th) / _lastRate * 1000)} to go`;
@@ -3300,16 +3350,16 @@ function onMeasurement(e) {
   // and not in applyTelemetry — idle telemetry must not claim the reference.
   if (e.freq_mass_mode != null && _runStartFm == null) _runStartFm = e.freq_mass_mode;
 
-  setText('val-comp',    fmt(e.calculated_thickness, 4));
+  showThick(_thickReadouts.comp, e.calculated_thickness);
   setText('val-T',       fmt(e.calculated_temp, 3));
   setTempHeld(!!e.temp_held);
-  setText('val-uncomp',  fmt(e.uncompensated_thickness, 4));
+  showThick(_thickReadouts.uncomp, e.uncompensated_thickness);
   // Rates are null while the rate window fills at the start of a run.
   showRate(_rateReadouts.comp,   e.calculated_rate,    t);
   showRate(_rateReadouts.uncomp, e.uncompensated_rate, t);
   setText('val-comp-fM', fmt(e.compensated_freq, 2));
-  setText('val-comp-a',  fmt(e.calculated_thickness, 4));
-  setText('val-uncomp-a',fmt(e.uncompensated_thickness, 4));
+  showThick(_thickReadouts.compA, e.calculated_thickness);
+  showThick(_thickReadouts.uncompA, e.uncompensated_thickness);
   setText('val-T-a',     fmt(e.calculated_temp, 6));
 
   push(charts.compA,    e.calculated_thickness,  0, MAX_PTS_MONITOR, t);
@@ -3318,7 +3368,6 @@ function onMeasurement(e) {
   _lastRate = e.calculated_rate != null ? e.calculated_rate : null;
   updateTargetBar();
 
-  setMeta('meta-comp-a', e.calculated_thickness,  'nm');
   setMeta('meta-temp-a', e.calculated_temp,  '°C');
 
   if (_isRunning && e.timestamp != null) {
@@ -3900,16 +3949,16 @@ function onTargetReached(ev) {
   document.getElementById('target-pill').style.display = _targetReached ? 'flex' : 'none';
   updateTargetStatus();
   if (!_targetReached) return;   // a clear is silent — nothing happened worth interrupting for
-  onLogEvent({ level: 'INFO', message: `[TARGET] reached ${Number(ev.thickness).toFixed(3)} nm `
-             + `(target ${Number(ev.target).toFixed(3)} nm)`, timestamp: Date.now() / 1000 });
+  onLogEvent({ level: 'INFO', message: `[TARGET] reached ${fmtThick(ev.thickness)} `
+             + `(target ${fmtThick(ev.target)})`, timestamp: Date.now() / 1000 });
   sendNotif('QCM — Target Thickness Reached',
-            `${Number(ev.thickness).toFixed(2)} nm of ${Number(ev.target).toFixed(2)} nm`, 'targetReached');
+            `${fmtThick(ev.thickness)} of ${fmtThick(ev.target)}`, 'targetReached');
   showTargetModal();
 }
 
 function showTargetModal() {
-  setText('target-modal-thickness', fmt(_targetInfo.thickness, 3));
-  setText('target-modal-target',    fmt(_targetInfo.target, 3));
+  setText('target-modal-thickness', fmtThick(_targetInfo.thickness));
+  setText('target-modal-target',    fmtThick(_targetInfo.target));
   document.getElementById('target-stop-btn').disabled = !_isRunning;
   document.getElementById('modal-target-reached').style.display = 'flex';
 }
@@ -3930,10 +3979,10 @@ function updateTargetStatus() {
     el.textContent = 'NO TARGET';
     el.style.color = 'var(--text-dim)';
   } else if (_targetReached) {
-    el.textContent = `REACHED — ${fmt(_targetInfo.thickness, 2)} nm`;
+    el.textContent = `REACHED — ${fmtThick(_targetInfo.thickness)}`;
     el.style.color = 'var(--green)';
   } else {
-    el.textContent = `ARMED — ${target} nm`;
+    el.textContent = `ARMED — ${fmtThick(target)}`;
     el.style.color = 'var(--orange)';
   }
 }
@@ -6866,8 +6915,8 @@ function clearLogs() {
       The compensated thickness has reached the target set under
       Settings → Measurement.
       <div style="font-family:'DM Mono',monospace;font-size:12px;line-height:1.8;margin-top:10px">
-        MEASURED &nbsp;<span id="target-modal-thickness" style="color:var(--green)">—</span> nm<br>
-        TARGET &nbsp;&nbsp;&nbsp;<span id="target-modal-target">—</span> nm
+        MEASURED &nbsp;<span id="target-modal-thickness" style="color:var(--green)">—</span><br>
+        TARGET &nbsp;&nbsp;&nbsp;<span id="target-modal-target">—</span>
       </div>
       <br>
       The measurement is still running and the flag is set on the OPC server

@@ -32,12 +32,17 @@ class SweepCompleteEvent(ApiEvent):
 
 @dataclass
 class AutoSetProgressEvent(ApiEvent):
-    """An AUTO-CONFIG stage starting; see the worker-side event."""
+    """An AUTO-CONFIG stage starting, or (tick) how far it is; see the worker-side event."""
     stage: str
     message: str
     oscillator_idx: int
     new_trace: bool = False
     points: int = 0
+    tick: bool = False
+    step: int = 0
+    steps: int = 0
+    progress: float | None = None
+    eta: float | None = None
 
 @dataclass
 class AutoSetResultEvent(ApiEvent):
@@ -67,7 +72,13 @@ class TelemetryEvent(ApiEvent):
 
 @dataclass
 class LockFailedEvent(ApiEvent):
-    pass
+    # See the worker-side event of the same name.
+    reason: str = "timeout"
+    freq_mass: float | None = None
+    freq_temp: float | None = None
+    message: str = ""
+    mass: dict | None = None
+    temp: dict | None = None
 
 @dataclass
 class LogEvent(ApiEvent):

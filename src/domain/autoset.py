@@ -39,6 +39,7 @@ crystal.
 """
 
 import math
+import time
 from collections import deque
 from dataclasses import dataclass, field, asdict
 
@@ -199,6 +200,116 @@ def _peaks(f, m, threshold, min_sep):
         if all(abs(f[i] - f[j]) >= min_sep for j in chosen):
             chosen.append(i)
     return chosen
+
+
+# --------------------------------------------------
+# Progress
+# --------------------------------------------------
+# What a run is going to do, stage by stage, so the GUI can say how far along it
+# is: the probes of each stage (one settle and read each, nearly the same time
+# every one) and its lock attempts. The searches stop early when they find
+# their mode, or go round again when a close look finds nothing, so this is a
+# plan rather than a promise: Progress follows the stages as they come, measures
+# what a probe and a lock really take, and keeps the fraction from going back.
+
+@dataclass
+class Stage:
+    name: str        # the name io.stage announces it by
+    probes: int      # points it takes
+    locks: int = 0   # lock attempts it makes
+
+
+def _count(half: float, step: float) -> int:
+    """Points of np.arange(c - half, c + half + 1e-6, step), the grids below."""
+    return len(np.arange(-half, half + 1e-6, step))
+
+
+def plan(cfg: AutoSetConfig, nulls: bool = True) -> list:
+    """The stages of run(); nulls: the bitstream has the ref_gain register. Ends
+    with the lock the worker makes on what was found."""
+    n_mass = int(math.floor((cfg.stop - cfg.start) / cfg.step)) + 1
+    half = math.floor(cfg.span / 2 / cfg.b_step) * cfg.b_step
+    null = cfg.null and nulls
+    stages = [Stage("prenull", 2 * PRENULL_POINTS)] if null else []
+    stages += [Stage("mass", n_mass), Stage("mass_fine", _count(MASS_FINE_HALF, MASS_FINE_STEP)),
+               Stage("mass_lock", 0, 1)]
+    if null:
+        stages.append(Stage("prenull", 2 * PRENULL_POINTS))
+    stages += [Stage("temp", _count(half, cfg.b_step)),
+               Stage("temp_fine", TEMP_MAX_REFINE * _count(TEMP_FINE_HALF, TEMP_FINE_STEP))]
+    if null:
+        stages.append(Stage("null", 3 * NULL_POINTS))
+    return stages + [Stage("lock", 0, 1)]
+
+
+def plan_null(span: float, b_step: float) -> list:
+    """The stages of run_null(), and the lock the worker makes after it."""
+    half = math.floor(span / 2 / b_step) * b_step
+    return [Stage("prenull", 2 * PRENULL_POINTS), Stage("null_scan", _count(half, b_step)),
+            Stage("null_fine", _count(TEMP_FINE_HALF, TEMP_FINE_STEP)),
+            Stage("null", 3 * NULL_POINTS), Stage("lock", 0, 1)]
+
+
+class Progress:
+    """How far a run is through its plan, as a fraction of the time it takes."""
+
+    def __init__(self, stages: list, probe_time: float, lock_time: float, clock=time.monotonic):
+        self.stages = stages
+        self.t_probe = probe_time   # s per probe, refined as they are taken
+        self.t_lock = lock_time     # s per lock attempt, likewise
+        self.clock = clock
+        self.started = clock()
+        self.i = -1                 # current stage
+        self.left = 0               # probes left in it
+        self.locks_left = 0
+        self.best = 0.0
+
+    def enter(self, name: str, points: int = 0):
+        """A stage starts; points: how many it announced. The next stage of that
+        name from here on, else the first (a search that goes round again). A
+        stage entered again straight after itself (one more close look) goes on
+        with what its plan has left."""
+        n = len(self.stages)
+        j = next((k for k in range(max(self.i, 0), n) if self.stages[k].name == name), None)
+        if j is None:
+            j = next((k for k in range(n) if self.stages[k].name == name), None)
+        if j is None or j == self.i:
+            return
+        self.i = j
+        self.left = points if points > 0 else self.stages[j].probes
+        self.locks_left = self.stages[j].locks
+
+    def probe_done(self, seconds: float):
+        self.left = max(0, self.left - 1)
+        self.t_probe += 0.05 * (seconds - self.t_probe)
+
+    def lock_done(self, seconds: float):
+        self.locks_left = max(0, self.locks_left - 1)
+        self.t_lock = seconds
+
+    def remaining(self) -> float:
+        """Seconds the plan still needs, from the current stage to the end."""
+        later = self.stages[self.i + 1:] if self.i >= 0 else self.stages
+        probes = self.left + sum(s.probes for s in later)
+        locks = self.locks_left + sum(s.locks for s in later)
+        return probes * self.t_probe + locks * self.t_lock
+
+    def fraction(self) -> float:
+        """Share of the run done, never less than it was; short of 1 until the end."""
+        done = self.clock() - self.started
+        total = done + self.remaining()
+        if total > 0:
+            self.best = max(self.best, min(0.99, done / total))
+        return self.best
+
+    def step(self) -> tuple:
+        """(stage number from 1, number of stages)."""
+        return self.i + 1, len(self.stages)
+
+
+def _plan(io, stages):
+    if hasattr(io, "plan"):
+        io.plan(stages)
 
 
 # --------------------------------------------------
@@ -431,6 +542,7 @@ def run_null(io, f_mass: float, f_temp: float, span: float = 50e3, b_step: float
     modes the null has to keep clear of, a close look at the mode nearest
     f_temp (within the PLL's capture range) for where it is and how strong, then
     the exact null there. The worker re-locks on f_mass and f_temp afterwards."""
+    _plan(io, plan_null(span, b_step))
     try:
         if io.ref_gain() is None:
             raise AutoSetFailed("this bitstream has no ref_gain register")
@@ -477,6 +589,7 @@ def run_null(io, f_mass: float, f_temp: float, span: float = 50e3, b_step: float
 def run(io, cfg: AutoSetConfig) -> AutoSetResult:
     """The whole search. Raises AutoSetAborted when the operator stops it;
     anything that finds no answer comes back as a failed result."""
+    _plan(io, plan(cfg, nulls=io.ref_gain() is not None))
     try:
         if cfg.null:
             # The reference arm's share is a capacitance ratio, nearly the same

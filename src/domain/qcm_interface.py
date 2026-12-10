@@ -904,6 +904,25 @@ class QCMInterface:
         if not locked:
             self.resetLockStats()
 
+    def lockDiagnosis(self, osc_index) -> dict:
+        """How one channel stood against the two lock conditions, for a client to
+        say why an attempt failed: the mean phase error says whether the loop
+        pulled in on a resonance at all, the spread how noisy the lock is. Read
+        before finishLock, which clears the window of a failed attempt."""
+        buf = self._phase_err[osc_index]
+        d = {"samples": len(buf), "tolerance": float(self.LOCK_PHASE_TOLERANCE),
+             "std_limit": float(self.LOCK_PHASE_STD), "mean_err": None, "sigma": None,
+             "freq": None, "amp": None}
+        if len(buf):
+            d["mean_err"] = float(abs(buf.mean()))
+            d["sigma"] = float(buf.std())
+        try:
+            d["freq"] = float(self.getFreq(osc_index))
+            d["amp"] = float(self.getMag(osc_index))
+        except Exception:
+            pass
+        return d
+
     def reportLock(self, active, locked: bool):
         if locked:
             print("PLLs locked successfully at frequencies:")

@@ -282,7 +282,8 @@ class Application(threading.Thread):
         elif isinstance(event, we.AutoSetProgressEvent):
             self._emit(ae.AutoSetProgressEvent(
                 stage=event.stage, message=event.message, oscillator_idx=event.oscillator_idx,
-                new_trace=event.new_trace, points=event.points))
+                new_trace=event.new_trace, points=event.points, tick=event.tick,
+                step=event.step, steps=event.steps, progress=event.progress, eta=event.eta))
 
         elif isinstance(event, we.AutoSetResultEvent):
             what = "NULL REFERENCE" if event.kind == "null" else "AUTO-CONFIG"
@@ -305,7 +306,9 @@ class Application(threading.Thread):
 
         elif isinstance(event, we.LockFailedEvent):
             print("[Application] PLL lock failed")
-            self._emit(ae.LockFailedEvent())
+            self._emit(ae.LockFailedEvent(
+                reason=event.reason, freq_mass=event.freq_mass, freq_temp=event.freq_temp,
+                message=event.message, mass=event.mass, temp=event.temp))
 
         elif isinstance(event, we.LockStatusEvent):
             self._emit(ae.LockStatusEvent(

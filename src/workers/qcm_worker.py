@@ -75,10 +75,40 @@ class _AutoSetIO:
     _DROP = (StartSweepCommand, StartAutoSetCommand, StartRefNullCommand, StartCapAdjustCommand,
              StopCapAdjustCommand, StartupPLLCommand)
 
+    # Between stages the GUI hears how far along the run is this often (s).
+    TICK = 0.25
+
     def __init__(self, worker: "QCMWorker", settle: float):
         self.w = worker
         self.qcm = worker.qcm
         self.settle = settle
+        self.progress: autoset.Progress | None = None
+        self._stage = ("", 1)   # (name, oscillator) of the stage under way
+        self._last_tick = 0.0
+
+    def plan(self, stages):
+        """The run's stages, for its progress (autoset.Progress). A probe is
+        guessed at its settle time plus a little, a lock attempt at what one
+        takes on the Pitaya; both are measured as the run goes."""
+        self.progress = autoset.Progress(stages, probe_time=self.settle + 0.01,
+                                         lock_time=self.w.LOCK_SETTLE + 1.0)
+
+    def _progress_fields(self) -> dict:
+        p = self.progress
+        if p is None:
+            return {}
+        step, steps = p.step()
+        return {"step": step, "steps": steps, "progress": round(p.fraction(), 3),
+                "eta": round(p.remaining(), 1)}
+
+    def _tick(self):
+        now = time.monotonic()
+        if self.progress is None or now - self._last_tick < self.TICK:
+            return
+        self._last_tick = now
+        name, osc = self._stage
+        self.w.event_queue.put(AutoSetProgressEvent(stage=name, message="", oscillator_idx=osc,
+                                                    tick=True, **self._progress_fields()))
 
     def _poll(self):
         """Take what arrived since the last point: ABORT stops the run, the rest
@@ -99,17 +129,26 @@ class _AutoSetIO:
 
     def probe(self, osc, freq, show=True):
         self._poll()
+        t0 = time.monotonic()
         mag, phase = self.qcm.probe(osc, freq, self.settle)
+        if self.progress is not None:
+            self.progress.probe_done(time.monotonic() - t0)
         if show:
             self.w.sweep_logger.write_point(freq, mag, phase, time.time())
             self.w.event_queue.put(SweepPointEvent(frequency=freq, amplitude=mag, phase=phase))
+        self._tick()
         return mag * cmath.exp(1j * phase)
 
     def stage(self, name, message, osc, new_trace, points=0):
         print(f"[AutoConfig] {message}")
         self.w.sweep_logger.write_event("AUTOSET_STAGE", f"{name}: {message}")
+        if self.progress is not None:
+            self.progress.enter(name, points)
+        self._stage = (name, osc)
+        self._last_tick = time.monotonic()
         self.w.event_queue.put(AutoSetProgressEvent(stage=name, message=message, oscillator_idx=osc,
-                                                    new_trace=new_trace, points=points))
+                                                    new_trace=new_trace, points=points,
+                                                    **self._progress_fields()))
 
     def note(self, text):
         print(f"[AutoConfig] {text}")
@@ -119,12 +158,16 @@ class _AutoSetIO:
         """A real lock attempt on the mass mode alone; the frequency the loop
         holds if it locked, else None. Both loops are left open afterwards."""
         self._poll()
+        t0 = time.monotonic()
         try:
             locked = self.qcm.startupPLL(freq, 0.0, osc_indices=(1,), settle=self.w.LOCK_SETTLE)
             return self.qcm.getFreq(1) if locked else None
         finally:
             self.qcm.standby(1)
             self.qcm.standby(2)
+            if self.progress is not None:
+                self.progress.lock_done(time.monotonic() - t0)
+            self._tick()
 
     def lock_target(self, osc):
         return self.qcm.getPhaseLockTarget(osc)
@@ -403,7 +446,7 @@ class QCMWorker(threading.Thread):
         self._loops_aimed = bool(active)
         if not active:
             self.qcm.finishLock(active, False)  # says why
-            self.event_queue.put(LockFailedEvent())
+            self.event_queue.put(LockFailedEvent(reason="parked", freq_mass=mass, freq_temp=temp))
             self._lock_lost_since = None
             self._set_state(self._settled_state())
             return
@@ -439,6 +482,9 @@ class QCMWorker(threading.Thread):
 
     def _finish_lock(self, locked: bool, partial: bool = False):
         a, self._lock = self._lock, None
+        # Read before finishLock, which clears the lock windows of a failed attempt.
+        diag = ({i: self.qcm.lockDiagnosis(i) for i in a.active}
+                if not locked and not a.auto else {})
         self.qcm.finishLock(a.active, locked)
         if partial:
             print("[QCM] The temp mode did not lock: measuring on the mass mode "
@@ -447,7 +493,10 @@ class QCMWorker(threading.Thread):
         if not locked:
             self._relock_failures = self._relock_failures + 1 if a.auto else 0
             if not a.auto:
-                self.event_queue.put(LockFailedEvent())
+                mass, temp = self._lock_freqs or (None, None)
+                self.event_queue.put(LockFailedEvent(
+                    reason="timeout", freq_mass=mass, freq_temp=temp,
+                    mass=diag.get(1), temp=diag.get(2)))
             elif self._relock_failures == 1:
                 print(f"[QCM] Automatic re-lock failed; retrying every {self.AUTO_RELOCK_RETRY:g} s")
         else:
@@ -478,7 +527,9 @@ class QCMWorker(threading.Thread):
         except Exception as e:
             print(f"[QCM] Could not restore the loop settings after the failed lock: {e}")
         self.event_queue.put(ErrorEvent(f"lock attempt aborted: {error}"))
-        self.event_queue.put(LockFailedEvent())
+        mass, temp = self._lock_freqs or (None, None)
+        self.event_queue.put(LockFailedEvent(reason="error", freq_mass=mass, freq_temp=temp,
+                                             message=str(error)))
         if resume:
             self.logger.write_event("RELOCK", f"re-lock aborted: {error}")
         self._lock_lost_since = None

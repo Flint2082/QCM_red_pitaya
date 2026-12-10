@@ -32,12 +32,21 @@ class SweepCompleteEvent(Event):
 @dataclass
 class AutoSetProgressEvent(Event):
     """An AUTO-CONFIG stage starting. new_trace: the points after this are a new
-    sweep (the client clears its sweep plot); points: how many it will have."""
+    sweep (the client clears its sweep plot); points: how many it will have.
+    With tick set, only how far the run is has changed (sent a few times a
+    second between stages). step/steps: stage number from 1 and how many the
+    plan has; progress: share of the run done (0–1); eta: seconds the plan
+    still needs (domain/autoset.Progress). None/0 when there is no plan."""
     stage: str
     message: str
     oscillator_idx: int
     new_trace: bool = False
     points: int = 0
+    tick: bool = False
+    step: int = 0
+    steps: int = 0
+    progress: float | None = None
+    eta: float | None = None
 
 @dataclass
 class AutoSetResultEvent(Event):
@@ -69,7 +78,16 @@ class TelemetryEvent(Event):
 
 @dataclass
 class LockFailedEvent(Event):
-    pass
+    # "timeout": the mass mode had not passed the lock test by LOCK_TIMEOUT;
+    # "parked": both start frequencies are 0 Hz, nothing to lock; "error": the
+    # attempt raised (message says what).
+    reason: str = "timeout"
+    freq_mass: float | None = None   # start frequencies the attempt used (Hz)
+    freq_temp: float | None = None
+    message: str = ""
+    # QCMInterface.lockDiagnosis of each channel the attempt locked, at the end.
+    mass: dict | None = None
+    temp: dict | None = None
 
 @dataclass
 class LockStatusEvent(Event):

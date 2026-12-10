@@ -87,6 +87,15 @@ header { height: var(--header-h); background: var(--surface); border-bottom: 1px
 .btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
 @keyframes btn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 .btn.locking { animation: btn-pulse 0.75s ease-in-out infinite; pointer-events: none; }
+/* AUTO-CONFIG / NULL REFERENCE while they run: the button fills from the left
+   as the run goes (background-image set by paintProgress) and, under the
+   pointer, turns red and says what a click does. A fixed width keeps the
+   toolbar still while the stage name changes. */
+.btn.as-running { min-width: 240px; justify-content: center; }
+.btn.as-running .as-abort { display: none; }
+.btn.as-running:hover { border-color: var(--red); color: var(--red); }
+.btn.as-running:hover .as-run { display: none; }
+.btn.as-running:hover .as-abort { display: inline; }
 
 .num-input-wrap { display: flex; align-items: center; gap: 5px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 8px; height: 26px; transition: border-color 0.12s; }
 .num-input-wrap:focus-within { border-color: var(--blue); }
@@ -195,6 +204,13 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 .modal-body ul { margin: 8px 0 0 18px; }
 .modal-body li { margin-bottom: 4px; }
 .modal-footer { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+/* Lock-failed dialog: the suggestion box and the links to where to look */
+.lf-suggest { margin: 14px 0; padding: 10px 14px; border: 1px solid var(--blue); border-radius: var(--radius); background: var(--blue-dim); color: var(--text); }
+.lf-suggest-note { color: var(--orange); margin-top: 6px; }
+.lf-suggest-note:empty { display: none; }
+.lf-link { color: var(--blue); cursor: pointer; border-bottom: 1px dotted var(--blue); }
+.lf-link:hover { color: var(--text); }
+.lf-foot { margin-top: 12px; font-size: 11px; color: var(--text-dim); }
 .crystal-stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
 .crystal-stat-cell { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; }
 .crystal-stat-label { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
@@ -238,9 +254,74 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 .settings-legend { margin: 22px 16px 8px; padding-top: 10px; border-top: 1px solid var(--border); font-family: 'DM Mono', monospace; font-size: 9.5px; color: var(--text-dim); line-height: 1.9; letter-spacing: .04em; }
 .settings-legend div { display: flex; align-items: center; gap: 7px; }
 .legend-act { color: var(--text-mid); }
-/* MAIN tab: the crystal, film and target of the next deposition */
-.setup-bar { background: var(--surface); }
+/* MAIN tab: the plots on the left, the controls on the right. Spaced with
+   margins, not flex gap, which the lab PC's Chromium 72-79 predates (v84). */
 .setup-input { width: auto; max-width: 230px; text-align: left; height: 26px; padding: 0 8px; }
+.main-layout { flex: 1; display: flex; min-height: 0; overflow: hidden; }
+.main-plots { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px 10px 4px 12px; }
+.main-plots > * + * { margin-top: 6px; }
+.plot-slot { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.plot-slot.off { display: none; }
+.plot-slot .chart-card-header { padding: 3px 12px 3px 6px; }
+.plot-pick { background: transparent; border: 1px solid transparent; border-radius: var(--radius); color: var(--text-mid); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.08em; padding: 2px 4px; cursor: pointer; outline: none; }
+.plot-pick:hover, .plot-pick:focus { border-color: var(--border-2); background: var(--surface-2); color: var(--text); }
+.plot-pick option, .plot-pick optgroup { background: var(--surface); color: var(--text); }
+.plot-readout { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text); white-space: nowrap; }
+.plot-readout .when { color: var(--blue); margin-right: 10px; }
+.plot-readout .sub { color: var(--text-dim); margin-left: 10px; }
+.plot-body { flex: 1; min-height: 0; position: relative; padding: 4px 10px 2px 4px; }
+.plot-body canvas { cursor: crosshair; }
+.time-nav { display: flex; align-items: center; height: 26px; flex-shrink: 0; padding-left: 4px; }
+.time-nav > * + * { margin-left: 10px; }
+.time-nav-range { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-dim); white-space: nowrap; min-width: 170px; }
+.time-track { flex: 1; height: 10px; position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 5px; cursor: pointer; }
+.time-thumb { position: absolute; top: -1px; bottom: -1px; min-width: 6px; background: var(--blue-dim); border: 1px solid var(--blue); border-radius: 5px; cursor: grab; }
+.time-thumb.live { background: var(--green-dim); border-color: var(--green); }
+.live-btn { height: 22px; min-width: 120px; justify-content: center; }
+.live-btn.is-live { border-color: var(--green); color: var(--green); pointer-events: none; }
+.live-btn.is-past { border-color: var(--blue); color: var(--blue); }
+.main-side { width: 300px; flex-shrink: 0; background: var(--surface-2); border-left: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; }
+.ms-hint { display: flex; align-items: baseline; padding: 9px 14px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.5; color: var(--text-mid); }
+.ms-hint b { color: var(--text); font-weight: 500; font-family: 'DM Mono', monospace; font-size: 11px; }
+.ms-hint-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-2); flex-shrink: 0; position: relative; top: -1px; margin-right: 9px; }
+.ms-hint.ok .ms-hint-dot { background: var(--green); box-shadow: 0 0 5px var(--green); }
+.ms-hint.busy .ms-hint-dot { background: var(--blue); box-shadow: 0 0 5px var(--blue); }
+.ms-hint.warn .ms-hint-dot { background: var(--orange); box-shadow: 0 0 5px var(--orange); }
+.ms-section { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; }
+.ms-section > * + * { margin-top: 7px; }
+.ms-title { display: flex; justify-content: space-between; font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
+.ms-big { font-family: 'DM Mono', monospace; font-size: 32px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: var(--green); }
+.ms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.ms-cell { display: flex; flex-direction: column; }
+.ms-cell > * + * { margin-top: 3px; }
+.ms-cell .stat-value { font-size: 16px; }
+.ms-row { display: flex; }
+.ms-row > * + * { margin-left: 8px; }
+.ms-row > .btn { flex: 1; justify-content: center; height: 28px; }
+.ms-field { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; }
+.ms-field .setup-input { width: 100%; max-width: none; }
+.ms-field .num-input-wrap input { width: 100%; }
+.ms-help { font-size: 10.5px; line-height: 1.6; color: var(--text-dim); }
+.ms-help b { color: var(--text-mid); font-weight: 500; }
+.ms-target-bar { height: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+.ms-target-fill { height: 100%; width: 0; background: var(--green); transition: width 0.3s; }
+.ms-target.reached .ms-target-fill { background: var(--orange); }
+.ms-target-text { display: flex; justify-content: space-between; margin-top: 4px; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-dim); }
+.seg { display: flex; }
+.seg button { flex: 1; height: 26px; background: var(--surface); border: 1px solid var(--border); color: var(--text-dim); font-family: 'DM Mono', monospace; font-size: 11px; cursor: pointer; }
+.seg button + button { border-left: none; }
+.seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.seg button:hover { color: var(--text); }
+.seg button.on { color: var(--blue); background: var(--blue-dim); border-color: var(--blue); }
+.seg button.on + button { border-left: 1px solid var(--blue); }
+/* A narrow window: the panel goes under the plots, and the tab scrolls */
+@media (max-width: 900px) {
+  .main-layout { flex-direction: column; overflow-y: auto; }
+  .main-plots { flex: none; height: 75vh; min-height: 320px; }
+  .main-side { width: auto; flex-shrink: 0; overflow: visible; border-left: none; border-top: 1px solid var(--border); }
+  .time-nav-range { min-width: 0; }
+}
 .coeff-graphs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 24px; }
 .coeff-graph-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .coeff-graph-header { padding: 5px 10px; border-bottom: 1px solid var(--border); font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
@@ -300,64 +381,96 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 
 <div class="content">
 
-  <!-- MAIN -->
+  <!-- MAIN: the plots on the left, drawn from the sample store (mainStore), and
+       the controls on the right in the order they are used: what to do next,
+       the readings, lock, log, the next deposition, and the view. -->
   <div class="tab-panel active" id="panel-main">
-    <div class="toolbar">
-      <span class="toolbar-label">WINDOW</span>
-      <div class="num-input-wrap">
-        <input id="input-window-main" type="number" value="3000" min="50" max="50000" step="50" onchange="setWindowMain(this.value); applyChartWindows()">
-        <span class="num-input-unit">pts</span>
+    <div class="main-layout">
+      <div class="main-plots" id="main-plots">
+        <div class="plot-slot" id="plot-slot-0">
+          <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" id="plot-bar-0"></div><select class="plot-pick" id="plot-pick-0" onchange="setPlotPick(0, this.value)" title="What this plot shows"></select></div><div class="plot-readout" id="plot-readout-0">—</div></div>
+          <div class="plot-body"><canvas id="plot-canvas-0"></canvas></div>
+        </div>
+        <div class="plot-slot" id="plot-slot-1">
+          <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" id="plot-bar-1"></div><select class="plot-pick" id="plot-pick-1" onchange="setPlotPick(1, this.value)" title="What this plot shows"></select></div><div class="plot-readout" id="plot-readout-1">—</div></div>
+          <div class="plot-body"><canvas id="plot-canvas-1"></canvas></div>
+        </div>
+        <div class="plot-slot" id="plot-slot-2">
+          <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" id="plot-bar-2"></div><select class="plot-pick" id="plot-pick-2" onchange="setPlotPick(2, this.value)" title="What this plot shows"></select></div><div class="plot-readout" id="plot-readout-2">—</div></div>
+          <div class="plot-body"><canvas id="plot-canvas-2"></canvas></div>
+        </div>
+        <div class="time-nav">
+          <span class="time-nav-range" id="time-nav-range">—</span>
+          <div class="time-track" id="time-track" title="Everything this page holds, oldest on the left. Drag the box to move through it, or click to jump"><div class="time-thumb" id="time-thumb"></div></div>
+          <button class="btn live-btn" id="btn-live" onclick="mainGoLive()" title="Back to the newest data, following it">● LIVE</button>
+        </div>
       </div>
-      <div class="toolbar-sep"></div>
-      <button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button>
-      <button class="btn btn-blue btn-autoset" onclick="autoSetClick()" title="Find the mass mode (sweeping up from 5 MHz) and the temperature mode (around fM × the crystal's fT/fM), null the reference arm at the temperature mode and lock on both. The frequencies found are saved into the active crystal. About a minute; the sweeps show on the Analysis tab, and this button aborts it while it runs">AUTO-CONFIG</button>
-      <button class="btn btn-zero" id="btn-zero-1" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
-      <button class="btn btn-green" id="btn-start-stop" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
-      <div class="header-spacer"></div>
-      <button class="btn" onclick="clearCharts()">CLEAR</button>
-    </div>
-    <!-- The next deposition's crystal, film and target. Each acts at once, like
-         its twin in Settings → Measurement after APPLY. -->
-    <div class="toolbar setup-bar">
-      <span class="toolbar-label">CRYSTAL</span>
-      <select class="settings-input setup-input" id="main-crystal" onchange="mainSetCrystal(this.value)"
-              title="The active crystal profile. Choosing another activates it at once: its calibration and start frequencies take over"></select>
-      <div class="toolbar-sep"></div>
-      <span class="toolbar-label">MATERIAL</span>
-      <select class="settings-input setup-input" id="main-material" onchange="mainSetMaterial(this.value)"
-              title="The film. Applies from the next ZERO, or a start that zeroes; the Z-match setting is in Settings → Material"></select>
-      <div class="toolbar-sep"></div>
-      <span class="toolbar-label">TARGET</span>
-      <div class="num-input-wrap" title="Compensated thickness at which the target flag is raised; 0 = no target. Takes effect at once">
-        <input id="main-target" type="number" min="0" step="1" onchange="mainSetTarget(this.value)">
-        <span class="num-input-unit">nm</span>
-      </div>
-    </div>
-    <div class="stat-bar">
-      <div class="stat"><div class="stat-label comp-label" data-uncomp="Thickness (Uncomp.)">Comp. Thickness</div><div class="stat-value" id="val-comp" style="color:var(--green)">—</div><div class="stat-unit">nm</div></div>
-      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label comp-label" data-uncomp="Rate (Uncomp.)">Comp. Rate</div><div class="stat-value" id="val-rate" style="color:var(--green)">—</div><div class="stat-unit" id="val-rate-unit">pm/s</div></div>
-      <div class="stat"><div class="stat-label">Uncomp. Thickness</div><div class="stat-value" id="val-uncomp" style="color:var(--blue)">—</div><div class="stat-unit">nm</div></div>
-      <div class="stat" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label">Uncomp. Rate</div><div class="stat-value" id="val-rate-uncomp" style="color:var(--blue)">—</div><div class="stat-unit" id="val-rate-uncomp-unit">pm/s</div></div>
-      <div class="stat"><div class="stat-label">Temperature</div><div class="stat-value" id="val-T" style="color:var(--orange)">—</div><div class="stat-unit" id="val-T-unit">°C</div></div>
-      <div class="stat"><div class="stat-label">Sample Count</div><div class="stat-value" id="val-n">0</div><div class="stat-unit">points</div></div>
-    </div>
-    <div class="chart-grid" style="grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr;">
-      <div class="chart-card">
-        <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div><span class="comp-label" data-uncomp="THICKNESS — UNCOMPENSATED">COMPENSATED THICKNESS</span></div><div class="chart-card-meta" id="meta-comp">—</div></div>
-        <div class="chart-body"><canvas id="chart-main-comp"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>UNCOMPENSATED THICKNESS</div><div class="chart-card-meta" id="meta-uncomp">—</div></div>
-        <div class="chart-body"><canvas id="chart-main-uncomp"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div><span class="comp-label" data-uncomp="RATE — UNCOMPENSATED">COMPENSATED RATE</span></div><div class="chart-card-meta" id="meta-rate">—</div></div>
-        <div class="chart-body"><canvas id="chart-main-rate"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>UNCOMPENSATED RATE</div><div class="chart-card-meta" id="meta-rate-uncomp">—</div></div>
-        <div class="chart-body"><canvas id="chart-main-rate-uncomp"></canvas></div>
-      </div>
+
+      <aside class="main-side">
+        <div class="ms-hint" id="main-hint"><span class="ms-hint-dot"></span><span id="main-hint-text">Connecting…</span></div>
+
+        <div class="ms-section">
+          <div class="ms-title"><span class="comp-label" data-uncomp="Thickness (uncomp.)">Thickness</span><span>nm</span></div>
+          <div class="ms-big" id="val-comp">—</div>
+          <div class="ms-target" id="ms-target" style="display:none" title="The compensated thickness against the target (Target, below). The time is at the rate shown">
+            <div class="ms-target-bar"><div class="ms-target-fill" id="ms-target-fill"></div></div>
+            <div class="ms-target-text"><span id="ms-target-text">—</span><span id="ms-target-eta"></span></div>
+          </div>
+          <div class="ms-grid">
+            <div class="ms-cell" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label comp-label" data-uncomp="Rate (uncomp.)">Rate</div><div class="stat-value" id="val-rate" style="color:var(--green)">—</div><div class="stat-unit" id="val-rate-unit">pm/s</div></div>
+            <div class="ms-cell"><div class="stat-label">Temperature</div><div class="stat-value" id="val-T" style="color:var(--orange)">—</div><div class="stat-unit" id="val-T-unit">°C</div></div>
+            <div class="ms-cell"><div class="stat-label">Uncomp. thickness</div><div class="stat-value" id="val-uncomp" style="color:var(--blue)">—</div><div class="stat-unit">nm</div></div>
+            <div class="ms-cell" title="Slope of the thickness over the Rate Window (Settings → Measurement)"><div class="stat-label">Uncomp. rate</div><div class="stat-value" id="val-rate-uncomp" style="color:var(--blue)">—</div><div class="stat-unit" id="val-rate-uncomp-unit">pm/s</div></div>
+          </div>
+        </div>
+
+        <div class="ms-section">
+          <div class="ms-title"><span>Lock</span></div>
+          <div class="ms-row"><button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')" title="Lock both modes at the active crystal's start frequencies"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button></div>
+          <div class="ms-row"><button class="btn btn-blue btn-autoset" onclick="autoSetClick()" title="Find the mass mode (sweeping up from 5 MHz) and the temperature mode (around fM × the crystal's fT/fM), null the reference arm at the temperature mode and lock on both. The frequencies found are saved into the active crystal. About a minute; the sweeps show on the Analysis tab, and this button aborts it while it runs">AUTO-CONFIG</button></div>
+        </div>
+
+        <div class="ms-section">
+          <div class="ms-title"><span>Measure</span><span id="ms-run-info"></span></div>
+          <div class="ms-row">
+            <button class="btn btn-zero" id="btn-zero-1" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
+            <button class="btn btn-green" id="btn-start-stop" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
+          </div>
+        </div>
+
+        <!-- The next deposition's crystal, film and target. Each acts at once, like
+             its twin in Settings → Measurement after APPLY. -->
+        <div class="ms-section">
+          <div class="ms-title"><span>Next deposition</span></div>
+          <label class="ms-field"><span class="toolbar-label">CRYSTAL</span>
+            <select class="settings-input setup-input" id="main-crystal" onchange="mainSetCrystal(this.value)"
+                    title="The active crystal profile. Choosing another activates it at once: its calibration and start frequencies take over"></select></label>
+          <label class="ms-field"><span class="toolbar-label">MATERIAL</span>
+            <select class="settings-input setup-input" id="main-material" onchange="mainSetMaterial(this.value)"
+                    title="The film. Applies from the next ZERO, or a start that zeroes; the Z-match setting is in Settings → Material"></select></label>
+          <label class="ms-field"><span class="toolbar-label">TARGET</span>
+            <span class="num-input-wrap" title="Compensated thickness at which the target flag is raised; 0 = no target. Takes effect at once">
+              <input id="main-target" type="number" min="0" step="1" onchange="mainSetTarget(this.value)">
+              <span class="num-input-unit">nm</span>
+            </span></label>
+        </div>
+
+        <div class="ms-section">
+          <div class="ms-title"><span>View</span><span id="ms-history" title="How far back the plots go: from when this page was opened, at most 8 hours. The run log on the Pitaya holds the whole run"></span></div>
+          <div class="ms-field"><span class="toolbar-label">PLOTS</span>
+            <div class="seg" id="plot-count">
+              <button onclick="setPlotCount(1)" title="One plot">1</button><button onclick="setPlotCount(2)" title="Two plots">2</button><button onclick="setPlotCount(3)" title="Three plots">3</button>
+            </div></div>
+          <label class="ms-field"><span class="toolbar-label">WINDOW</span>
+            <select class="settings-input setup-input" id="main-window" onchange="setMainWindow(this.value)" title="How much time the plots show while they follow the newest data"></select></label>
+          <div class="ms-help">
+            <b>Wheel</b> back and forth in time · <b>Ctrl + wheel</b> zoom ·
+            <b>drag</b> zoom to a span (to the right edge: follow from there) ·
+            <b>double-click</b> back to live
+          </div>
+          <div class="ms-row"><button class="btn" onclick="clearCharts()" title="Empty the plots here and on the Monitor tab, history included">CLEAR PLOTS</button></div>
+        </div>
+      </aside>
     </div>
   </div>
 
@@ -447,7 +560,7 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
       <div class="stat" title="Strongest lock point — the one with the highest amplitude"><div class="stat-label">Lock Pt 1</div><div class="stat-value" id="val-sweep-lock1" style="color:var(--orange)">—</div><div class="stat-unit">Hz</div></div>
       <div class="stat" title="Second strongest lock point by amplitude"><div class="stat-label">Lock Pt 2</div><div class="stat-value" id="val-sweep-lock2" style="color:var(--orange)">—</div><div class="stat-unit">Hz</div></div>
       <div class="stat"><div class="stat-label">Status</div><div class="stat-value" id="val-sweep-status">IDLE</div><div class="stat-unit"></div></div>
-      <div class="stat" title="What AUTO-CONFIG is doing; hover for the full message"><div class="stat-label">Auto-config</div><div class="stat-value" id="val-autoset">—</div><div class="stat-unit"></div></div>
+      <div class="stat" title="What AUTO-CONFIG is doing; hover for the full message"><div class="stat-label">Auto-config</div><div class="stat-value" id="val-autoset">—</div><div class="stat-unit" id="val-autoset-unit"></div></div>
     </div>
     <div class="chart-grid" style="grid-template-columns:1fr; grid-template-rows:1fr 1fr;">
       <div class="chart-card">
@@ -728,7 +841,7 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
           </div>
           <div style="display:flex;gap:8px;margin-bottom:28px">
             <button class="btn btn-blue" id="btn-cap-adjust" onclick="toggleCapAdjust()">START CAP ADJUST</button>
-            <button class="btn btn-blue" id="btn-ref-null" onclick="startRefNull()"
+            <button class="btn btn-blue" id="btn-ref-null" onclick="refNullClick()"
                     title="Set the reference weight at the temperature mode the instrument locks to (the start frequency in Crystal Settings), without searching for the modes, then lock again on the same frequencies. For a changed cable or holder; about 15 s. The crystal profile is not changed">NULL REFERENCE</button>
           </div>
 
@@ -1130,14 +1243,9 @@ const backendHost = onDevHost ? 'rp-f0ea58.local' : location.hostname;
 const backendAddr = onDevHost ? `${backendHost}:8000` : location.host;
 let API_URL = `http://${backendAddr}`;
 let WS_URL  = `ws://${backendAddr}/ws`;
-let MAX_PTS_MAIN = 3000;
 let MAX_PTS_MONITOR = 300;
 let MAX_PTS_TEMPS = 3600;  // one hour at the temperature worker's 1 s read interval
 
-function setWindowMain(v) {
-  MAX_PTS_MAIN = Math.max(50, parseInt(v) || 3000);
-  document.getElementById('input-window-main').value = MAX_PTS_MAIN;
-}
 function setWindowMonitor(v) {
   MAX_PTS_MONITOR = Math.max(50, parseInt(v) || 300);
   document.getElementById('input-window-monitor').value = MAX_PTS_MONITOR;
@@ -1153,7 +1261,8 @@ function setWindowTemps(v) {
 // settings.json. Without this every reload silently put back the hard-coded
 // defaults, which is a nuisance when a crystal needs a particular sweep span.
 const UI_STORE_KEY = 'qcm.ui';
-const UI_PREF_IDS = ['input-window-main', 'input-window-monitor', 'input-window-temps',
+// The Main tab keeps its own (saveMainPrefs).
+const UI_PREF_IDS = ['input-window-monitor', 'input-window-temps',
                      'sweep-osc', 'sweep-center', 'sweep-span', 'sweep-step', 'sweep-settle'];
 
 function saveUiPrefs() {
@@ -1177,7 +1286,6 @@ function loadUiPrefs() {
     }
   }
   // The chart windows are held in JS variables, not read from the DOM per point.
-  setWindowMain(document.getElementById('input-window-main').value);
   setWindowMonitor(document.getElementById('input-window-monitor').value);
   setWindowTemps(document.getElementById('input-window-temps').value);
   for (const id of UI_PREF_IDS) {
@@ -1215,7 +1323,8 @@ function switchTab(name, el) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
   setTimeout(() => {
     [...Object.values(charts), ...Object.values(sweepCharts), ...Object.values(calibCharts),
-     ...Object.values(tempCharts)].forEach(c => c && c.resize());
+     ...Object.values(tempCharts), ...mainSlots.map(s => s.chart)].forEach(c => c && c.resize());
+    if (name === 'main') mainViewChanged();
     const autoscroll = document.getElementById('log-autoscroll');
     if (name === 'logs' && autoscroll && autoscroll.checked) {
       const out = document.getElementById('log-output');
@@ -1309,27 +1418,6 @@ function stepDecimals(step) {
   while (d < 6 && Math.abs(step * Math.pow(10, d) - Math.round(step * Math.pow(10, d))) > 1e-6) d++;
   return d;
 }
-// Options of a rate chart: the y axis picks its unit from the range it shows
-// (zoomed or not), writes it as the axis title, and labels its ticks in it.
-// The data stay in nm/s.
-function rateAxisOpts(o) {
-  const y = o.scales.y;
-  y.title = { display: true, text: RATE_PM.unit, color: TC, font: { family: 'DM Mono', size: 9 }, padding: 0 };
-  y.afterDataLimits = function (scale) {
-    // No rate yet (a cleared chart, or a window still filling): the scale
-    // falls back to 0..1, which says nothing about the unit.
-    const pts = scale.chart._pts;
-    if (!pts || !pts[0].some(p => p.y != null)) return;
-    const u = rateUnitFor(Math.max(Math.abs(scale.min), Math.abs(scale.max)), scale.chart._rateUnit);
-    scale.chart._rateUnit = u;
-    scale.options.title.text = u.unit;
-  };
-  y.ticks.callback = function (v, i, ticks) {
-    const u = this.chart._rateUnit || RATE_PM;
-    const step = ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : 0;
-    return fixedNoNegZero(v * u.f, stepDecimals(step * u.f));
-  };
-}
 // A rate tile and its chart header take their unit and decimals from the
 // largest rate of the last 10 s, not from each sample alone, so both hold
 // still while the rate jitters: three significant digits of that largest rate,
@@ -1341,8 +1429,8 @@ function rateReadout(valueId, unitId, metaId) {
   return { valueId, unitId, metaId, recent: [], u: RATE_PM };
 }
 const _rateReadouts = {
-  comp:   rateReadout('val-rate',        'val-rate-unit',        'meta-rate'),
-  uncomp: rateReadout('val-rate-uncomp', 'val-rate-uncomp-unit', 'meta-rate-uncomp'),
+  comp:   rateReadout('val-rate',        'val-rate-unit',        null),
+  uncomp: rateReadout('val-rate-uncomp', 'val-rate-uncomp-unit', null),
 };
 // t: the sample's time in ms (sampleTime).
 function showRate(r, v, t) {
@@ -1388,12 +1476,10 @@ function makeDualChart(id, c1, c2) {
   }));
 }
 
+// The Main tab's plots are not among these: they draw from the sample store
+// (mainSlots, mainStore).
 const charts = {
-  mainComp:       makeChart('chart-main-comp',        '#2ecc8a'),
-  mainUncomp:     makeChart('chart-main-uncomp',      '#4a9eff'),
-  mainRate:       makeChart('chart-main-rate',        '#2ecc8a', rateAxisOpts),
-  mainRateUncomp: makeChart('chart-main-rate-uncomp', '#4a9eff', rateAxisOpts),
-  fM:       makeChart('chart-fM',        '#2ecc8a'),
+  fM:      makeChart('chart-fM',        '#2ecc8a'),
   fT:       makeChart('chart-fT',        '#4a9eff'),
   compA:    makeChart('chart-comp-a',    '#2ecc8a'),
   tempA:    makeChart('chart-temp-a',    '#f5a623'),
@@ -1644,7 +1730,6 @@ function setupZoomGroup(chartList) {
     });
   });
 }
-setupZoomGroup([charts.mainComp, charts.mainUncomp, charts.mainRate, charts.mainRateUncomp]);
 setupZoomGroup([charts.fM, charts.fT, charts.compA, charts.tempA, charts.lpf1, charts.lpf2]);
 setupZoomGroup([sweepCharts.amp, sweepCharts.phase]);
 setupZoomGroup([charts.calFmLive, charts.calFtLive]);
@@ -1726,6 +1811,7 @@ const AUTOSET_STAGES = { mass: 'fM SEARCH', mass_fine: 'fM CLOSE-UP', mass_lock:
 let _autosetRunning = false;
 let _autosetLockPending = false; // the lock attempt a run ends in has not finished yet
 let _refNullRunning = false;   // the run in progress is a NULL REFERENCE (Settings), not an AUTO-CONFIG
+let _autosetLastKind = '';     // kind of the last result: 'null' for NULL REFERENCE (showLockFailed)
 let _lastState = 'IDLE';       // newest StateEvent state, for buttons redrawn outside onStateChange
 
 // NULL REFERENCE (Settings → System → Capacitor adjust): AUTO-CONFIG's null on its
@@ -1742,6 +1828,7 @@ async function startRefNull() {
     const r = await postOrThrow(`${API_URL}/autoset/null`);
     const d = await r.json().catch(() => ({}));
     _autosetRunning = _refNullRunning = true;
+    _autosetProg = null;
     updateRefNullBtn(_lastState);
     setAutoSetStatus('NULLING', d.freq_temp != null ? `at the temperature mode near ${(d.freq_temp / 1e6).toFixed(6)} MHz` : '');
     setSweepBtnState(true);
@@ -1754,13 +1841,25 @@ async function startRefNull() {
 function updateRefNullBtn(state) {
   const b = document.getElementById('btn-ref-null');
   if (!b) return;
-  b.textContent = _refNullRunning ? 'NULLING…' : 'NULL REFERENCE';
-  b.disabled = _autosetRunning || state !== 'IDLE';
+  if (_refNullRunning) {
+    const pct = autoSetPercent();
+    paintRunButton(b, 'run', pct ? `NULLING · ${pct}` : 'NULLING…', 'ABORT');
+    b.disabled = false;
+  } else {
+    paintRunButton(b, null, 'NULL REFERENCE');
+    b.disabled = _autosetRunning || state !== 'IDLE';
+  }
 }
 
-async function startAutoSet() {
+function refNullClick() {
+  if (_refNullRunning) abortSweep();   // it runs as a sweep, like AUTO-CONFIG
+  else startRefNull();
+}
+
+// confirmed: the caller has already said what it does (the lock-failed dialog).
+async function startAutoSet(confirmed) {
   if (_isRunning) { showToast('Stop the log before AUTO-CONFIG', true); return; }
-  if (!confirm('AUTO-CONFIG finds the mass mode (sweeping up from 5 MHz) and the temperature mode, '
+  if (!confirmed && !confirm('AUTO-CONFIG finds the mass mode (sweeping up from 5 MHz) and the temperature mode, '
              + 'nulls the reference arm at the temperature mode and locks on both.\n\n'
              + 'The current lock is dropped, and the frequencies found are saved into the active crystal. '
              + 'It takes about a minute; ABORT stops it.')) return;
@@ -1768,6 +1867,7 @@ async function startAutoSet() {
     const r = await postOrThrow(`${API_URL}/autoset/start`);
     const d = await r.json().catch(() => ({}));
     _autosetRunning = true;
+    _autosetProg = null;
     setAutoSetStatus('STARTING', d.ratio != null ? `temperature mode looked for at fM × ${Number(d.ratio).toFixed(5)}` : '');
     setSweepBtnState(true);
   } catch (e) {
@@ -1778,25 +1878,89 @@ async function startAutoSet() {
 function setAutoSetStatus(label, title) {
   _autosetStage = label;
   updateAutoSetBtns();
+  showAutoSetTile();
   const el = document.getElementById('val-autoset');
   if (!el) return;
   el.textContent = label;
   el.title = title || '';
 }
 
+// How far the run in progress is, from its AutoSetProgressEvents: stage step of
+// steps, the share done (0–1) and the seconds its plan still needs. null until
+// the first event of a run, and from a backend that sends no plan.
+let _autosetProg = null;
+
+function autoSetPercent() {
+  const p = _autosetProg;
+  return p && p.progress != null ? `${Math.round(100 * p.progress)} %` : '';
+}
+
+function etaText(s) {
+  if (s == null) return '';
+  return s >= 90 ? `about ${Math.round(s / 60)} min left` : `about ${Math.max(5, Math.round(s / 5) * 5)} s left`;
+}
+
+// The Analysis tab's tile: the stage (setAutoSetStatus), with the share done and
+// the time left underneath while a run goes.
+function showAutoSetTile() {
+  const p = _autosetProg;
+  setText('val-autoset-unit', _autosetRunning && p && p.progress != null
+    ? `${autoSetPercent()} · ${etaText(p.eta)}` : '');
+}
+
+// A button that starts AUTO-CONFIG or NULL REFERENCE, drawn for where the run
+// is. mode 'run': it fills from the left as the run goes, shows `label`, and
+// shows `abortLabel` under the pointer, since a click then aborts; 'lock': the
+// lock the run ends in, full and pulsing, not clickable; null: idle, `label`.
+function paintRunButton(b, mode, label, abortLabel) {
+  if (b.dataset.title == null) b.dataset.title = b.title || '';
+  b.classList.remove('btn-red');
+  b.classList.toggle('as-running', mode === 'run');
+  b.classList.toggle('locking', mode === 'lock');
+  const p = _autosetProg;
+  if (mode === 'run') {
+    let run = b.querySelector('.as-run');
+    if (!run) {
+      b.textContent = '';
+      run = document.createElement('span');
+      run.className = 'as-run';
+      const abort = document.createElement('span');
+      abort.className = 'as-abort';
+      b.appendChild(run);
+      b.appendChild(abort);
+    }
+    run.textContent = label;
+    b.querySelector('.as-abort').textContent = abortLabel;
+    const eta = p ? etaText(p.eta) : '';
+    b.title = `${eta ? eta.charAt(0).toUpperCase() + eta.slice(1) + '. ' : ''}Click to abort.`;
+  } else {
+    b.textContent = label;
+    b.title = mode === 'lock' ? 'Locking on what was found' : b.dataset.title;
+  }
+  const f = mode === 'lock' ? 1 : (mode === 'run' && p && p.progress != null ? p.progress : null);
+  const pc = f == null ? 0 : (100 * f).toFixed(1);
+  b.style.backgroundImage = f == null ? ''
+    : `linear-gradient(to right, rgba(74,158,255,0.28) ${pc}%, transparent ${pc}%)`;
+}
+
 // The AUTO-CONFIG buttons sit on the Main and Monitor tabs, away from the
-// Analysis tab's progress tile, so while one runs they say what it is doing and
-// stop it when pressed (as RUN SWEEP turns into ABORT).
+// Analysis tab's progress tile, so while one runs they fill up as it goes, say
+// which step it is on, and stop it when pressed (as RUN SWEEP turns into ABORT).
 let _autosetStage = '';
 function updateAutoSetBtns() {
+  const p = _autosetProg;
+  const steps = p && p.steps > 0 ? p : null;
   document.querySelectorAll('.btn-autoset').forEach(b => {
     if (_autosetRunning) {
-      b.className = 'btn btn-red btn-autoset';
-      b.textContent = `ABORT · ${_autosetStage || 'AUTO-CONFIG'}`;
+      const stage = _autosetStage || 'AUTO-CONFIG';
+      paintRunButton(b, 'run', steps ? `${steps.step}/${steps.steps} ${stage} · ${autoSetPercent()}` : stage,
+                     _refNullRunning ? 'ABORT NULL REFERENCE' : 'ABORT AUTO-CONFIG');
+      b.disabled = false;
+    } else if (_autosetLockPending) {
+      paintRunButton(b, 'lock', steps ? `${steps.steps}/${steps.steps} LOCKING` : 'LOCKING…');
       b.disabled = false;
     } else {
-      b.className = 'btn btn-blue btn-autoset';
-      b.textContent = 'AUTO-CONFIG';
+      paintRunButton(b, null, 'AUTO-CONFIG');
       b.disabled = _sweepRunning || _lastState !== 'IDLE';
     }
   });
@@ -1809,12 +1973,19 @@ function autoSetClick() {
 
 function onAutoSetProgress(ev) {
   _autosetRunning = true;
+  if (ev.steps > 0) _autosetProg = { step: ev.step, steps: ev.steps, progress: ev.progress, eta: ev.eta };
   if (ev.stage === 'null_scan' || ev.stage === 'null_fine') _refNullRunning = true;
-  updateRefNullBtn(_lastState);
   // The run drops the lock on purpose, and the worker reports no lock status
   // while it runs: forget the lock from before it, or the first status after
   // it would read as a lock lost (see checkLockLost).
   _prevLockMass = _prevLockTemp = false;
+  if (ev.tick) {   // only how far it is: the buttons and the tile
+    updateAutoSetBtns();
+    updateRefNullBtn(_lastState);
+    showAutoSetTile();
+    return;
+  }
+  updateRefNullBtn(_lastState);
   setAutoSetStatus(AUTOSET_STAGES[ev.stage] || String(ev.stage).toUpperCase(), ev.message);
   if (ev.new_trace) {
     // The lock-point markers follow the oscillator being swept.
@@ -1830,8 +2001,10 @@ function onAutoSetProgress(ev) {
 function onAutoSetResult(ev) {
   _autosetRunning = false;
   _refNullRunning = false;
+  _autosetLastKind = ev.kind || '';
   // A successful AUTO-CONFIG, and every NULL REFERENCE, ends in a lock attempt.
   _autosetLockPending = !!ev.ok || ev.kind === 'null';
+  if (!_autosetLockPending) _autosetProg = null;   // kept for the LOCKING step otherwise
   updateRefNullBtn(_lastState);
   if (ev.kind === 'null') {
     // Whatever happened, the worker locks again on the same start frequencies.
@@ -2128,6 +2301,7 @@ setInterval(() => {
     drawLive(c);
     _dirtyCharts.delete(c);
   }
+  mainTick(performance.now());   // the Main plots, from the sample store
 }, CHART_REDRAW_MS);
 
 // A sample's time in ms for the live charts' x axis: the Pitaya's timestamp
@@ -2174,7 +2348,7 @@ function clearLive(chart) {
 
 // x: the sample's time in ms (sampleTime). Every dataset of a chart gets its own
 // x, so the two of a dual chart need not stay in step.
-function push(chart, value, dsIdx = 0, max = MAX_PTS_MAIN, x = Date.now()) {
+function push(chart, value, dsIdx = 0, max = MAX_PTS_MONITOR, x = Date.now()) {
   if (!chart) return;
   chart._pts[dsIdx].push({ x, y: value });
   trimToWindow(chart, max);
@@ -2206,8 +2380,6 @@ function trimToWindow(chart, max) {
 // A changed WINDOW field applies at once, rather than with the next point (which
 // on Main only comes during a run).
 function applyChartWindows() {
-  [charts.mainComp, charts.mainUncomp, charts.mainRate, charts.mainRateUncomp]
-    .forEach(c => trimToWindow(c, MAX_PTS_MAIN));
   [charts.fM, charts.fT, charts.compA, charts.tempA, charts.lpf1, charts.lpf2,
    charts.calFmLive, charts.calFtLive].forEach(c => trimToWindow(c, MAX_PTS_MONITOR));
   Object.values(tempCharts).forEach(c => trimToWindow(c, MAX_PTS_TEMPS));
@@ -2232,7 +2404,754 @@ function setCompensatedView(compensated) {
     if (el.dataset.comp == null) el.dataset.comp = el.textContent;
     el.textContent = compensated ? el.dataset.comp : el.dataset.uncomp;
   });
+  fillPlotPickers();
+  updateSlotReadouts();
 }
+
+// ==== MAIN tab ====
+// ---- The sample store ----
+// Every sample the page receives (a MeasurementEvent while measuring, else a
+// TelemetryEvent) goes into one store: a time column and a column per
+// quantity, typed arrays used as a ring. The Main plots are views of a span of
+// it, so the quantity a plot shows can change at any time, and the plots can
+// go back over all the store holds (scroll-back). A sample costs ~80 bytes
+// here, where the {x, y} objects the four Main charts used to keep cost ~170
+// bytes over the four: 8 h at 10 samples/s is ~23 MB instead of ~170 MB, which
+// matters on the lab PC's old Chromium. History starts when the page is
+// opened; the run log on the Pitaya holds the whole run.
+const STORE_KEEP_MS = 8 * 3600e3;
+const STORE_MAX_ROWS = 750000;    // 8 h at the top publish rate, 25 samples/s
+const STORE_GAP_MS = 3000;        // a quantity with no sample for this long: its line breaks
+// [key, array type, event field]. Float64 where the digits matter (the
+// frequencies near 6 MHz read to mHz, the thicknesses); Float32 elsewhere.
+const STORE_COLS = [
+  ['thick',   Float64Array, 'calculated_thickness'],
+  ['thick_u', Float64Array, 'uncompensated_thickness'],
+  ['rate',    Float32Array, 'calculated_rate'],
+  ['rate_u',  Float32Array, 'uncompensated_rate'],
+  ['temp',    Float32Array, 'calculated_temp'],
+  ['fM',      Float64Array, 'freq_mass_mode'],
+  ['fT',      Float64Array, 'freq_temp_mode'],
+  ['fMc',     Float64Array, 'compensated_freq'],
+  ['ampM',    Float32Array, 'amp_mass'],
+  ['ampT',    Float32Array, 'amp_temp'],
+  ['qM',      Float32Array, 'quality_mass'],
+  ['qT',      Float32Array, 'quality_temp'],
+];
+// n rows from the physical index head on, wrapping at cap. zeros: the times of
+// the thickness references (ZERO) inside the store. version: bumped by every
+// change, so a view redraws only when there is something new.
+const mainStore = { cap: 0, n: 0, head: 0, t: new Float64Array(0), c: {}, zeros: [], version: 0 };
+STORE_COLS.forEach(([k, T]) => { mainStore.c[k] = new T(0); });
+
+function storeIdx(i) { const j = mainStore.head + i; return j < mainStore.cap ? j : j - mainStore.cap; }
+function storeT(i) { return mainStore.t[storeIdx(i)]; }
+function storeFirstT() { return mainStore.n ? storeT(0) : null; }
+function storeLastT() { return mainStore.n ? storeT(mainStore.n - 1) : null; }
+
+// A copy of a column in time order, in a longer array.
+function unring(old, T, cap) {
+  const s = mainStore, a = new T(cap), first = Math.min(s.n, s.cap - s.head);
+  a.set(old.subarray(s.head, s.head + first), 0);
+  if (s.n > first) a.set(old.subarray(0, s.n - first), first);
+  return a;
+}
+// The store starts small and doubles up to STORE_MAX_ROWS; from there each new
+// row takes the place of the oldest.
+function storeGrow() {
+  const s = mainStore, cap = Math.min(STORE_MAX_ROWS, Math.max(4096, s.cap * 2));
+  s.t = unring(s.t, Float64Array, cap);
+  STORE_COLS.forEach(([k, T]) => { s.c[k] = unring(s.c[k], T, cap); });
+  s.head = 0;
+  s.cap = cap;
+}
+
+// t: the sample's time in ms (sampleTime); e: the event.
+function storePush(t, e) {
+  const s = mainStore;
+  if (s.n && t < storeT(s.n - 1)) t = storeT(s.n - 1);   // the workers' events can arrive a few ms out of order
+  while (s.n && (s.n >= STORE_MAX_ROWS || storeT(0) < t - STORE_KEEP_MS)) {
+    s.head = s.head + 1 === s.cap ? 0 : s.head + 1;
+    s.n--;
+  }
+  if (s.n === s.cap) storeGrow();
+  const j = storeIdx(s.n);
+  s.t[j] = t;
+  for (let k = 0; k < STORE_COLS.length; k++) {
+    const v = e[STORE_COLS[k][2]];
+    s.c[STORE_COLS[k][0]][j] = v == null ? NaN : v;
+  }
+  s.n++;
+  while (s.zeros.length && s.zeros[0] < storeT(0)) s.zeros.shift();
+  s.version++;
+}
+
+function storeClear() {
+  const s = mainStore;
+  s.n = 0; s.head = 0; s.zeros = []; s.version++;
+}
+
+// The first row at or after t (after: the first row later than t); n when none.
+function storeFind(t, after) {
+  let lo = 0, hi = mainStore.n;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1, tm = storeT(m);
+    if (tm < t || (after && tm === t)) lo = m + 1; else hi = m;
+  }
+  return lo;
+}
+
+// The value of column `key` nearest to time t, within STORE_GAP_MS; null if none.
+function storeValueAt(key, t) {
+  const s = mainStore, col = s.c[key];
+  const i = storeFind(t);
+  let best = null, bestD = STORE_GAP_MS;
+  for (let a = i - 1, k = 0; a >= 0 && k < 250; a--, k++) {
+    const j = storeIdx(a), d = t - s.t[j];
+    if (d > bestD) break;
+    if (col[j] === col[j]) { best = col[j]; bestD = d; break; }
+  }
+  for (let b = i, k = 0; b < s.n && k < 250; b++, k++) {
+    const j = storeIdx(b), d = s.t[j] - t;
+    if (d >= bestD) break;
+    if (col[j] === col[j]) { best = col[j]; break; }
+  }
+  return best;
+}
+function storeLatest(key) {
+  const t = storeLastT();
+  return t == null ? null : storeValueAt(key, t);
+}
+
+// The points of column `key` from t0 to t1 for a plot px pixels wide: every
+// sample when there are few, else the lowest and highest of each pixel column
+// in the order they came (Chart.js's own min-max decimation does the same), so
+// a single-sample spike still shows. A quantity with no sample for
+// STORE_GAP_MS gets a null there, which breaks its line.
+function storeSeries(key, t0, t1, px) {
+  const s = mainStore, col = s.c[key], out = [];
+  const i0 = storeFind(t0), i1 = storeFind(t1, true);
+  if (i1 <= i0) return out;
+  const dense = i1 - i0 > px * 4;
+  const bw = (t1 - t0) / Math.max(1, px);
+  let b = -1, any = false, minV = 0, maxV = 0, minT = 0, maxT = 0, prevT = null;
+  const flush = () => {
+    if (!any) return;
+    if (minT === maxT) out.push({ x: minT, y: minV });
+    else if (minT < maxT) { out.push({ x: minT, y: minV }); out.push({ x: maxT, y: maxV }); }
+    else { out.push({ x: maxT, y: maxV }); out.push({ x: minT, y: minV }); }
+    any = false;
+  };
+  for (let i = i0; i < i1; i++) {
+    const j = storeIdx(i), v = col[j];
+    if (v !== v) continue;   // NaN: no value in this row
+    const t = s.t[j];
+    if (prevT !== null && t - prevT > STORE_GAP_MS) { flush(); out.push({ x: prevT + 1, y: null }); }
+    prevT = t;
+    if (!dense) { out.push({ x: t, y: v }); continue; }
+    const bb = Math.floor((t - t0) / bw);
+    if (bb !== b) { flush(); b = bb; }
+    if (!any) { minV = maxV = v; minT = maxT = t; any = true; }
+    else {
+      if (v < minV) { minV = v; minT = t; }
+      if (v > maxV) { maxV = v; maxT = t; }
+    }
+  }
+  flush();
+  return out;
+}
+
+// ---- What a plot can show ----
+// kind sets the axis and the readout: nm, rate (pm/s or nm/s, see
+// rateUnitFor), degC, Hz (drawn from a round base, written on the axis, as a
+// 6 MHz axis would have no room for its digits), amp, mrad (from rad).
+const PLOT_SERIES = [
+  { id: 'thick',      group: 'Deposition', label: 'THICKNESS', uncomp: 'THICKNESS (UNCOMP.)', cols: ['thick'],            colors: ['#2ecc8a'], kind: 'nm' },
+  { id: 'thick_u',    group: 'Deposition', label: 'THICKNESS — UNCOMP.',          cols: ['thick_u'],           colors: ['#4a9eff'], kind: 'nm' },
+  { id: 'thick_both', group: 'Deposition', label: 'THICKNESS — COMP. + UNCOMP.',  cols: ['thick', 'thick_u'],  colors: ['#2ecc8a', '#4a9eff'], names: ['comp.', 'uncomp.'], kind: 'nm' },
+  { id: 'rate',       group: 'Deposition', label: 'RATE', uncomp: 'RATE (UNCOMP.)', cols: ['rate'],               colors: ['#2ecc8a'], kind: 'rate' },
+  { id: 'rate_u',     group: 'Deposition', label: 'RATE — UNCOMP.',               cols: ['rate_u'],            colors: ['#4a9eff'], kind: 'rate' },
+  { id: 'rate_both',  group: 'Deposition', label: 'RATE — COMP. + UNCOMP.',       cols: ['rate', 'rate_u'],    colors: ['#2ecc8a', '#4a9eff'], names: ['comp.', 'uncomp.'], kind: 'rate' },
+  { id: 'temp',       group: 'Deposition', label: 'TEMPERATURE',                  cols: ['temp'],              colors: ['#f5a623'], kind: 'degC' },
+  { id: 'fM',         group: 'Crystal',    label: 'MASS MODE fM',                 cols: ['fM'],                colors: ['#2ecc8a'], kind: 'Hz' },
+  { id: 'fT',         group: 'Crystal',    label: 'TEMP. MODE fT',                cols: ['fT'],                colors: ['#4a9eff'], kind: 'Hz' },
+  { id: 'fMc',        group: 'Crystal',    label: 'COMPENSATED fM',               cols: ['fMc'],               colors: ['#a78bfa'], kind: 'Hz' },
+  { id: 'amp',        group: 'Lock',       label: 'AMPLITUDE — MASS + TEMP.',     cols: ['ampM', 'ampT'],      colors: ['#2ecc8a', '#4a9eff'], names: ['mass', 'temp.'], kind: 'amp' },
+  { id: 'sigma',      group: 'Lock',       label: 'LOCK σ — MASS + TEMP.',        cols: ['qM', 'qT'],          colors: ['#2ecc8a', '#4a9eff'], names: ['mass', 'temp.'], kind: 'mrad' },
+];
+const SERIES_BY_ID = {};
+PLOT_SERIES.forEach(d => { SERIES_BY_ID[d.id] = d; });
+
+function seriesLabel(d) { return !_compView && d.uncomp ? d.uncomp : d.label; }
+
+// One value as the readout writes it; u: the rate unit to use.
+function fmtKind(kind, v, u) {
+  if (v == null || !isFinite(v)) return '—';
+  switch (kind) {
+    case 'nm':   return v.toFixed(4);
+    case 'rate': {
+      const mag = Math.abs(v) * u.f;
+      const d = mag > 0 ? Math.min(3, Math.max(0, 2 - Math.floor(Math.log10(mag)))) : 3;
+      return fixedNoNegZero(v * u.f, d);
+    }
+    case 'degC': return v.toFixed(3);
+    case 'Hz':   return v.toFixed(2);
+    case 'amp':  return v.toFixed(1);
+    case 'mrad': return (v * 1000).toFixed(1);
+  }
+  return String(v);
+}
+const KIND_UNIT = { nm: 'nm', degC: '°C', Hz: 'Hz', amp: '', mrad: 'mrad' };
+
+// Grouped digits for an axis base: 5983000 -> "5 983 000".
+function groupDigits(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+
+// Times for the readouts and the time bar.
+function fmtClock(t, tenths) {
+  const d = new Date(t), p = n => String(n).padStart(2, '0');
+  const s = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  return tenths ? `${s}.${Math.floor(d.getMilliseconds() / 100)}` : s;
+}
+function fmtDuration(ms) {
+  if (!(ms >= 0) || !isFinite(ms)) return '—';
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return s % 60 && m < 10 ? `${m} min ${s % 60} s` : `${m} min`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${h} h`;
+}
+
+// ---- The view ----
+// live: the plots follow the newest sample, showing liveSpan back from it, or
+// everything from anchor on when a drag-zoom ended at the right edge; a ZERO
+// inside that span starts it (the thickness drops to 0 there, and the old
+// thickness would squash the scale), unless the WINDOW is All. Otherwise the
+// plots hold still on
+// [end - span, end].
+const MAIN_WINDOWS = [[30e3, '30 s'], [60e3, '1 min'], [120e3, '2 min'], [300e3, '5 min'], [600e3, '10 min'],
+                      [1800e3, '30 min'], [3600e3, '1 h'], [7200e3, '2 h'], [14400e3, '4 h'], [28800e3, '8 h'], [0, 'All']];
+const MAIN_MIN_SPAN = 2000;
+let _mainWindowMs = 300e3;   // the WINDOW choice; Infinity = all
+const mainView = { live: true, liveSpan: 300e3, anchor: null, span: 300e3, end: 0 };
+
+function mainRange() {
+  const s = mainStore, first = storeFirstT();
+  let t0, t1;
+  if (mainView.live) {
+    t1 = s.n ? storeLastT() : Date.now();
+    t0 = mainView.anchor != null ? mainView.anchor : t1 - mainView.liveSpan;
+    if (first != null && t0 < first) t0 = first;
+    const z = s.zeros.length ? s.zeros[s.zeros.length - 1] : null;
+    if (z != null && z > t0 && z <= t1 && isFinite(mainView.liveSpan)) t0 = z;   // not with WINDOW = All
+  } else {
+    t1 = mainView.end;
+    t0 = t1 - mainView.span;
+  }
+  if (!isFinite(t0) || t1 - t0 < 1000) t0 = t1 - 1000;
+  return [t0, t1];
+}
+
+// Hold still with the right edge at `end` and `w` wide. Reaching the newest
+// sample goes back to following it, at the window it had.
+function setMainEnd(end, w) {
+  const first = storeFirstT(), last = storeLastT();
+  if (last == null) return;
+  end = Math.max(end, Math.min(first + w, last));   // the oldest sample stays in view
+  if (end >= last) {
+    if (!mainView.live) { mainView.live = true; mainView.anchor = null; }
+  } else {
+    mainView.live = false;
+    mainView.span = w;
+    mainView.end = end;
+  }
+  mainViewChanged();
+}
+
+// Move by frac of the view's width (negative: back in time).
+function panMain(frac) {
+  const r = mainRange(), w = r[1] - r[0];
+  setMainEnd(r[1] + frac * w, w);
+}
+
+// Zoom by factor f (> 1: out) about the time tc.
+function zoomMainAt(tc, f) {
+  const r = mainRange(), w0 = r[1] - r[0];
+  const first = storeFirstT(), last = storeLastT();
+  const most = Math.max(last != null ? last - first : 0, isFinite(_mainWindowMs) ? _mainWindowMs : 0, 60e3);
+  const w = Math.min(Math.max(w0 * f, MAIN_MIN_SPAN), most);
+  if (mainView.live) {
+    mainView.anchor = null;
+    mainView.liveSpan = w;
+    mainViewChanged();
+  } else {
+    setMainEnd(tc + (r[1] - tc) * (w / w0), w);
+  }
+}
+
+// Back to the newest data at the WINDOW chosen (double-click, BACK TO LIVE).
+function mainGoLive() {
+  mainView.live = true;
+  mainView.anchor = null;
+  mainView.liveSpan = _mainWindowMs;
+  mainViewChanged();
+}
+
+function setMainWindow(v) {
+  const ms = Number(v);
+  _mainWindowMs = ms > 0 ? ms : Infinity;
+  saveMainPrefs();
+  mainGoLive();
+}
+
+// A drag-zoom on one plot sets the span of all of them (chartjs-plugin-zoom
+// draws the rectangle; the store and the view do the rest).
+function onSlotZoom(ctx) {
+  const x = ctx.chart.scales.x;
+  if (_zoomDragToEdge) {
+    mainView.live = true;
+    mainView.anchor = x.min;
+  } else {
+    setMainEnd(x.max, Math.max(x.max - x.min, MAIN_MIN_SPAN));
+    return;
+  }
+  mainViewChanged();
+}
+
+// ---- The plots ----
+let _mainHoverT = null;   // the time under the pointer, for the crosshair and the readouts
+
+// Zero marks and the crosshair, drawn over the lines of each plot.
+const mainOverlay = {
+  id: 'mainOverlay',
+  afterDatasetsDraw(chart) {
+    const a = chart.chartArea, xs = chart.scales.x;
+    if (!a || !xs) return;
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(a.left, a.top, a.right - a.left, a.bottom - a.top);
+    ctx.clip();
+    ctx.lineWidth = 1;
+    ctx.font = '9px "DM Mono", monospace';
+    mainStore.zeros.forEach(z => {
+      if (z < xs.min || z > xs.max) return;
+      const x = Math.round(xs.getPixelForValue(z)) + 0.5;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(245,166,35,0.6)';
+      ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke();
+      ctx.fillStyle = 'rgba(245,166,35,0.85)';
+      ctx.fillText('ZERO', x + 4, a.top + 10);
+    });
+    const t = _mainHoverT;
+    if (t != null && t >= xs.min && t <= xs.max) {
+      const x = Math.round(xs.getPixelForValue(t)) + 0.5;
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(228,233,242,0.35)';
+      ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke();
+    }
+    ctx.restore();
+  },
+};
+
+// The y axis of a plot of this kind. A fixed width keeps the plot areas of the
+// stacked plots, and so their time axes, lined up.
+function slotYAxis(kind) {
+  const y = Object.assign({}, YAXIS, { ticks: Object.assign({}, YAXIS.ticks), grid: Object.assign({}, YAXIS.grid) });
+  y.afterFit = scale => { scale.width = 68; };
+  const title = { display: false, text: '', color: TC, font: { family: 'DM Mono', size: 9 }, padding: 0 };
+  y.title = title;
+  if (kind === 'rate') {
+    title.display = true;
+    title.text = RATE_PM.unit;
+    y.afterDataLimits = function (scale) {
+      const any = scale.chart.data.datasets.some(ds => !ds.hidden && ds.data.some(p => p.y != null));
+      if (!any) return;
+      const u = rateUnitFor(Math.max(Math.abs(scale.min), Math.abs(scale.max)), scale.chart._rateUnit);
+      scale.chart._rateUnit = u;
+      scale.options.title.text = u.unit;
+    };
+    y.ticks.callback = function (v, i, ticks) {
+      const u = this.chart._rateUnit || RATE_PM;
+      const step = ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : 0;
+      return fixedNoNegZero(v * u.f, stepDecimals(step * u.f));
+    };
+  } else if (kind === 'Hz' || kind === 'mrad' || kind === 'degC' || kind === 'nm') {
+    title.display = true;
+    title.text = KIND_UNIT[kind];
+  }
+  return y;
+}
+
+function slotOpts() {
+  const o = deepCopy(BASE_OPTS);
+  o.parsing = false;
+  o.normalized = true;
+  o.plugins.decimation = { enabled: false };   // storeSeries hands over at most ~4 points per pixel
+  o.plugins.zoom = { zoom: { drag: Object.assign({}, ZOOM_CFG.zoom.drag), mode: 'x', onZoomComplete: onSlotZoom } };
+  o.scales.x = Object.assign({}, TAXIS, {
+    bounds: 'ticks',
+    ticks: Object.assign({}, TAXIS.ticks, { maxRotation: 0 }),
+    grid: { display: true, color: 'rgba(255,255,255,0.035)', drawTicks: false },
+  });
+  o.scales.y = slotYAxis('nm');
+  return o;
+}
+
+function slotDataset() {
+  return { data: [], borderWidth: 1.5, pointRadius: 0, tension: 0, fill: false, borderColor: '#2ecc8a', backgroundColor: 'transparent' };
+}
+
+const mainSlots = [0, 1, 2].map(i => {
+  const canvas = document.getElementById(`plot-canvas-${i}`);
+  const chart = new Chart(canvas, { type: 'line', data: { datasets: [slotDataset(), slotDataset()] }, options: slotOpts(), plugins: [mainOverlay] });
+  chart._mainSlot = i;
+  canvas.addEventListener('mousemove', e => {
+    const a = chart.chartArea;
+    if (!a || e.offsetX < a.left || e.offsetX > a.right) { setMainHover(null); return; }
+    setMainHover(chart.scales.x.getValueForPixel(e.offsetX));
+  });
+  canvas.addEventListener('mouseleave', () => setMainHover(null));
+  // The wheel moves through time: up goes back, as in a log; sideways too.
+  // Ctrl + wheel (and a touchpad pinch, which arrives as one) zooms about the
+  // time under the pointer.
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? 400 : 1);
+    const dx = e.deltaX * unit, dy = e.deltaY * unit;
+    if (e.ctrlKey) {
+      const a = chart.chartArea;
+      const px = a ? Math.min(Math.max(e.offsetX, a.left), a.right) : e.offsetX;
+      zoomMainAt(chart.scales.x.getValueForPixel(px), Math.exp(dy * 0.0015));
+    } else {
+      panMain((Math.abs(dx) > Math.abs(dy) ? dx : dy) / 1000);   // a notch of 100 moves a tenth of the view
+    }
+  }, { passive: false });
+  canvas.addEventListener('dblclick', mainGoLive);
+  return { chart, pick: 'thick' };
+});
+
+let _mainPlotCount = 3;
+function visibleSlots() { return mainSlots.slice(0, _mainPlotCount); }
+
+// fn at the next frame, once however often asked for meanwhile (key: the
+// name it is pending under). A page the browser counts as in the background
+// gets no frames, so a timer stands in after 50 ms.
+const _framePending = {};
+function onNextFrame(key, fn) {
+  if (_framePending[key]) return;
+  _framePending[key] = true;
+  const go = () => { if (!_framePending[key]) return; _framePending[key] = false; fn(); };
+  requestAnimationFrame(go);
+  setTimeout(go, 50);
+}
+
+function setMainHover(t) {
+  if (t === _mainHoverT) return;
+  _mainHoverT = t;
+  onNextFrame('hover', () => {
+    visibleSlots().forEach(s => s.chart.draw());
+    updateSlotReadouts();
+  });
+}
+
+// What a slot shows: its lines, the colour bar in its header, its axis.
+function applySlotPick(i) {
+  const slot = mainSlots[i], d = SERIES_BY_ID[slot.pick] || PLOT_SERIES[0];
+  slot.pick = d.id;
+  const c = slot.chart;
+  c.data.datasets.forEach((ds, k) => {
+    const col = d.colors[k];
+    ds.hidden = !col;
+    ds.data = [];
+    if (!col) return;
+    ds.borderColor = col;
+    const fill = d.cols.length === 1 && (d.kind === 'nm' || d.kind === 'rate');
+    ds.fill = fill ? 'origin' : false;
+    ds.backgroundColor = fill ? col + '14' : 'transparent';
+  });
+  c._rateUnit = null;
+  c._kind = d.kind;
+  c.config.options.scales.y = slotYAxis(d.kind);
+  c.update('none');
+  const bar = document.getElementById(`plot-bar-${i}`);
+  if (bar) bar.style.background = d.cols.length > 1
+    ? `linear-gradient(to right, ${d.colors[0]} 50%, ${d.colors[1]} 50%)` : d.colors[0];
+  const sel = document.getElementById(`plot-pick-${i}`);
+  if (sel && sel.value !== d.id) sel.value = d.id;
+}
+
+function setPlotPick(i, id) {
+  mainSlots[i].pick = id;
+  applySlotPick(i);
+  saveMainPrefs();
+  mainViewChanged();
+}
+
+function setPlotCount(n) {
+  _mainPlotCount = Math.min(3, Math.max(1, n | 0));
+  mainSlots.forEach((s, i) => document.getElementById(`plot-slot-${i}`).classList.toggle('off', i >= _mainPlotCount));
+  document.querySelectorAll('#plot-count button').forEach((b, i) => b.classList.toggle('on', i + 1 === _mainPlotCount));
+  saveMainPrefs();
+  mainViewChanged();
+}
+
+// The picker options, grouped, with the thickness and rate titles following an
+// uncompensated run (setCompensatedView).
+function fillPlotPickers() {
+  mainSlots.forEach((slot, i) => {
+    const sel = document.getElementById(`plot-pick-${i}`);
+    if (!sel) return;
+    let html = '', group = null;
+    PLOT_SERIES.forEach(d => {
+      if (d.group !== group) {
+        if (group !== null) html += '</optgroup>';
+        group = d.group;
+        html += `<optgroup label="${group}">`;
+      }
+      html += `<option value="${d.id}">${seriesLabel(d)}</option>`;
+    });
+    sel.innerHTML = html + '</optgroup>';
+    sel.value = slot.pick;
+  });
+}
+
+// ---- Drawing ----
+// The plots redraw from the store when the view moved, or when they follow the
+// newest data and new samples came in. A redraw scans every sample in view, so
+// one over hours of history takes longer: the next waits four times as long as
+// the last one took, which keeps the plots below ~20 % of a core whatever the
+// span (see the redraw timer, CHART_REDRAW_MS).
+let _mainViewDirty = true, _mainDrawnVersion = -1, _mainNextDraw = 0;
+
+function mainVisible() {
+  const p = document.getElementById('panel-main');
+  return !!p && p.classList.contains('active') && !document.hidden;
+}
+function mainHeldByDrag() { return !!(_zoomDragCanvas && Chart.getChart(_zoomDragCanvas) && Chart.getChart(_zoomDragCanvas)._mainSlot != null); }
+
+// The view was moved by the user: redraw at the next frame, not the next tick.
+function mainViewChanged() {
+  _mainViewDirty = true;
+  if (mainVisible()) onNextFrame('main', drawMain);
+}
+
+// From the redraw timer.
+function mainTick(now) {
+  if (!mainVisible()) return;
+  updateMainHint();
+  if (mainHeldByDrag()) return;
+  const fresh = mainStore.version !== _mainDrawnVersion;
+  if ((_mainViewDirty || (mainView.live && fresh)) && now >= _mainNextDraw) drawMain();
+  else if (fresh) { updateTimeNav(mainRange()); if (_mainHoverT == null) updateSlotReadouts(); }
+}
+
+function drawMain() {
+  if (mainHeldByDrag()) return;
+  const started = performance.now();
+  const r = mainRange(), t0 = r[0], t1 = r[1];
+  const shown = visibleSlots();
+  shown.forEach((slot, k) => {
+    const c = slot.chart, d = SERIES_BY_ID[slot.pick];
+    const a = c.chartArea;
+    const px = a ? Math.max(50, Math.round(a.right - a.left)) : 800;
+    let lo = Infinity, hi = -Infinity;
+    const sets = d.cols.map(key => {
+      const pts = storeSeries(key, t0, t1, px);
+      for (let i = 0; i < pts.length; i++) {
+        const y = pts[i].y;
+        if (y != null) { if (y < lo) lo = y; if (y > hi) hi = y; }
+      }
+      return pts;
+    });
+    // A frequency is drawn from a round base well below its range (5 983 000
+    // for a few tens of Hz of drift), which the axis title gives.
+    let base = 0;
+    if (d.kind === 'Hz' && lo <= hi) {
+      const step = Math.pow(10, Math.ceil(Math.log10(Math.max(hi - lo, 1e-3))) + 1);
+      base = Math.floor(lo / step) * step;
+    }
+    const mul = d.kind === 'mrad' ? 1000 : 1;
+    if (base !== 0 || mul !== 1) sets.forEach(pts => pts.forEach(p => { if (p.y != null) p.y = (p.y - base) * mul; }));
+    sets.forEach((pts, j) => { c.data.datasets[j].data = pts; });
+    const yo = c.options.scales.y;
+    if (d.kind === 'Hz') yo.title.text = base ? `Hz − ${groupDigits(base)}` : 'Hz';
+    const xo = c.options.scales.x;
+    xo.min = t0;
+    xo.max = t1;
+    xo.ticks.display = k === shown.length - 1;   // one row of times, under the bottom plot
+    c.update('none');
+  });
+  _mainViewDirty = false;
+  _mainDrawnVersion = mainStore.version;
+  updateTimeNav(r);
+  updateSlotReadouts();
+  const took = performance.now() - started;
+  _mainNextDraw = performance.now() + Math.max(0, 4 * took - CHART_REDRAW_MS);
+}
+
+// The header of each plot: the newest value, or the one under the pointer and its time.
+function updateSlotReadouts() {
+  const t = _mainHoverT;
+  visibleSlots().forEach((slot, i) => {
+    const el = document.getElementById(`plot-readout-${i}`);
+    if (!el) return;
+    const d = SERIES_BY_ID[slot.pick];
+    const vals = d.cols.map(k => (t != null ? storeValueAt(k, t) : storeLatest(k)));
+    let u = RATE_PM;
+    if (d.kind === 'rate') u = rateUnitFor(Math.max.apply(null, vals.map(v => (v == null ? 0 : Math.abs(v)))), slot.chart._rateUnit);
+    const unit = d.kind === 'rate' ? u.unit : KIND_UNIT[d.kind];
+    let html = t != null ? `<span class="when">${fmtClock(t, true)}</span>` : '';
+    html += vals.map((v, k) => (d.names ? `<span class="sub" style="color:${d.colors[k]}">${d.names[k]}</span> ` : '') + fmtKind(d.kind, v, u)).join(' ');
+    if (unit) html += ` <span class="sub">${unit}</span>`;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  });
+}
+
+// ---- The time bar ----
+// The track is all the store holds; the box, what the plots show.
+function updateTimeNav(r) {
+  const thumb = document.getElementById('time-thumb');
+  if (!thumb) return;
+  const first = storeFirstT(), last = storeLastT();
+  const ext = first == null ? 1 : Math.max(last - first, 1);
+  const l = first == null ? 0 : Math.min(1, Math.max(0, (r[0] - first) / ext));
+  const rr = first == null ? 1 : Math.min(1, Math.max(0, (r[1] - first) / ext));
+  thumb.style.left = `${(100 * l).toFixed(2)}%`;
+  thumb.style.width = `${(100 * Math.max(rr - l, 0)).toFixed(2)}%`;
+  thumb.classList.toggle('live', mainView.live);
+  setText('time-nav-range', first == null ? 'no data yet' : `${fmtClock(r[0])} – ${fmtClock(r[1])} · ${fmtDuration(r[1] - r[0])}`);
+  setText('ms-history', first == null ? '' : `history ${fmtDuration(last - first)}`);
+  const b = document.getElementById('btn-live');
+  if (b) {
+    const text = mainView.live ? (mainView.anchor != null ? '● LIVE · FROM MARK' : '● LIVE') : '▶ BACK TO LIVE';
+    if (b.textContent !== text) b.textContent = text;
+    b.classList.toggle('is-live', mainView.live && mainView.anchor == null);
+    b.classList.toggle('is-past', !mainView.live || mainView.anchor != null);
+  }
+}
+
+(function initTimeTrack() {
+  const track = document.getElementById('time-track'), thumb = document.getElementById('time-thumb');
+  if (!track) return;
+  let drag = null;
+  const extent = () => {
+    const first = storeFirstT(), last = storeLastT();
+    return first == null ? null : { first, last, ext: Math.max(last - first, 1) };
+  };
+  thumb.addEventListener('pointerdown', e => {
+    const x = extent();
+    if (!x || e.button !== 0) return;
+    e.stopPropagation();
+    const r = mainRange();
+    drag = { x0: e.clientX, end0: r[1], w: r[1] - r[0], ext: x.ext, width: track.clientWidth };
+    try { thumb.setPointerCapture(e.pointerId); } catch (err) { /* moves still arrive over the thumb */ }
+  });
+  thumb.addEventListener('pointermove', e => {
+    if (!drag) return;
+    setMainEnd(drag.end0 + (e.clientX - drag.x0) / Math.max(drag.width, 1) * drag.ext, drag.w);
+  });
+  const stop = () => { drag = null; };
+  thumb.addEventListener('pointerup', stop);
+  thumb.addEventListener('pointercancel', stop);
+  // A click beside the box centres the view there.
+  track.addEventListener('pointerdown', e => {
+    const x = extent();
+    if (!x || e.button !== 0 || e.target === thumb) return;
+    const r = mainRange(), w = r[1] - r[0];
+    const box = track.getBoundingClientRect();
+    const t = x.first + (e.clientX - box.left) / Math.max(box.width, 1) * x.ext;
+    setMainEnd(t + w / 2, w);
+  });
+})();
+
+// ---- The right-hand panel ----
+// The line at its top says what is going on and what to press next.
+function updateMainHint() {
+  const box = document.getElementById('main-hint');
+  if (!box) return;
+  let cls = '', html;
+  const tempOff = !lockTemp && !_parked.temp;
+  if (!_prevWsConnected) {
+    cls = 'warn'; html = 'No connection to the instrument. The page keeps trying to reconnect.';
+  } else if (_autosetRunning) {
+    cls = 'busy'; html = (_refNullRunning ? 'NULL REFERENCE' : 'AUTO-CONFIG') + ' is running: its button shows how far it has got, and stops it when pressed.';
+  } else if (_lastState === 'LOCKING') {
+    cls = 'busy'; html = 'Locking…';
+  } else if (_lastState === 'SWEEPING') {
+    cls = 'busy'; html = 'A frequency sweep is running (Analysis tab).';
+  } else if (_lastState === 'CAP_ADJUST') {
+    cls = 'busy'; html = 'Capacitor adjustment is running (Settings → System).';
+  } else if (!lockMass) {
+    cls = 'warn'; html = 'Not locked. Press <b>GET LOCK</b>; if it does not lock, <b>AUTO-CONFIG</b> finds the modes and locks for you.';
+  } else if (_isRunning) {
+    cls = tempOff ? 'warn' : 'ok';
+    html = 'Logging this run. <b>STOP LOG</b> closes the log; the measurement goes on.';
+  } else if (_measuring) {
+    cls = tempOff ? 'warn' : 'ok';
+    html = 'Measuring. <b>ZERO</b> starts the thickness from 0 here; <b>START LOG</b> records the run.';
+  } else {
+    cls = 'busy'; html = 'Locked; the measurement starts in a moment.';
+  }
+  if (lockMass && tempOff && (_isRunning || _measuring)) html += ' The temperature mode is not locked, so the thickness is not compensated.';
+  const want = 'ms-hint ' + cls;
+  if (box.className !== want) box.className = want;
+  const text = document.getElementById('main-hint-text');
+  if (text.innerHTML !== html) text.innerHTML = html;
+  setText('ms-run-info', _isRunning ? `logging · ${_runPoints} pts` : '');
+}
+
+// The bar under the thickness: how far the deposition is towards the target,
+// and how long the rest takes at the present rate.
+let _lastThick = null, _lastRate = null;
+function targetInForce() {
+  const v = _baselineReady ? _baseline['s-target-thickness'] : fieldValue('s-target-thickness');
+  return parseFloat(v) || 0;
+}
+function updateTargetBar() {
+  const box = document.getElementById('ms-target');
+  if (!box) return;
+  const target = targetInForce();
+  if (!(target > 0)) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const th = _lastThick;
+  const f = th == null ? 0 : Math.max(0, Math.min(1, th / target));
+  document.getElementById('ms-target-fill').style.width = `${(100 * f).toFixed(1)}%`;
+  box.classList.toggle('reached', _targetReached);
+  const d = Math.max(1, Math.min(4, 2 - Math.floor(Math.log10(target))));   // 25 nm: 1 decimal, 0.05 nm: 4
+  setText('ms-target-text', th == null ? `target ${target} nm` : `${th.toFixed(d)} of ${target} nm · ${Math.floor(100 * f)} %`);
+  let eta = '';
+  if (_targetReached) eta = 'REACHED';
+  else if (th != null && th < target && _lastRate > 0) eta = `≈ ${fmtDuration((target - th) / _lastRate * 1000)} to go`;
+  setText('ms-target-eta', eta);
+}
+
+// ---- Preferences (this browser) ----
+const MAIN_PREFS_KEY = 'qcm.main';
+function saveMainPrefs() {
+  try {
+    localStorage.setItem(MAIN_PREFS_KEY, JSON.stringify({
+      count: _mainPlotCount, picks: mainSlots.map(s => s.pick),
+      window: isFinite(_mainWindowMs) ? _mainWindowMs : 0,
+    }));
+  } catch (e) { /* private mode / storage disabled: defaults still work */ }
+}
+
+(function initMain() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(MAIN_PREFS_KEY) || 'null'); } catch (e) {}
+  const picks = p && Array.isArray(p.picks) ? p.picks : ['thick', 'rate', 'temp'];
+  mainSlots.forEach((s, i) => { s.pick = SERIES_BY_ID[picks[i]] ? picks[i] : ['thick', 'rate', 'temp'][i]; });
+  const sel = document.getElementById('main-window');
+  sel.innerHTML = MAIN_WINDOWS.map(([ms, label]) => `<option value="${ms}">${label}</option>`).join('');
+  const w = p && MAIN_WINDOWS.some(x => x[0] === p.window) ? p.window : 300e3;
+  sel.value = String(w);
+  _mainWindowMs = w > 0 ? w : Infinity;
+  mainView.liveSpan = _mainWindowMs;
+  fillPlotPickers();
+  mainSlots.forEach((s, i) => applySlotPick(i));
+  setPlotCount(p && p.count ? p.count : 3);
+})();
 
 function setLock(mode, locked) {
   const dot   = document.getElementById(`lock-dot-${mode}`);
@@ -2363,13 +3282,16 @@ let _shownTemp = null;
 
 function onTelemetry(e) {
   _shownTemp = null;
-  applyTelemetry(e, sampleTime(e));
+  const t = sampleTime(e);
+  storePush(t, e);
+  applyTelemetry(e, t);
 }
 
 function onMeasurement(e) {
   const t = sampleTime(e);
   _shownTemp = e.calculated_temp != null && !e.temp_held && e.lock_temp ? e.calculated_temp : null;
 
+  storePush(t, e);
   applyTelemetry(e, t);
   setCompensatedView(e.compensated !== false);
   updateClockLive(e);
@@ -2390,15 +3312,12 @@ function onMeasurement(e) {
   setText('val-uncomp-a',fmt(e.uncompensated_thickness, 4));
   setText('val-T-a',     fmt(e.calculated_temp, 6));
 
-  push(charts.mainComp,       e.calculated_thickness,    0, MAX_PTS_MAIN,    t);
-  push(charts.mainUncomp,     e.uncompensated_thickness, 0, MAX_PTS_MAIN,    t);
-  push(charts.mainRate,       ifNull(e.calculated_rate, null),    0, MAX_PTS_MAIN, t);
-  push(charts.mainRateUncomp, ifNull(e.uncompensated_rate, null), 0, MAX_PTS_MAIN, t);
   push(charts.compA,    e.calculated_thickness,  0, MAX_PTS_MONITOR, t);
   push(charts.tempA,    e.calculated_temp,       0, MAX_PTS_MONITOR, t);
+  _lastThick = e.calculated_thickness != null ? e.calculated_thickness : null;
+  _lastRate = e.calculated_rate != null ? e.calculated_rate : null;
+  updateTargetBar();
 
-  setMeta('meta-comp',        e.calculated_thickness,    'nm');
-  setMeta('meta-uncomp',      e.uncompensated_thickness, 'nm');
   setMeta('meta-comp-a', e.calculated_thickness,  'nm');
   setMeta('meta-temp-a', e.calculated_temp,  '°C');
 
@@ -2408,13 +3327,19 @@ function onMeasurement(e) {
   }
 
   sampleCount++;
-  setText('val-n', sampleCount);
   setText('footer-left', `n = ${sampleCount}`);
   setText('footer-right', new Date().toISOString().replace('T','  ').slice(0,22) + ' UTC');
 }
 
+// CLEAR PLOTS: the Main plots' history and the Monitor tab's charts.
 function clearCharts() {
-  sampleCount = 0; setText('val-n','0'); setText('footer-left','n = 0');
+  const first = storeFirstT(), last = storeLastT();
+  if (first != null && last - first > 10 * 60e3
+      && !confirm(`Clear the plots? The ${fmtDuration(last - first)} of history this page holds goes with them `
+                  + '(the run log on the instrument keeps the run).')) return;
+  sampleCount = 0; setText('footer-left','n = 0');
+  storeClear();
+  mainGoLive();
   Object.values(charts).forEach(clearLive);
 }
 
@@ -2623,7 +3548,7 @@ function connect() {
       if (ev.type === 'CalibrationPointsEvent') onCalibrationPoints(ev);
       if (ev.type === 'CalibrationStatusEvent') onCalibrationStatus(ev.status);
       if (ev.type === 'TecStatusEvent')     onTecStatus(ev.status);
-      if (ev.type === 'LockFailedEvent')    document.getElementById('modal-lock-failed').style.display = 'flex';
+      if (ev.type === 'LockFailedEvent')    showLockFailed(ev);
       if (ev.type === 'LockStatusEvent')    onLockStatus(ev);
       if (ev.type === 'StartFreqAutoUpdatedEvent') onStartFreqAutoUpdated(ev);
       if (ev.type === 'RunLogStartedEvent') onRunLogStarted(ev);
@@ -2997,6 +3922,7 @@ function stopFromTarget() {
 // Settings-panel readout: what the flag is doing right now, so the target is
 // not a write-only field.
 function updateTargetStatus() {
+  updateTargetBar();
   const el = document.getElementById('s-target-status');
   if (!el) return;
   const target = parseFloat(fieldValue('s-target-thickness'));
@@ -3152,6 +4078,7 @@ async function refreshCrystalList(select = null) {
       : '<option value="">— no profiles —</option>';
     setText('s-crystal-active', _activeCrystal || 'none');
     syncMirrors();
+    updateLockFailedModal();
   } catch(e) { /* crystals endpoint may not be available on a test server */ }
 }
 
@@ -3556,6 +4483,7 @@ function onStateChange(state, measuring) {
     }
   }
   updateDownloadBtn();
+  updateLockFailedModal();   // after _runActive has followed the state
 }
 
 function toggleStartStop() {
@@ -3573,7 +4501,13 @@ function toggleStartStop() {
 // lock (before any ZERO). The thickness charts start again with it, so the
 // drop to 0 does not squash their scale.
 function onZero(ev) {
-  [charts.mainComp, charts.mainUncomp, charts.mainRate, charts.mainRateUncomp, charts.compA, charts.tempA].forEach(clearLive);
+  [charts.compA, charts.tempA].forEach(clearLive);
+  // The Main plots keep what went before, marked with the ZERO; following
+  // the newest data they start at the mark (mainRange).
+  const last = storeLastT();
+  mainStore.zeros.push(last != null ? last + 1 : Date.now());
+  mainStore.version++;
+  mainViewChanged();
   _runStartFm = null;
   const how = ev.compensated ? 'compensated' : 'UNCOMPENSATED: the temp mode was not locked';
   if (ev.auto) showToast(`Thickness reference taken after the lock (${how}) — ZERO sets your own`, false, !ev.compensated);
@@ -3838,22 +4772,108 @@ async function uploadCrystal(input) {
   input.value = '';
 }
 
-function stopFromLockFailed() {
-  // Lock failed during a measurement leaves the worker back in MEASURING; stop it outright.
-  document.getElementById('modal-lock-failed').style.display = 'none';
-  sendCommand('stop');
+// ---- Lock failed ----
+// A manual lock attempt (GET LOCK, the PLC, or the lock AUTO-CONFIG and NULL
+// REFERENCE end in) that left the mass mode unlocked. The event says which
+// start frequencies it used and, for a timeout, how the mass loop stood against
+// the two lock conditions at the end: a mean phase error over the tolerance
+// means the loop never pulled in on a resonance (wrong frequency, or no mode
+// to see), a spread over the noise limit that it did but too noisily. An older
+// backend sends none of that; the dialog then gives the general advice alone.
+// AUTO-CONFIG is offered first because it settles the commonest cause, start
+// frequencies that are off, without anyone having to know where the modes are.
+let _lockFailedSource = '';   // 'autoset' / 'null': the attempt was the lock that run ended in
+
+function fmtMHz(hz) { return `${(hz / 1e6).toFixed(6)} MHz`; }
+
+function lockFailedDiagnosis(ev) {
+  if (ev.reason === 'parked') {
+    return 'Both start frequencies are 0 Hz, which parks both oscillators: there was nothing to lock.';
+  }
+  if (ev.reason === 'error') {
+    return `The lock attempt stopped on an error${ev.message ? `: ${ev.message}` : ''}.`;
+  }
+  const where = ev.freq_mass > 0 ? ` around ${fmtMHz(ev.freq_mass)}` : '';
+  const s = `The mass-mode loop was released${where} and had not passed the lock test 5 s later.`;
+  const m = ev.mass;
+  if (!m || m.mean_err == null) return s;
+  const mrad = v => (v * 1000).toFixed(0);
+  if (m.mean_err >= m.tolerance) {
+    return `${s} Its phase never settled on the lock point (mean error ${mrad(m.mean_err)} mrad, `
+         + `limit ${mrad(m.tolerance)}): it found no resonance to pull in on near the start frequency, `
+         + 'or the mode is too weak to show.';
+  }
+  if (m.sigma >= m.std_limit) {
+    return `${s} It pulled in, but its phase was too noisy (σ ${(m.sigma * 1000).toFixed(1)} mrad, `
+         + `limit ${mrad(m.std_limit)}): a weak mode, a reference arm that is not nulled, `
+         + 'or a noise limit too tight for this crystal.';
+  }
+  return `${s} Its phase was inside both limits by the end, but not for long enough to count: `
+       + 'a second attempt may well lock.';
 }
 
-function goToCrystalSettings() {
+function showLockFailed(ev) {
+  ev = ev || {};
+  // The event comes just before the state leaves LOCKING, while the flag that
+  // says an AUTO-CONFIG or NULL REFERENCE lock is pending is still up.
+  _lockFailedSource = _autosetLockPending ? (_autosetLastKind === 'null' ? 'null' : 'autoset') : '';
+  document.getElementById('lf-title').textContent =
+    ev.reason === 'parked' ? '⚠ NOTHING TO LOCK' : ev.reason === 'error' ? '⚠ LOCK ATTEMPT FAILED' : '⚠ MASS MODE DID NOT LOCK';
+  document.getElementById('lf-what').textContent = lockFailedDiagnosis(ev);
+  const text = _lockFailedSource === 'autoset'
+    ? '<b>This was the lock AUTO-CONFIG ended in.</b> It found the modes, but the loops did not hold them. '
+      + 'Its sweeps are on the Analysis tab: check that the mass mode stands clearly above the background. '
+      + 'Running it again helps when the crystal was still settling; if it fails the same way, check the points below.'
+    : (_lockFailedSource === 'null'
+      ? '<b>This was the lock NULL REFERENCE ends in</b>, on the same start frequencies as before. '
+        + 'If those are off, AUTO-CONFIG finds new ones: '
+      : '<b>Let AUTO-CONFIG find the modes.</b> ')
+      + 'It sweeps up from 5 MHz for the mass mode, looks for the temperature mode at fM × the crystal\'s fT/fM, '
+      + 'nulls the reference arm there and locks on both. About a minute; the frequencies it finds are saved '
+      + 'into the active crystal<b id="lf-crystal"></b>.';
+  document.getElementById('lf-suggest-text').innerHTML = text;
+  document.getElementById('modal-lock-failed').style.display = 'flex';
+  updateLockFailedModal();
+}
+
+// The parts that depend on the run log and AUTO-CONFIG, kept current while the
+// dialog is open (onStateChange).
+function updateLockFailedModal() {
+  const modal = document.getElementById('modal-lock-failed');
+  if (!modal || modal.style.display === 'none') return;
+  const logging = _runActive || _isRunning;
+  // The crystal list may still be loading when a lock fails at page load.
+  const crystal = document.getElementById('lf-crystal');
+  if (crystal) crystal.textContent = _activeCrystal ? ` ${_activeCrystal}` : '';
+  document.getElementById('lf-stop').style.display = logging ? '' : 'none';
+  const btn = document.getElementById('lf-autoset');
+  btn.textContent = _lockFailedSource === 'autoset' ? 'RUN AUTO-CONFIG AGAIN' : 'RUN AUTO-CONFIG';
+  btn.disabled = logging || _autosetRunning || _sweepRunning;
+  document.getElementById('lf-suggest-note').textContent = logging
+    ? 'A run log is open, and AUTO-CONFIG cannot run during one: STOP LOG first.' : '';
+}
+
+function closeLockFailed() {
   document.getElementById('modal-lock-failed').style.display = 'none';
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelector('.tab[onclick*="settings"]').classList.add('active');
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-settings'));
-  document.querySelectorAll('.settings-nav-item').forEach(i => i.classList.remove('active'));
-  document.querySelectorAll('.settings-panel').forEach(p => p.classList.toggle('active', p.id === 'spanel-crystals'));
-  const crystalsNav = document.querySelector('[onclick*="crystals"]');
-  if (crystalsNav) crystalsNav.classList.add('active');
-  initCoeffChartsIfNeeded();
+}
+
+// The dialog has said what AUTO-CONFIG does and that it saves into the crystal,
+// so it starts without startAutoSet's own confirmation.
+function lockFailedAutoSet() {
+  closeLockFailed();
+  startAutoSet(true);
+}
+
+function lockFailedGo(where) {
+  closeLockFailed();
+  if (where === 'analysis') switchTab('analysis', document.querySelector('.tab[onclick*="analysis"]'));
+  else openSettingsPanel(where);
+}
+
+function stopFromLockFailed() {
+  // Closes the run log; the measurement itself stops with the lock anyway.
+  sendCommand('stop');
+  updateLockFailedModal();
 }
 
 async function applyOutputMode() {
@@ -5751,23 +6771,32 @@ function clearLogs() {
 
 <div id="toast" class="toast"></div>
 
-<!-- Lock failed modal -->
+<!-- Lock failed modal. Filled in by showLockFailed from the LockFailedEvent:
+     what the attempt tried and why the mass mode failed, then AUTO-CONFIG as the
+     first thing to try, then what to check by hand. -->
 <div id="modal-lock-failed" class="modal-overlay" style="display:none">
-  <div class="modal">
-    <div class="modal-title">⚠ PLL LOCK FAILED</div>
+  <div class="modal" style="max-width:600px">
+    <div class="modal-title" id="lf-title">⚠ MASS MODE DID NOT LOCK</div>
     <div class="modal-body">
-      The lock attempt did not settle within 5 s. GET LOCK tries once; the data keeps streaming on the Monitor tab while it does.<br><br>
-      Please check the following:
+      <div id="lf-what"></div>
+      <div class="lf-suggest">
+        <div id="lf-suggest-text"></div>
+        <div class="lf-suggest-note" id="lf-suggest-note"></div>
+      </div>
+      Or check by hand:
       <ul>
-        <li><strong>Start Frequencies</strong> — must be within ~<span id="lock-capture-range">2 kHz</span> of the crystal's resonant frequency</li>
-        <li><strong>Lock Conditions</strong> — ensure the lock thresholds are appropriate for the crystal</li>
-        <li><strong>RF Cabling</strong> — check all connections between the Red Pitaya outputs and the crystal oscillator circuit inputs</li>
+        <li><strong>Start frequencies</strong> (<a class="lf-link" onclick="lockFailedGo('crystals')">Settings → Crystal</a>): within ~<span id="lock-capture-range">2 kHz</span> of the mode. A sweep on the <a class="lf-link" onclick="lockFailedGo('analysis')">Analysis</a> tab shows where the modes are.</li>
+        <li><strong>Reference null</strong>: a new cable or holder unbalances the reference arm, which can bury a weak mode. NULL REFERENCE (<a class="lf-link" onclick="lockFailedGo('system')">Settings → System</a>, Capacitor Adjust) balances it again at the temperature mode.</li>
+        <li><strong>Lock detection</strong> (<a class="lf-link" onclick="lockFailedGo('system')">Settings → System</a>): the phase tolerance and noise limit suit this crystal.</li>
+        <li><strong>Crystal and cables</strong>: the crystal is seated in its holder, and the cables between the Red Pitaya and the oscillator board are connected.</li>
       </ul>
+      <div class="lf-foot">Nothing is measured until the mass mode locks. The raw frequencies keep streaming on the Monitor tab.</div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-red" onclick="stopFromLockFailed()">STOP</button>
-      <button class="btn btn-orange" onclick="goToCrystalSettings()">OPEN CRYSTAL SETTINGS</button>
-      <button class="btn" onclick="document.getElementById('modal-lock-failed').style.display='none'">DISMISS</button>
+      <button class="btn btn-red" id="lf-stop" onclick="stopFromLockFailed()" style="display:none" title="Close the run log">STOP LOG</button>
+      <button class="btn" onclick="closeLockFailed()">DISMISS</button>
+      <button class="btn btn-orange" onclick="closeLockFailed(); sendCommand('lock')" title="One more lock attempt on the same start frequencies">RETRY LOCK</button>
+      <button class="btn btn-blue" id="lf-autoset" onclick="lockFailedAutoSet()">RUN AUTO-CONFIG</button>
     </div>
   </div>
 </div>

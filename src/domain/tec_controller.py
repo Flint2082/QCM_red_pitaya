@@ -37,6 +37,7 @@ import math
 import os
 from collections import deque
 from dataclasses import asdict, dataclass, fields
+from domain import atomic_file
 
 # data/tec.json at the repo root (this file is src/domain/tec_controller.py).
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "tec.json")
@@ -169,13 +170,7 @@ def load_settings(path: str = SETTINGS_FILE) -> Settings:
 def save_settings(settings: Settings, path: str = SETTINGS_FILE) -> str | None:
     """Write the settings atomically; returns why not, or None."""
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(asdict(settings), f, indent=1)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
+        atomic_file.write_json(path, asdict(settings), indent=1)
         return None
     except OSError as e:
         print(f"[TEC] Settings not saved: {e}")

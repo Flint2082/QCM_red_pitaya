@@ -42,6 +42,7 @@ import math
 import os
 import threading
 import time
+from domain import atomic_file
 
 # data/calibration/ at the repo root (this file is src/domain/calibration_sequence.py).
 SEQUENCE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
@@ -395,13 +396,7 @@ class CalibrationSequence:
 
     def _save(self):
         try:
-            os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            tmp = self.path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(self.config, f, indent=1)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, self.path)
+            atomic_file.write_json(self.path, self.config, indent=1)
             self.save_error = None
         except OSError as e:
             self.save_error = f"sequence not saved: {e}"

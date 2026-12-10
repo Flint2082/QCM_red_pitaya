@@ -21,6 +21,7 @@ the Pitaya was off instead of going back to the same old day.
 import os
 import time
 from datetime import datetime, timezone
+from domain import atomic_file
 
 MIN_STEP_S = 60.0          # closer than this is left alone: network delay, the PC's own error
 SAVE_INTERVAL_S = 600.0
@@ -39,10 +40,6 @@ def save_for_boot(path: str = SAVE_FILE) -> bool:
     fake-hwclock cannot read. False where there is no fake-hwclock (a PC)."""
     if not os.path.exists(path):
         return False
-    tmp = path + ".tmp"
-    with open(tmp, "w") as f:
-        f.write(datetime.fromtimestamp(time.time(), timezone.utc).strftime("%Y-%m-%d %H:%M:%S") + "\n")
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    atomic_file.write_text(path, datetime.fromtimestamp(time.time(), timezone.utc)
+                           .strftime("%Y-%m-%d %H:%M:%S") + "\n")
     return True

@@ -3,6 +3,7 @@ import os
 import threading
 from dataclasses import dataclass, asdict, field
 from datetime import datetime, timezone
+from domain import atomic_file
 
 
 def _default_dir() -> str:
@@ -165,20 +166,8 @@ class CrystalManager:
             profile.created = now
         profile.last_modified = now
         path = self._path(profile.name)
-        tmp = path + ".tmp"
         with self.lock:
-            try:
-                with open(tmp, "w") as f:
-                    json.dump(asdict(profile), f, indent=2)
-                    f.flush()
-                    os.fsync(f.fileno())
-                os.replace(tmp, path)
-            except Exception:
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
-                raise
+            atomic_file.write_json(path, asdict(profile))
 
     # ---- Material log ----
 

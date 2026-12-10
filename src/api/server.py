@@ -34,6 +34,7 @@ from domain.calibration_recorder import CalibrationRecorder
 from domain.calibration_sequence import CalibrationSequence
 from domain import clock_correction as clk
 from domain import system_clock
+from domain import atomic_file
 from domain.crystal import (CrystalManager, CrystalProfile, areal_mass_ng_cm2, deposit_summary,
                             profile_from_dict, sanitize_name)
 from domain import materials as mat
@@ -398,6 +399,7 @@ class RestServer:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._server: uvicorn.Server | None = None
         self._broadcaster_started = False  # guards against starting two broadcasters
+        self._settings_save_lock = threading.Lock()   # _save_settings, one at a time
         # The LOGS tab: every log line gets a number, so a page that is sent the
         # recent ones on connecting can drop those it is also sent live.
         self._log_seq = 0
@@ -652,32 +654,26 @@ class RestServer:
 
     @staticmethod
     def _write_json(path: str, data: dict, label: str) -> bool:
-        """Write JSON to a temp file and rename it into place.
-
-        Truncating the real file first means a full SD card (which this box has
-        hit before) or a power cut mid-write leaves a half-written file — which
-        fails to parse on the next boot and silently resets the instrument to
-        defaults. os.replace is atomic within a filesystem, so the old file
-        survives intact until the new one is complete.
-        """
-        tmp = path + ".tmp"
+        """Write JSON through a temp file of its own, renamed into place
+        (atomic_file): a full SD card (which this box has hit before) or a
+        power cut mid-write must not leave a half-written file, which fails to
+        parse on the next boot and silently resets the instrument to defaults."""
         try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(tmp, "w") as f:
-                json.dump(data, f, indent=2)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, path)
+            atomic_file.write_json(path, data)
             return True
         except Exception as e:
             print(f"[{label}] Save failed: {e}")
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass  # nothing to clean up
             return False
 
     def _save_settings(self):
+        # The GUI's APPLY sends its settings at once, each request on a thread
+        # of its own, and each saves them all. One at a time, from taking the
+        # values to the file being in place, or an older snapshot could land
+        # after a newer one and undo a change on disk.
+        with self._settings_save_lock:
+            self._save_settings_now()
+
+    def _save_settings_now(self):
         data = self._instrument_settings()
         # The live client owns these while the bridge is enabled. With --no-opcua
         # there is no client, so whatever was loaded from the file is written back

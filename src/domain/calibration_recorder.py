@@ -54,6 +54,7 @@ from collections import deque
 from dataclasses import asdict, dataclass, fields
 
 from domain.temperature_sensors import SENSORS
+from domain import atomic_file
 
 # data/calibration/ at the repo root (this file is src/domain/calibration_recorder.py).
 POINTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
@@ -587,14 +588,9 @@ class CalibrationRecorder:
         """Write everything, atomically: a power cut leaves the old file or the
         new one, never half of one."""
         try:
-            os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            tmp = self.path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"version": 1, "settings": asdict(self.settings),
-                           "next_id": self._next_id, "points": self.points}, f, indent=1)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, self.path)
+            atomic_file.write_json(self.path, {"version": 1, "settings": asdict(self.settings),
+                                               "next_id": self._next_id, "points": self.points},
+                                   indent=1)
             self.save_error = None
         except OSError as e:
             self.save_error = f"calibration points not saved: {e}"

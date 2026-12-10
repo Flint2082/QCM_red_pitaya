@@ -38,6 +38,7 @@ import os
 import re
 import threading
 from dataclasses import asdict, dataclass
+from domain import atomic_file
 
 # AT-cut quartz shear-wave acoustic impedance, kg/(m^2 s): 8.83e5 g/(cm^2 s),
 # the basis of the published Z-ratio tables.
@@ -168,13 +169,7 @@ class MaterialLibrary:
 
     def _save(self) -> None:
         data = {"materials": [asdict(m) for m in self._sorted()]}
-        tmp = self.path + ".tmp"
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        with open(tmp, "w") as f:
-            json.dump(data, f, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, self.path)
+        atomic_file.write_json(self.path, data)
 
     def _sorted(self) -> list[Material]:
         return sorted(self._items.values(), key=lambda m: m.name.lower())

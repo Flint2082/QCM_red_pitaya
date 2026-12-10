@@ -8,6 +8,8 @@ versions and change log in [Hardware/README.md](Hardware/README.md).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
 ### Added
 
 - **AUTO-SET** finds the mass and temperature modes, nulls the reference gain
@@ -84,5 +86,6 @@ The instrument as it was in use before the software reported its own version:
 dual-mode PLL on the FPGA, temperature-compensated thickness from the cubic
 crystal model, run logging, web UI, Python client and OPC-UA bridge to the PLC.
 
-[Unreleased]: https://github.com/Flint2082/QCM_red_pitaya/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Flint2082/QCM_red_pitaya/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Flint2082/QCM_red_pitaya/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Flint2082/QCM_red_pitaya/releases/tag/v1.0.0

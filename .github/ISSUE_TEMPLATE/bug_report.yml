@@ -1,0 +1,79 @@
+name: Bug report
+description: Something on the instrument, in the web UI or in the PC tools does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. For a security problem, please follow
+        [SECURITY.md](https://github.com/Flint2082/QCM_red_pitaya/blob/master/SECURITY.md) instead.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Part of the system
+      options:
+        - Measurement (frequencies, temperature, thickness, rate)
+        - Lock / PLL / AUTO-SET
+        - Calibration or TEC control
+        - Web UI
+        - Python client or PC tools (tools/)
+        - OPC-UA / PLC bridge
+        - FPGA design or bitstream
+        - Hardware (PCB, crystal holder)
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected to see instead. Screenshots or plots help.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: The steps that lead to the problem, as far as you know them.
+      placeholder: |
+        1. Select crystal profile ...
+        2. Press GET LOCK ...
+        3. ...
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: >
+        Shown next to "RED PITAYA · ZYNQ 7010" in the web UI header, or the output of
+        `curl http://<pitaya-ip>:8000/version`. For the PC tools, the commit you are on
+        (`git describe --tags --always`).
+      placeholder: v1.0.0-12-g1a2b3c4
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware
+      description: Analog board (V1, or V2 with or without the LTC2986), and the crystal (cut and profile name).
+      placeholder: V2 with LTC2986, SC-cut crystal, profile infi2439_SC_1
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS (web UI problems only)
+      placeholder: Chromium 79 on Windows 10
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Service log
+      description: >
+        From the Red Pitaya, around the time of the problem:
+        `journalctl -u qcm --since "1 hour ago"`. For PC tools, the full error message.
+      render: text

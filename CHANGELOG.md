@@ -1,0 +1,88 @@
+# Changelog
+
+Notable changes to the instrument software, the FPGA design and the PC tools.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [semantic versioning](https://semver.org/) as described in
+[src/README.md](src/README.md#versions). The circuit boards have their own
+versions and change log in [Hardware/README.md](Hardware/README.md).
+
+## [Unreleased]
+
+### Added
+
+- **AUTO-SET** finds the mass and temperature modes, nulls the reference gain
+  and locks, from one button next to GET LOCK.
+- Software null of the cable capacitance, with a gain on the reference input
+  (`ref_gain`).
+- Peltier (TEC) temperature control through the FPGA PWM, with a relay
+  autotuner and a PID loop on the PT100 that can take its D term from the
+  crystal.
+- Automatic calibration sequence on the TEC, including a hot soak for break-in,
+  settle detection with drift limits, and recording of the points.
+- T start can be taken from a thermometer or from the crystal itself.
+- Board clock correction: both frequencies are corrected for the Pitaya's
+  oscillator drift, using the lagged Zynq die temperature (off by default).
+- The temperature mode can be aimed by its ratio to the mass mode.
+- LTC2986 temperature sensors of the V2 board, and the Zynq die temperature, on
+  a TEMP SENSORS tab and in the run log.
+- Deposition rate on the MAIN tab, in the run log and in `csv_plotter`, shown in
+  pm/s or nm/s.
+- Material library with Z-match per crystal cut, and a material log per
+  crystal.
+- Settable sample rate, 100 Hz by default, apart from the display and log rates.
+- Status LEDs on the front panel.
+- An Off output mode that holds the analog output at 0 Hz.
+- The GUI sets the Pitaya's clock, which has no RTC and no NTP on an isolated
+  network.
+- The web UI also answers on port 80.
+- `GET /version` and the UI header report the running software commit and the
+  bitstream.
+- PC tools: calibration archive and per-session summary (`cal_archive.py`,
+  `cal_summary.py`), a TEC simulator on a measured thermal model of the holder,
+  noise recording and reports (`noise_rec.py`, `noise_report.py`), and Simulink
+  models of the TEC holder and loop.
+- `git diff` shows Altium schematic and PCB changes as text
+  (`tools/altium_text.py`).
+
+### Changed
+
+- The sensor measures whenever the mass mode is locked. START and STOP now only
+  start and stop the log, and ZERO sets the reference on its own. For scripts:
+  `start_measurement()` still zeroes first by default, but `stop_measurement()`
+  only closes the log and the measurement carries on.
+- `start_measurement()` without `mat_dens` and `z_ratio` uses the material
+  selected on the instrument, instead of assuming gold with z = 1.
+- New run CSV columns: deposition rates after `thickness_uncomp_nm`, and the
+  temperature sensors, `clock_ppm` and the TEC state before `event_type`. No
+  column was removed or renamed, but scripts that read columns by position
+  rather than by header name need updating.
+- ZERO keeps the current temperature instead of reading T start again.
+- The settings page puts the everyday settings on one page behind an ADVANCED
+  switch. Crystal, material and target thickness are on MAIN.
+- On start-up the service locks on the stored start frequencies, without
+  blocking.
+- The OPC-UA bridge to the PLC is off by default.
+- FPGA: the NCO frequency word carries 16 fractional bits instead of 10, and
+  the software reads the wider frequency registers.
+
+### Fixed
+
+- The web UI loads on Chromium and Edge older than version 80.
+- Tab switches and long chart windows are fast again.
+- Drag-to-zoom stays on its own chart and can follow live data.
+- The Pitaya's hardware watchdog is raised from 5 s to 60 s, so a slow
+  `systemctl` call no longer resets the board.
+- Reading the Zynq die temperature no longer puts 1 Hz dips in the frequencies.
+- LTC2986: the sense resistor is 1 kΩ, the device is `/dev/spidev2.0`, and the
+  cold junction is no longer flagged as under range at room temperature.
+- No automatic calibration point is taken while the crystal is leaving a
+  plateau.
+
+## [1.0.0] - 2026-10-19
+
+The instrument as it was in use before the software reported its own version:
+dual-mode PLL on the FPGA, temperature-compensated thickness from the cubic
+crystal model, run logging, web UI, Python client and OPC-UA bridge to the PLC.
+
+[Unreleased]: https://github.com/Flint2082/QCM_red_pitaya/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Flint2082/QCM_red_pitaya/releases/tag/v1.0.0

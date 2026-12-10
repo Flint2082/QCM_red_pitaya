@@ -21,7 +21,8 @@ detail in the accompanying thesis (in Dutch):
 | [`tools/`](tools) | PC side: Python client, demo script, plotters for run and sweep CSVs |
 | [`vendor/wheels/`](vendor/wheels) | Python packages for installing on a PC with no internet |
 | [`Hardware/`](Hardware) | PCB designs (Altium) |
-| [`data/`](data) | calibration data and example crystal profiles |
+| [`data/`](data/README.md) | example data and crystal profiles; on the Pitaya also its settings and run logs |
+| [`calibrations/`](calibrations) | archived calibration sessions: points, fits and summaries |
 | [`docs/`](docs) | thesis |
 
 ## Getting started
@@ -107,3 +108,13 @@ find the mass change $\Delta m$:
 ```math
     \Delta m = \frac{\Delta f_M - (\lambda_{M_3} \cdot \Delta T^3 + \lambda_{M_2} \cdot \Delta T^2 + \lambda_{M_1} \cdot \Delta T)}{\lambda_{M_0}}
 ```
+
+## Contributing
+
+Bug reports, questions and pull requests are welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for how the project is put together and what
+to keep in mind when changing it, [SECURITY.md](SECURITY.md) for how the
+instrument should be networked and how to report a security problem, and
+[CHANGELOG.md](CHANGELOG.md) for what changed between versions. The third-party
+libraries and fonts that ship with the web UI are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

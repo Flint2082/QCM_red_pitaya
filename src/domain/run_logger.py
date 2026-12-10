@@ -200,7 +200,7 @@ class RunLogger:
         next check, mid-run included."""
         self.prune_old_runs = bool(prune_old_runs)
         self.trim_current_run = bool(trim_current_run)
-        print(f"[RunLogger] Reclaim: delete old runs={self.prune_old_runs}, "
+        print(f"[RunLogger] DEBUG: Reclaim: delete old runs={self.prune_old_runs}, "
               f"trim run in progress={self.trim_current_run}")
 
     def start(self) -> str | None:
@@ -273,7 +273,7 @@ class RunLogger:
         self.path = path
         self._parts.append(name)
         self._rows_since_size_check = 0
-        print(f"[RunLogger] Logging run to {path}")
+        print(f"[RunLogger] Logging run to {os.path.basename(path)}")
         if self._settings is not None:
             self.write_settings(self._settings)
         if self._on_start:

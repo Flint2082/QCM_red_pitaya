@@ -46,7 +46,7 @@ class StatusLEDs:
         if self.register is None:
             print("[LED] Bitstream has no LED register — front-panel LEDs inactive")
         else:
-            print(f"[LED] Front-panel LEDs on register '{self.register}'")
+            print(f"[LED] DEBUG: Front-panel LEDs on register '{self.register}'")
         # The bitstream is loaded by the time anything constructs this, which
         # is exactly what LED 1 says.
         self.update()

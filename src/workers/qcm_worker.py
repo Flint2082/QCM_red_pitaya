@@ -31,6 +31,7 @@ from processing.deposition_rate import RateEstimator
 from domain.clock_correction import ClockCorrection
 from domain.materials import log_token
 from domain import system_clock
+from messaging.log_text import fmt_thickness
 
 
 def start_temperature(source: str, typed: float, reading, now: float,
@@ -487,7 +488,7 @@ class QCMWorker(threading.Thread):
                 if not locked and not a.auto else {})
         self.qcm.finishLock(a.active, locked)
         if partial:
-            print("[QCM] The temp mode did not lock: measuring on the mass mode "
+            print("[Lock] WARNING: The temp mode did not lock: measuring on the mass mode "
                   + ("with the temperature held" if self._ref_compensated and not self._ref_auto
                      else "without temperature compensation"))
         if not locked:
@@ -755,7 +756,7 @@ class QCMWorker(threading.Thread):
         self._rate_uncomp.reset()
         mode = "compensated" if compensated else (
             "uncompensated, temp mode not locked" if self.compensated else "uncompensated")
-        print(f"[QCM] {'Automatic reference' if auto else 'ZERO'}: T start {T:g} degC "
+        print(f"[QCM] {'Automatic reference' if auto else 'ZERO'}: T start {T:g} °C "
               f"{source if carried is not None else 'from ' + source}, {mode}")
         if self.recording:
             self.logger.write_event("ZERO", f"T={T} T_source={source} mat_dens={params.mat_dens} "
@@ -1235,7 +1236,7 @@ class QCMWorker(threading.Thread):
         T = data.calculated_temp
         held = f"{T:.4f}" if isinstance(T, (int, float)) and math.isfinite(T) else "?"
         if holding:
-            print(f"[QCM] Temp-mode lock lost — holding T = {held} degC; "
+            print(f"[Lock] WARNING: Temp-mode lock lost — holding T = {held} °C; "
                   f"thickness output continues from the mass mode")
             self.logger.write_event(
                 "TEMP_HOLD",
@@ -1260,7 +1261,7 @@ class QCMWorker(threading.Thread):
         if self.target_thickness <= 0 or self._target_reached:
             return
         if thickness >= self.target_thickness:
-            print(f"[QCM] Target thickness reached: {thickness:.3f} nm >= {self.target_thickness:.3f} nm")
+            print(f"[QCM] Target thickness reached: {fmt_thickness(thickness)} of {fmt_thickness(self.target_thickness)}")
             self.logger.write_event("TARGET_REACHED", f"{thickness:.4f} nm >= target {self.target_thickness:.4f} nm")
             self._set_target_reached(True, thickness)
 
@@ -1449,7 +1450,7 @@ class QCMWorker(threading.Thread):
                 self._lock_lost_since = now
             elif now - self._lock_lost_since >= wait:
                 if not self._relock_failures:
-                    print(f"[QCM] Mass-mode lock lost > {wait:g} s — attempting automatic re-lock")
+                    print(f"[Lock] WARNING: Mass-mode lock lost for {wait:g} s — trying an automatic re-lock")
                 self._start_lock(*self._lock_freqs, auto=True)
 
     def _refresh_leds(self, lock_mass: bool, lock_temp: bool, now: float):

@@ -14,6 +14,7 @@ import messaging.api_command as ac
 import messaging.api_event as ae
 import messaging.worker_command as wc
 import messaging.worker_event as we
+from messaging.log_text import lock_failed_text
 from messaging.defines import WorkerState
 
 _STATE_MAP = {
@@ -94,7 +95,7 @@ class Application(threading.Thread):
                 if not did_work:
                     time.sleep(0.005)
             except Exception:
-                print(f"[Application] Unhandled exception:\n{traceback.format_exc()}")
+                print(f"[System] ERROR: Unhandled exception:\n{traceback.format_exc()}")
 
         print("Application stopped")
 
@@ -235,7 +236,7 @@ class Application(threading.Thread):
             ))
 
         else:
-            print(f"[Application] Unknown command type: {type(command)}")
+            print(f"[System] WARNING: Unknown command type: {type(command)}")
 
     # --------------------------------------------------
     # Inbound: events from worker → forward to API layer
@@ -287,7 +288,8 @@ class Application(threading.Thread):
 
         elif isinstance(event, we.AutoSetResultEvent):
             what = "NULL REFERENCE" if event.kind == "null" else "AUTO-CONFIG"
-            print(f"[Application] {what} {'done' if event.ok else 'failed'}: {event.message}")
+            print(f"[AutoConfig] {what} done: {event.message}" if event.ok
+                  else f"[AutoConfig] WARNING: {what} failed: {event.message}")
             self._emit(ae.AutoSetResultEvent(
                 ok=event.ok, message=event.message, kind=event.kind,
                 freq_mass=event.freq_mass, freq_temp=event.freq_temp,
@@ -305,7 +307,7 @@ class Application(threading.Thread):
             self._emit(ae.TelemetryEvent(data=event.data))
 
         elif isinstance(event, we.LockFailedEvent):
-            print("[Application] PLL lock failed")
+            print(f"[Lock] WARNING: {lock_failed_text(event)}")
             self._emit(ae.LockFailedEvent(
                 reason=event.reason, freq_mass=event.freq_mass, freq_temp=event.freq_temp,
                 message=event.message, mass=event.mass, temp=event.temp))
@@ -323,7 +325,7 @@ class Application(threading.Thread):
                 gain_mass=event.gain_mass, gain_temp=event.gain_temp))
 
         elif isinstance(event, we.StartFreqAutoUpdatedEvent):
-            print(f"[Application] Auto-updated start freqs ({event.source}): "
+            print(f"[Lock] DEBUG: Start frequencies follow the resonances ({event.source}): "
                   f"mass={event.freq_mass:.0f} Hz, temp={event.freq_temp:.0f} Hz")
             self._emit(ae.StartFreqAutoUpdatedEvent(
                 freq_mass=event.freq_mass, freq_temp=event.freq_temp, source=event.source))
@@ -332,21 +334,17 @@ class Application(threading.Thread):
             self._emit(ae.RunLogStartedEvent(name=event.name))
 
         elif isinstance(event, we.TargetReachedEvent):
-            if event.reached:
-                print(f"[Application] Target thickness reached: {event.thickness:.3f} / {event.target:.3f} nm")
             self._emit(ae.TargetReachedEvent(
                 reached=event.reached, thickness=event.thickness, target=event.target))
 
         elif isinstance(event, we.StorageReclaimedEvent):
-            print(f"[Application] Storage reclaim: {event.summary}")
             self._emit(ae.StorageReclaimedEvent(
                 summary=event.summary, free_bytes=event.free_bytes))
 
         elif isinstance(event, we.RunLogFailedEvent):
-            print(f"[Application] Run log unavailable: {event.reason}")
             self._emit(ae.RunLogFailedEvent(reason=event.reason))
 
         elif isinstance(event, we.ErrorEvent):
-            print(f"[Application] Worker error: {event.message}")
+            print(f"[System] ERROR: Worker error: {event.message}")
             self._emit(ae.ErrorEvent(event.message))
 

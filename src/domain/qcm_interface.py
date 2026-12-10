@@ -305,7 +305,7 @@ class QCMInterface:
 
         self.fpga = fpga
 
-        print("Newest file", newest_file)
+        print(f"[System] DEBUG: Newest bitstream file {newest_file}")
 
         try:
             self.fpga.load_register_map(newest_file)
@@ -334,7 +334,7 @@ class QCMInterface:
         msb_bits = fmt["bits"] if fmt else FREQ_OUT_MSB_BITS_DEFAULT
         self._freq_span = float(2 ** (32 + msb_bits - FREQ_OUT_BIN_PT))
         self._freq_cmd = {1: None, 2: None}
-        print(f"[QCM] Frequency readout: 1/{2 ** FREQ_OUT_BIN_PT} Hz, {32 + msb_bits} bits read back, "
+        print(f"[QCM] DEBUG: Frequency readout: 1/{2 ** FREQ_OUT_BIN_PT} Hz, {32 + msb_bits} bits read back, "
               f"wraps every {self._freq_span:.0f} Hz (unwrapped against the start frequency)")
 
         # Reference-arm weight (see REF_GAIN_REGISTER). None when this bitstream
@@ -355,7 +355,7 @@ class QCMInterface:
                 if self.getRefGain() == 0:
                     self.setRefGain(1.0)
                 lo, hi = self.refGainRange()
-                print(f"[QCM] {REF_GAIN_REGISTER}: {'signed' if fmt['signed'] else 'unsigned'} "
+                print(f"[QCM] DEBUG: {REF_GAIN_REGISTER}: {'signed' if fmt['signed'] else 'unsigned'} "
                       f"{fmt['bits']}.{fmt['bin_pt']}, {lo:g} to {hi:g}; now {self.getRefGain():.6f}")
         else:
             print(f"[QCM] Bitstream has no {REF_GAIN_REGISTER} register — the reference arm "
@@ -483,7 +483,7 @@ class QCMInterface:
             tc.a = tc.fM_3 * tc.fT_0 - tc.fT_3 * tc.fM_0
             tc.b = tc.fM_2 * tc.fT_0 - tc.fT_2 * tc.fM_0
             tc.c = tc.fM_1 * tc.fT_0 - tc.fT_1 * tc.fM_0
-        print(f"[QCM] Sensor params updated: mass_sensitivity={mass_sensitivity}, sens_area={sens_area}, freq_virgin={freq_virgin}, tooling_ratio={tooling_ratio}")
+        print(f"[QCM] DEBUG: Sensor params updated: mass_sensitivity={mass_sensitivity}, sens_area={sens_area}, freq_virgin={freq_virgin}, tooling_ratio={tooling_ratio}")
 
     def setMockSigFreq(self, freq):
         self.fpga.write_register(register_name='mock_sig_freq', value=int(freq*2**6)) # multiplication to account for fixed-point (32F6) representation in FPGA
@@ -863,7 +863,7 @@ class QCMInterface:
         self._acquiring = True
 
         names = {1: "mass", 2: "temp"}
-        print("Starting up PLLs: " + ", ".join(
+        print("[Lock] Locking: " + ", ".join(
             f"{names[i]} " + (f"around {starts[i]:.0f} Hz" if i in active else "parked")
             for i in (1, 2)))
 
@@ -925,16 +925,18 @@ class QCMInterface:
 
     def reportLock(self, active, locked: bool):
         if locked:
-            print("PLLs locked successfully at frequencies:")
+            names = {1: "mass", 2: "temp"}
+            print("[Lock] Locked: " + ", ".join(f"{names.get(i, i)} {self.getFreq(i):.1f} Hz" for i in active))
+            print("[Lock] DEBUG: Per oscillator:")
             for i in active:
                 q = self.getLockQuality(i)
                 print(f"  Oscillator {i}: {self.getFreq(i)} Hz    Phase: {self.getPhase(i)}    "
                       f"Amplitude: {self.getMag(i)}    Quality: {'—' if q is None else f'{q:.4f} rad'}")
             return
         if not active:
-            print("Warning: nothing to lock — both modes are parked (0 Hz).")
+            print("[Lock] WARNING: Nothing to lock: both modes are parked (0 Hz).")
             return
-        print("Warning: PLLs did not lock. Check starting frequencies.")
+        print("[Lock] DEBUG: PLLs did not lock; per mode against the limits:")
         # Lock rests on two conditions per channel, so "did not lock" on its own
         # narrows nothing down. Report both against their limits.
         for i in active:
@@ -1053,9 +1055,9 @@ class QCMInterface:
         )
 
         if self.compensated:
-            print(f"Reference set: fM={self.fM_start}, fT={self.fT_start}, T={self.T_start}")
+            print(f"[QCM] DEBUG: Reference set: fM={self.fM_start}, fT={self.fT_start}, T={self.T_start}")
         else:
-            print(f"Reference set (uncompensated, mass mode only): fM={self.fM_start}")
+            print(f"[QCM] DEBUG: Reference set (uncompensated, mass mode only): fM={self.fM_start}")
 
     def measuredTemperature(self) -> float | None:
         """The temperature the compensation solves from the frequencies now,

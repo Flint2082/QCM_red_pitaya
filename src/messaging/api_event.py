@@ -82,9 +82,10 @@ class LockFailedEvent(ApiEvent):
 
 @dataclass
 class LogEvent(ApiEvent):
-    level:     str    # INFO / WARNING / ERROR / DEBUG
+    level:     str    # DEBUG / INFO / WARNING / ERROR
     message:   str
     timestamp: float
+    source:    str = "SYSTEM"   # LOCK, MEASURE, RUN, TEC, ... (api/log_lines.py)
 
 @dataclass
 class LockStatusEvent(ApiEvent):

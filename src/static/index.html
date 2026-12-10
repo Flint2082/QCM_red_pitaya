@@ -143,10 +143,12 @@ header { height: var(--header-h); background: var(--surface); border-bottom: 1px
 .tab-panel.active { display: flex; }
 
 .stat-bar { display: flex; gap: 1px; background: var(--border); border-bottom: 1px solid var(--border); flex-shrink: 0; }
-.stat { flex: 1; background: var(--surface-2); padding: 8px 14px; display: flex; flex-direction: column; gap: 3px; }
-.stat-label { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.1em; color: var(--text-dim); text-transform: uppercase; }
+/* A readout tile: the label on top, then the value with its unit right after
+   it, legible, since units such as pm/nm and pm/s/nm/s change with the value. */
+.stat { flex: 1; background: var(--surface-2); padding: 8px 14px; display: grid; grid-template-columns: auto 1fr; align-items: baseline; align-content: start; grid-row-gap: 5px; row-gap: 5px; grid-column-gap: 5px; column-gap: 5px; }
+.stat-label { grid-column: 1 / -1; font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.1em; color: var(--text-dim); text-transform: uppercase; }
 .stat-value { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; color: var(--text); letter-spacing: -0.02em; line-height: 1; }
-.stat-unit  { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--text-dim); }
+.stat-unit  { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-mid); white-space: nowrap; }
 
 .chart-grid { flex: 1; display: grid; gap: 10px; background: var(--bg); overflow: hidden; padding: 12px; }
 .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
@@ -189,13 +191,52 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 .toast.error   { border-color: var(--red);    color: var(--red); }
 .toast.warning { border-color: var(--orange); color: var(--orange); }
 .toast.show { opacity: 1; }
-#log-output { flex:1; overflow-y:auto; font-family:'DM Mono',monospace; font-size:11px; line-height:1.6; padding:8px 14px; background:var(--bg); }
-.log-line { white-space:pre-wrap; word-break:break-all; padding:1px 0; }
-.log-info    { color:var(--text-mid); }
-.log-warning { color:var(--orange); }
-.log-error   { color:var(--red); }
-.log-critical{ color:var(--red); font-weight:500; }
-.log-debug   { color:var(--text-dim); }
+/* LOGS tab: one line per event in columns (time, level, source, message);
+   the level colours the message, the source its own column. */
+#log-output { flex:1; overflow-y:auto; font-family:'DM Mono',monospace; font-size:11px; line-height:1.55; padding:6px 0 10px; background:var(--bg); }
+.log-row { display:grid; grid-template-columns: 96px 50px 96px 1fr; padding:2px 16px 2px 13px; border-left:3px solid transparent; color:var(--text); }
+.log-row:hover { background:var(--surface); }
+.log-t { color:var(--text-dim); white-space:nowrap; }
+.log-t small { font-size:9px; opacity:0.7; }
+.log-lvl { font-size:9px; letter-spacing:0.06em; padding-top:1px; }
+.log-src { font-size:10px; letter-spacing:0.04em; padding-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:8px; }
+.log-msg { white-space:pre-wrap; word-break:break-word; min-width:0; }
+.log-more { color:var(--text-dim); white-space:pre-wrap; }
+.log-row.grouped { cursor:pointer; }
+.log-row.grouped .log-msg::after { content:' ▸'; color:var(--text-dim); }
+.log-row.grouped.open .log-msg::after { content:' ▾'; }
+.log-row.grouped:not(.open) .log-more { display:none; }
+.log-row.lv-ERROR   { border-left-color:var(--red); background:var(--red-dim); }
+.log-row.lv-ERROR .log-msg, .log-row.lv-ERROR .log-lvl { color:var(--red); }
+.log-row.lv-WARNING { border-left-color:var(--orange); }
+.log-row.lv-WARNING .log-msg, .log-row.lv-WARNING .log-lvl { color:var(--orange); }
+.log-row.lv-DEBUG .log-msg { color:var(--text-dim); }
+.log-row.lv-DEBUG .log-src { opacity:0.6; }
+.log-day { padding:10px 16px 4px; color:var(--text-dim); font-size:10px; letter-spacing:0.08em; text-transform:uppercase; border-bottom:1px solid var(--border); margin-bottom:4px; }
+.log-empty { padding:24px 16px; color:var(--text-dim); font-size:11px; }
+.src-LOCK, .src-AUTO-CONFIG { color:var(--purple); }
+.src-MEASURE, .src-RUN { color:var(--green); }
+.src-SWEEP, .src-COMMAND { color:var(--blue); }
+.src-TEC, .src-SENSORS { color:var(--orange); }
+.src-CAL, .src-OPC { color:#3fc1c9; }
+.src-SETTINGS { color:var(--text-mid); }
+.src-SYSTEM, .src-NETWORK { color:var(--text-dim); }
+.log-levels { display:flex; }
+.log-lv { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.06em; height:26px; padding:0 10px; border:1px solid var(--border); background:var(--surface); color:var(--text-dim); cursor:pointer; }
+.log-lv + .log-lv { margin-left:-1px; }
+.log-lv:first-child { border-radius:var(--radius) 0 0 var(--radius); }
+.log-lv:last-child { border-radius:0 var(--radius) var(--radius) 0; }
+.log-lv span { opacity:0.7; margin-left:3px; }
+.log-lv.on { background:var(--surface-2); color:var(--text); }
+.log-lv.lv-error.on   { color:var(--red);    border-color:rgba(224,92,92,0.5); }
+.log-lv.lv-warning.on { color:var(--orange); border-color:rgba(245,166,35,0.5); }
+.log-lv.lv-info.on    { color:var(--text); }
+.log-lv.lv-debug.on   { color:var(--text-mid); }
+.log-source { width:150px; text-align:left; height:26px; padding:0 8px; }
+.log-search { width:180px; text-align:left; height:26px; padding:0 8px; }
+.log-count { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-dim); }
+.log-autoscroll { display:flex; align-items:center; font-family:'DM Mono',monospace; font-size:10px; color:var(--text-dim); cursor:pointer; user-select:none; margin:0 4px; }
+.log-autoscroll input { margin-right:6px; }
 .modal-overlay { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,0.75); display:flex; align-items:center; justify-content:center; z-index:9000; }
 .modal { background:var(--surface); border:1px solid var(--border-2); border-radius:4px; padding:28px; max-width:500px; width:90%; box-shadow:0 8px 32px rgba(0,0,0,0.5); }
 .modal-title { font-family:'DM Mono',monospace; font-size:13px; letter-spacing:0.08em; color:var(--orange); margin-bottom:12px; }
@@ -235,7 +276,7 @@ footer { height: 24px; background: var(--surface); border-top: 1px solid var(--b
 .settings-content:not(.show-adv) .adv { display: none !important; }
 /* The calibration tabs and settings pages: at the end, greyed and closed with
    ADVANCED off (advLocked) */
-.tab.adv-first { margin-left: auto; }
+.tab.tab-right { margin-left: auto; }
 body.basic .adv-item { opacity: 0.35; }
 body.basic .tab.adv-item, body.basic .settings-nav-item.adv-item { cursor: not-allowed; }
 body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { color: var(--text-dim); background: transparent; }
@@ -266,7 +307,8 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 .plot-pick { background: transparent; border: 1px solid transparent; border-radius: var(--radius); color: var(--text-mid); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.08em; padding: 2px 4px; cursor: pointer; outline: none; }
 .plot-pick:hover, .plot-pick:focus { border-color: var(--border-2); background: var(--surface-2); color: var(--text); }
 .plot-pick option, .plot-pick optgroup { background: var(--surface); color: var(--text); }
-.plot-readout { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text); white-space: nowrap; }
+.plot-readout { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text); white-space: nowrap; }
+.plot-readout .unit { color: var(--text-mid); margin-left: 5px; }
 .plot-readout .when { color: var(--blue); margin-right: 10px; }
 .plot-readout .sub { color: var(--text-dim); margin-left: 10px; }
 .plot-body { flex: 1; min-height: 0; position: relative; padding: 4px 10px 2px 4px; }
@@ -283,26 +325,26 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 .main-side { width: 300px; flex-shrink: 0; background: var(--surface-2); border-left: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; }
 .ms-hint { display: flex; align-items: baseline; padding: 9px 14px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.5; color: var(--text-mid); }
 .ms-hint b { color: var(--text); font-weight: 500; font-family: 'DM Mono', monospace; font-size: 11px; }
-.ms-hint-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-2); flex-shrink: 0; position: relative; top: -1px; margin-right: 9px; }
-.ms-hint.ok .ms-hint-dot { background: var(--green); box-shadow: 0 0 5px var(--green); }
-.ms-hint.busy .ms-hint-dot { background: var(--blue); box-shadow: 0 0 5px var(--blue); }
-.ms-hint.warn .ms-hint-dot { background: var(--orange); box-shadow: 0 0 5px var(--orange); }
+.ms-hint-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 5px var(--orange); flex-shrink: 0; position: relative; top: -1px; margin-right: 9px; }
 .ms-section { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; }
 .ms-section > * + * { margin-top: 7px; }
 .ms-title { display: flex; justify-content: space-between; font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
 .ms-big { font-family: 'DM Mono', monospace; font-size: 32px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: var(--green); }
 .ms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
-.ms-cell { display: flex; flex-direction: column; }
-.ms-cell > * + * { margin-top: 3px; }
+.ms-cell { display: grid; grid-template-columns: auto 1fr; align-items: baseline; align-content: start; grid-column-gap: 5px; column-gap: 5px; }
+.ms-cell > .stat-label { grid-column: 1 / -1; margin-bottom: 4px; }
 .ms-cell .stat-value { font-size: 16px; }
+.ms-big-row { display: flex; align-items: baseline; }
+.ms-big-unit { font-family: 'DM Mono', monospace; font-size: 17px; color: var(--text-mid); margin-left: 8px; }
 .ms-row { display: flex; }
 .ms-row > * + * { margin-left: 8px; }
 .ms-row > .btn { flex: 1; justify-content: center; height: 28px; }
 .ms-field { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; }
 .ms-field .setup-input { width: 100%; max-width: none; }
 .ms-field .num-input-wrap input { width: 100%; }
-.ms-help { font-size: 10.5px; line-height: 1.6; color: var(--text-dim); }
-.ms-help b { color: var(--text-mid); font-weight: 500; }
+.ms-help { list-style: none; padding: 0; margin-bottom: 0; font-size: 10.5px; line-height: 1.7; color: var(--text-dim); }
+.ms-help li { display: flex; }
+.ms-help b { width: 92px; flex-shrink: 0; color: var(--text-mid); font-weight: 500; }
 .ms-target-bar { height: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
 .ms-target-fill { height: 100%; width: 0; background: var(--green); transition: width 0.3s; }
 .ms-target.reached .ms-target-fill { background: var(--orange); }
@@ -372,11 +414,12 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
   <button class="tab active" onclick="switchTab('main',this)"><div class="tab-dot" style="background:var(--green)"></div>MAIN</button>
   <button class="tab" onclick="switchTab('monitor',this)"><div class="tab-dot" style="background:var(--blue)"></div>MONITOR</button>
   <button class="tab" onclick="switchTab('analysis',this)"><div class="tab-dot" style="background:var(--purple)"></div>ANALYSIS</button>
-  <button class="tab" onclick="switchTab('settings',this)"><div class="tab-dot" style="background:var(--orange)"></div>SETTINGS</button>
-  <button class="tab" onclick="switchTab('logs',this)"><div class="tab-dot" id="log-tab-dot" style="background:var(--border-2)"></div>LOGS</button>
-  <!-- Calibration tools, at the right end; greyed while ADVANCED is off (setAdvanced) -->
-  <button class="tab adv-item adv-first" onclick="switchTab('calibrate',this)"><div class="tab-dot" style="background:#26d0ce"></div>CALIBRATE</button>
+  <!-- Calibration tools, after ANALYSIS; greyed while ADVANCED is off (setAdvanced) -->
+  <button class="tab adv-item" onclick="switchTab('calibrate',this)"><div class="tab-dot" style="background:#26d0ce"></div>CALIBRATE</button>
   <button class="tab adv-item" onclick="switchTab('temps',this)"><div class="tab-dot" id="temps-tab-dot" style="background:var(--border-2)"></div>TEMP SENSORS</button>
+  <!-- Setting up and looking back, at the right end -->
+  <button class="tab tab-right" onclick="switchTab('settings',this)"><div class="tab-dot" style="background:var(--orange)"></div>SETTINGS</button>
+  <button class="tab" onclick="switchTab('logs',this)"><div class="tab-dot" id="log-tab-dot" style="background:var(--border-2)"></div>LOGS</button>
 </div>
 
 <div class="content">
@@ -407,11 +450,11 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
       </div>
 
       <aside class="main-side">
-        <div class="ms-hint" id="main-hint"><span class="ms-hint-dot"></span><span id="main-hint-text">Connecting…</span></div>
+        <div class="ms-hint" id="main-hint" style="display:none"><span class="ms-hint-dot"></span><span id="main-hint-text"></span></div>
 
         <div class="ms-section">
-          <div class="ms-title"><span class="comp-label" data-uncomp="Thickness (uncomp.)">Thickness</span><span id="val-comp-unit">pm</span></div>
-          <div class="ms-big" id="val-comp">—</div>
+          <div class="ms-title"><span class="comp-label" data-uncomp="Thickness (uncomp.)">Thickness</span></div>
+          <div class="ms-big-row"><span class="ms-big" id="val-comp">—</span><span class="ms-big-unit" id="val-comp-unit">pm</span></div>
           <div class="ms-target" id="ms-target" style="display:none" title="The compensated thickness against the target (Target, below). The time is at the rate shown">
             <div class="ms-target-bar"><div class="ms-target-fill" id="ms-target-fill"></div></div>
             <div class="ms-target-text"><span id="ms-target-text">—</span><span id="ms-target-eta"></span></div>
@@ -463,11 +506,12 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
             </div></div>
           <label class="ms-field"><span class="toolbar-label">WINDOW</span>
             <select class="settings-input setup-input" id="main-window" onchange="setMainWindow(this.value)" title="How much time the plots show while they follow the newest data"></select></label>
-          <div class="ms-help">
-            <b>Wheel</b> back and forth in time · <b>Ctrl + wheel</b> zoom ·
-            <b>drag</b> zoom to a span (to the right edge: follow from there) ·
-            <b>double-click</b> back to live
-          </div>
+          <ul class="ms-help">
+            <li><b>Wheel</b>move through time</li>
+            <li><b>Ctrl + wheel</b>zoom</li>
+            <li><b>Drag</b>zoom to a span</li>
+            <li><b>Double-click</b>back to live</li>
+          </ul>
           <div class="ms-row"><button class="btn" onclick="clearCharts()" title="Empty the plots here and on the Monitor tab, history included">CLEAR PLOTS</button></div>
         </div>
       </aside>
@@ -1171,15 +1215,22 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
   <!-- LOGS -->
   <div class="tab-panel" id="panel-logs">
     <div class="toolbar">
-      <span class="toolbar-label">BACKEND LOGS</span>
+      <span class="toolbar-label">SHOW</span>
+      <div class="log-levels">
+        <button class="log-lv lv-error on" data-lv="ERROR" onclick="toggleLogLevel(this)" title="Something went wrong">ERRORS <span id="log-n-ERROR">0</span></button>
+        <button class="log-lv lv-warning on" data-lv="WARNING" onclick="toggleLogLevel(this)" title="Something worth a look: a lost lock, a failed attempt, a fault">WARNINGS <span id="log-n-WARNING">0</span></button>
+        <button class="log-lv lv-info on" data-lv="INFO" onclick="toggleLogLevel(this)" title="What happened: locks, runs, ZERO, commands, settings">EVENTS <span id="log-n-INFO">0</span></button>
+        <button class="log-lv lv-debug" data-lv="DEBUG" onclick="toggleLogLevel(this)" title="Details: requests, connections, state changes, start-up particulars">DETAILS <span id="log-n-DEBUG">0</span></button>
+      </div>
       <div class="toolbar-sep"></div>
-      <button class="btn" onclick="clearLogs()">CLEAR</button>
-      <div class="toolbar-sep"></div>
-      <label style="display:flex;align-items:center;gap:6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);cursor:pointer;user-select:none">
-        <input type="checkbox" id="log-autoscroll" checked style="accent-color:var(--blue)"> AUTO-SCROLL
-      </label>
+      <select class="settings-input log-source" id="log-source" onchange="renderLogs()" title="Only the lines from one part of the instrument"></select>
+      <input class="settings-input log-search" id="log-search" type="search" placeholder="Search" oninput="onLogSearch()" title="Only the lines that contain this text">
       <div class="header-spacer"></div>
-      <span id="log-count" style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim)">0 lines</span>
+      <span id="log-count" class="log-count">0 lines</span>
+      <label class="log-autoscroll" title="Keep the newest line in view">
+        <input type="checkbox" id="log-autoscroll" checked style="accent-color:var(--blue)"> FOLLOW
+      </label>
+      <button class="btn" onclick="clearLogs()" title="Empty the view; the instrument keeps its own log">CLEAR</button>
     </div>
     <div id="log-output"></div>
   </div>
@@ -1325,6 +1376,7 @@ function switchTab(name, el) {
     [...Object.values(charts), ...Object.values(sweepCharts), ...Object.values(calibCharts),
      ...Object.values(tempCharts), ...mainSlots.map(s => s.chart)].forEach(c => c && c.resize());
     if (name === 'main') mainViewChanged();
+    if (name === 'logs') logTabSeen();
     const autoscroll = document.getElementById('log-autoscroll');
     if (name === 'logs' && autoscroll && autoscroll.checked) {
       const out = document.getElementById('log-output');
@@ -2689,7 +2741,10 @@ const MAIN_WINDOWS = [[30e3, '30 s'], [60e3, '1 min'], [120e3, '2 min'], [300e3,
                       [1800e3, '30 min'], [3600e3, '1 h'], [7200e3, '2 h'], [14400e3, '4 h'], [28800e3, '8 h'], [0, 'All']];
 const MAIN_MIN_SPAN = 2000;
 let _mainWindowMs = 300e3;   // the WINDOW choice; Infinity = all
-const mainView = { live: true, liveSpan: 300e3, anchor: null, span: 300e3, end: 0 };
+// zeroClamp: following the newest data, start at the last ZERO. Only in the
+// view LIVE / WINDOW / a ZERO set up; a zoom or pan by hand drops it, or a
+// zoom out could never pass the mark.
+const mainView = { live: true, liveSpan: 300e3, anchor: null, span: 300e3, end: 0, zeroClamp: true };
 
 function mainRange() {
   const s = mainStore, first = storeFirstT();
@@ -2699,7 +2754,7 @@ function mainRange() {
     t0 = mainView.anchor != null ? mainView.anchor : t1 - mainView.liveSpan;
     if (first != null && t0 < first) t0 = first;
     const z = s.zeros.length ? s.zeros[s.zeros.length - 1] : null;
-    if (z != null && z > t0 && z <= t1 && isFinite(mainView.liveSpan)) t0 = z;   // not with WINDOW = All
+    if (mainView.zeroClamp && z != null && z > t0 && z <= t1 && isFinite(mainView.liveSpan)) t0 = z;   // not with WINDOW = All
   } else {
     t1 = mainView.end;
     t0 = t1 - mainView.span;
@@ -2715,7 +2770,14 @@ function setMainEnd(end, w) {
   if (last == null) return;
   end = Math.max(end, Math.min(first + w, last));   // the oldest sample stays in view
   if (end >= last) {
-    if (!mainView.live) { mainView.live = true; mainView.anchor = null; }
+    // Back at the newest data: follow it at the width the view has now, not
+    // the one it had when it left (that jumped a zoom out reaching live).
+    if (!mainView.live) {
+      mainView.live = true;
+      mainView.anchor = null;
+      mainView.liveSpan = w;
+      mainView.zeroClamp = false;
+    }
   } else {
     mainView.live = false;
     mainView.span = w;
@@ -2739,6 +2801,7 @@ function zoomMainAt(tc, f) {
   if (mainView.live) {
     mainView.anchor = null;
     mainView.liveSpan = w;
+    mainView.zeroClamp = false;
     mainViewChanged();
   } else {
     setMainEnd(tc + (r[1] - tc) * (w / w0), w);
@@ -2750,6 +2813,7 @@ function mainGoLive() {
   mainView.live = true;
   mainView.anchor = null;
   mainView.liveSpan = _mainWindowMs;
+  mainView.zeroClamp = true;
   mainViewChanged();
 }
 
@@ -2767,6 +2831,7 @@ function onSlotZoom(ctx) {
   if (_zoomDragToEdge) {
     mainView.live = true;
     mainView.anchor = x.min;
+    mainView.zeroClamp = false;
   } else {
     setMainEnd(x.max, Math.max(x.max - x.min, MAIN_MIN_SPAN));
     return;
@@ -3050,7 +3115,7 @@ function updateSlotReadouts() {
     const unit = u ? u.unit : KIND_UNIT[d.kind];
     let html = t != null ? `<span class="when">${fmtClock(t, true)}</span>` : '';
     html += vals.map((v, k) => (d.names ? `<span class="sub" style="color:${d.colors[k]}">${d.names[k]}</span> ` : '') + fmtKind(d.kind, v, u)).join(' ');
-    if (unit) html += ` <span class="sub">${unit}</span>`;
+    if (unit) html += `<span class="unit">${unit}</span>`;
     if (el.innerHTML !== html) el.innerHTML = html;
   });
 }
@@ -3113,36 +3178,21 @@ function updateTimeNav(r) {
 })();
 
 // ---- The right-hand panel ----
-// The line at its top says what is going on and what to press next.
+// The line at its top shows only when something needs the user: no
+// connection, no lock, or a thickness left uncompensated. While a lock,
+// AUTO-CONFIG, sweep or capacitor run is under way it stays away: the header
+// and the buttons show those.
 function updateMainHint() {
   const box = document.getElementById('main-hint');
   if (!box) return;
-  let cls = '', html;
-  const tempOff = !lockTemp && !_parked.temp;
-  if (!_prevWsConnected) {
-    cls = 'warn'; html = 'No connection to the instrument. The page keeps trying to reconnect.';
-  } else if (_autosetRunning) {
-    cls = 'busy'; html = (_refNullRunning ? 'NULL REFERENCE' : 'AUTO-CONFIG') + ' is running: its button shows how far it has got, and stops it when pressed.';
-  } else if (_lastState === 'LOCKING') {
-    cls = 'busy'; html = 'Locking…';
-  } else if (_lastState === 'SWEEPING') {
-    cls = 'busy'; html = 'A frequency sweep is running (Analysis tab).';
-  } else if (_lastState === 'CAP_ADJUST') {
-    cls = 'busy'; html = 'Capacitor adjustment is running (Settings → System).';
-  } else if (!lockMass) {
-    cls = 'warn'; html = 'Not locked. Press <b>GET LOCK</b>; if it does not lock, <b>AUTO-CONFIG</b> finds the modes and locks for you.';
-  } else if (_isRunning) {
-    cls = tempOff ? 'warn' : 'ok';
-    html = 'Logging this run. <b>STOP LOG</b> closes the log; the measurement goes on.';
-  } else if (_measuring) {
-    cls = tempOff ? 'warn' : 'ok';
-    html = 'Measuring. <b>ZERO</b> starts the thickness from 0 here; <b>START LOG</b> records the run.';
-  } else {
-    cls = 'busy'; html = 'Locked; the measurement starts in a moment.';
-  }
-  if (lockMass && tempOff && (_isRunning || _measuring)) html += ' The temperature mode is not locked, so the thickness is not compensated.';
-  const want = 'ms-hint ' + cls;
-  if (box.className !== want) box.className = want;
+  const busy = _autosetRunning || _lastState === 'LOCKING' || _lastState === 'SWEEPING' || _lastState === 'CAP_ADJUST';
+  let html = '';
+  if (!_prevWsConnected) html = 'No connection to the instrument; retrying.';
+  else if (busy) html = '';
+  else if (!lockMass) html = 'Not locked. Try <b>GET LOCK</b>, then <b>AUTO-CONFIG</b>.';
+  else if (!lockTemp && !_parked.temp && (_isRunning || _measuring)) html = 'Temperature mode not locked: the thickness is uncompensated.';
+  const show = html ? '' : 'none';
+  if (box.style.display !== show) box.style.display = show;
   const text = document.getElementById('main-hint-text');
   if (text.innerHTML !== html) text.innerHTML = html;
   setText('ms-run-info', _isRunning ? `logging · ${_runPoints} pts` : '');
@@ -3536,7 +3586,7 @@ async function syncPitayaClock() {
     const note = !res.stepped && res.reason
       ? `Pitaya clock ${fmtSpan(res.offset_s)} ${res.offset_s > 0 ? 'behind' : 'ahead of'} this PC, not set: ${res.reason}`
       : '';
-    if (note && note !== _clockSyncNote) onLogEvent({ level: 'WARN', message: '[CLOCK] ' + note, timestamp: Date.now() / 1000 });
+    if (note && note !== _clockSyncNote) pageLog('WARNING', 'SYSTEM', 'Clock: ' + note);
     _clockSyncNote = note;
   } catch (e) { /* backend down: the next connect tries again */ }
 }
@@ -3549,6 +3599,7 @@ const WS_NOTIFY_DELAY_MS = 12000;  // only alert if still offline after this lon
 function connect() {
   ws = new WebSocket(WS_URL);
   ws.onopen  = () => {
+    if (_wsOpenedAt) pageLog('INFO', 'NETWORK', 'This page is connected to the instrument again');
     setWsStatus('connected'); _prevWsConnected = true; _wsOpenedAt = Date.now();
     refreshVersion();  // a restart or reboot can come back running different code
     syncPitayaClock(); // a reboot brings the Pitaya's clock back at its last saved time
@@ -3564,7 +3615,8 @@ function connect() {
     const detail = `code=${ev.code} reason="${ev.reason || ''}" clean=${ev.wasClean} up=${(upMs/1000).toFixed(1)}s`;
     // The log line fires immediately (it's quiet); the user-facing toast/sound is
     // debounced so a quick auto-reconnect doesn't nag.
-    onLogEvent({ level: 'WARN', message: `[WS] closed — ${detail}`, timestamp: Date.now() / 1000 });
+    if (_prevWsConnected) pageLog('WARNING', 'NETWORK', `This page lost its connection to the instrument (${detail})`);
+    _logMaxSeq = 0;   // the server may come back restarted, numbering from 1
     if (_prevWsConnected) {
       if (!_wsNotifyTimer) {
         _wsNotifyTimer = setTimeout(() => {
@@ -3605,6 +3657,7 @@ function connect() {
       if (ev.type === 'StorageReclaimedEvent') onStorageReclaimed(ev);
       if (ev.type === 'TargetReachedEvent') onTargetReached(ev);
       if (ev.type === 'LogEvent')           onLogEvent(ev);
+      if (ev.type === 'LogHistoryEvent')    onLogHistory(ev);
     } catch(e) { console.warn('Bad WS msg', e); }
   };
 }
@@ -3820,7 +3873,6 @@ function onRunLogStarted(ev) {
   _recordingOk = true;
   _recFailReason = '';
   setRecWarning(false);
-  onLogEvent({ level: 'INFO', message: `[REC] recording to ${ev.name}`, timestamp: Date.now() / 1000 });
 }
 
 function onRunLogFailed(ev) {
@@ -3828,7 +3880,6 @@ function onRunLogFailed(ev) {
   _recordingOk = false;
   _recFailReason = ev.reason || 'unknown error';
   setRecWarning(true);
-  onLogEvent({ level: 'ERROR', message: `[REC] ${_recFailReason}`, timestamp: Date.now() / 1000 });
   sendNotif('QCM — RUN NOT BEING RECORDED', _recFailReason, 'recFailed');
   showRecFailedModal();
 }
@@ -3839,7 +3890,6 @@ function onRunLogFailed(ev) {
 // happens to be looking at them.
 function onStorageReclaimed(ev) {
   const free = ev.free_bytes != null ? ` — ${fmtBytes(ev.free_bytes)} free` : '';
-  onLogEvent({ level: 'WARN', message: `[REC] ${ev.summary}`, timestamp: Date.now() / 1000 });
   sendNotif('QCM — Old run data deleted to keep recording', ev.summary + free, 'storageReclaim');
   // sendNotif only toasts its title, and the detail is the part worth reading.
   showToast(ev.summary, false, true);
@@ -3917,7 +3967,6 @@ async function confirmDeleteOldest() {
     const r = await fetch(`${API_URL}/runs/${encodeURIComponent(target.name)}`, { method: 'DELETE' });
     if (!r.ok) { showToast('Delete failed: ' + (await r.text()).slice(0, 80), true); return; }
     const d = await r.json();
-    onLogEvent({ level: 'WARN', message: `[REC] deleted ${target.name} — ${fmtBytes(d.freed_bytes)} freed`, timestamp: Date.now() / 1000 });
     showToast(`Deleted ${target.name} — ${fmtBytes(d.freed_bytes)} freed`);
   } catch(e) {
     showToast('Delete failed', true);
@@ -3949,8 +3998,6 @@ function onTargetReached(ev) {
   document.getElementById('target-pill').style.display = _targetReached ? 'flex' : 'none';
   updateTargetStatus();
   if (!_targetReached) return;   // a clear is silent — nothing happened worth interrupting for
-  onLogEvent({ level: 'INFO', message: `[TARGET] reached ${fmtThick(ev.thickness)} `
-             + `(target ${fmtThick(ev.target)})`, timestamp: Date.now() / 1000 });
   sendNotif('QCM — Target Thickness Reached',
             `${fmtThick(ev.thickness)} of ${fmtThick(ev.target)}`, 'targetReached');
   showTargetModal();
@@ -4555,6 +4602,7 @@ function onZero(ev) {
   // the newest data they start at the mark (mainRange).
   const last = storeLastT();
   mainStore.zeros.push(last != null ? last + 1 : Date.now());
+  if (mainView.live) mainView.zeroClamp = true;
   mainStore.version++;
   mainViewChanged();
   _runStartFm = null;
@@ -6787,34 +6835,261 @@ function confirmTransferCalCoeffs() {
 }
 
 // ---- Log tab ----
-const _MAX_LOG_LINES = 1000;
+// Every line is kept as an entry; the view shows those the level buttons, the
+// source and the search let through. The server sends its recent lines when
+// the page connects (LogHistoryEvent) and every line after that as it comes,
+// each numbered (seq) so one sent both ways shows once. Lines of the page's
+// own (the connection, the clock) are kept apart from those (page: true).
+const LOG_MAX = 3000;
+const LOG_SOURCES = ['LOCK', 'AUTO-CONFIG', 'MEASURE', 'RUN', 'SWEEP', 'COMMAND', 'SETTINGS',
+                     'TEC', 'SENSORS', 'CAL', 'OPC', 'SYSTEM', 'NETWORK'];
+const LOG_LEVEL_TAG = { ERROR: 'ERROR', WARNING: 'WARN', INFO: '', DEBUG: '' };
+const LOG_GROUP_GAP = 3;   // s: settings sent within this of each other are one line
+let _logs = [];
+let _logMaxSeq = 0;
+let _logClearedAt = 0;
+let _logLevels = { ERROR: true, WARNING: true, INFO: true, DEBUG: false };
+let _logSearch = '';
+let _logUnseen = '';       // the worst level that came in while the tab was not open
+let _logRenderedDay = '';
 
-function onLogEvent(ev) {
+(function initLogSources() {
+  const sel = document.getElementById('log-source');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">All sources</option>'
+    + LOG_SOURCES.map(s => `<option value="${s}">${s}</option>`).join('');
+})();
+
+function logLevel(lv) {
+  const l = String(lv || 'INFO').toUpperCase();
+  if (l === 'WARN') return 'WARNING';
+  if (l === 'CRITICAL' || l === 'FATAL') return 'ERROR';
+  return LOG_LEVEL_TAG[l] !== undefined ? l : 'INFO';
+}
+
+// The entry a line makes, or null when it joins the one before: an indented
+// line continues it (a traceback, a list), a setting sent with others joins
+// their group.
+function logIngest(list, ev, page) {
+  const t = Number(ev.timestamp) || Date.now() / 1000;
+  if (t < _logClearedAt) return null;
+  const msg = String(ev.message == null ? '' : ev.message);
+  const source = String(ev.source || 'SYSTEM').toUpperCase();
+  const level = logLevel(ev.level);
+  const last = list.length ? list[list.length - 1] : null;
+  if (last && !page && !last.page && /^\s/.test(msg) && last.source === source && t - last.tLast < 2) {
+    last.more.push(msg.replace(/\s+$/, ''));
+    last.tLast = t;
+    return last;
+  }
+  if (source === 'COMMAND' && msg.indexOf('Settings: ') === 0) {
+    if (last && last.group && t - last.tLast <= LOG_GROUP_GAP) {
+      last.more.push(msg.slice(10));
+      last.tLast = t;
+      return last;
+    }
+    const e = { t, tLast: t, level, source, msg, more: [msg.slice(10)], group: true, page: !!page, el: null };
+    list.push(e);
+    return e;
+  }
+  const e = { t, tLast: t, level, source, msg, more: [], group: false, page: !!page, el: null };
+  list.push(e);
+  return e;
+}
+
+// The headline of a settings group: what was changed, each once.
+function logGroupText(e) {
+  if (e.more.length === 1) return 'Settings: ' + e.more[0];
+  const names = [];
+  e.more.forEach(m => {
+    const n = m.replace(/\s*\(.*$/, '');
+    if (names.indexOf(n) < 0) names.push(n);
+  });
+  return `Settings changed (${e.more.length}): ${names.join(', ')}`;
+}
+
+function logPasses(e) {
+  if (!_logLevels[e.level]) return false;
+  const src = fieldValue('log-source');
+  if (src && e.source !== src) return false;
+  if (_logSearch) {
+    const hay = (e.source + ' ' + e.msg + ' ' + e.more.join(' ')).toLowerCase();
+    if (hay.indexOf(_logSearch) < 0) return false;
+  }
+  return true;
+}
+
+function logDay(t) {
+  return new Date(t * 1000).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function logRow(e) {
+  const row = document.createElement('div');
+  const grouped = e.group && e.more.length > 1;
+  row.className = `log-row lv-${e.level}` + (grouped ? ' grouped' : '') + (e.open ? ' open' : '');
+  const d = new Date(e.t * 1000);
+  const hms = d.toLocaleTimeString([], { hour12: false });
+  const ms = String(d.getMilliseconds()).padStart(3, '0');
+  const msg = e.group ? logGroupText(e) : e.msg;
+  const more = e.group ? (grouped ? e.more : []) : e.more;
+  row.innerHTML = `<span class="log-t">${hms}<small>.${ms}</small></span>`
+    + `<span class="log-lvl">${LOG_LEVEL_TAG[e.level]}</span>`
+    + `<span class="log-src src-${e.source}">${escHtml(e.source)}</span>`
+    + `<span class="log-msg">${escHtml(msg)}`
+    + (more.length ? `<div class="log-more">${escHtml(more.join('\n'))}</div>` : '')
+    + '</span>';
+  if (grouped) row.onclick = () => { e.open = !e.open; row.classList.toggle('open', e.open); };
+  e.el = row;
+  return row;
+}
+
+function logAppendRow(out, e) {
+  const day = logDay(e.t);
+  if (day !== _logRenderedDay) {
+    const sep = document.createElement('div');
+    sep.className = 'log-day';
+    sep.textContent = day;
+    out.appendChild(sep);
+    _logRenderedDay = day;
+  }
+  out.appendChild(logRow(e));
+}
+
+function logScrollToEnd() {
+  const out = document.getElementById('log-output');
+  const follow = document.getElementById('log-autoscroll');
+  if (out && follow && follow.checked) out.scrollTop = out.scrollHeight;
+}
+
+function updateLogCounts() {
+  const n = { ERROR: 0, WARNING: 0, INFO: 0, DEBUG: 0 };
+  let shown = 0;
+  _logs.forEach(e => { n[e.level]++; if (e.el) shown++; });
+  Object.keys(n).forEach(k => setText('log-n-' + k, n[k]));
+  setText('log-count', shown === _logs.length ? `${_logs.length} lines` : `${shown} of ${_logs.length} lines`);
+}
+
+function renderLogs() {
   const out = document.getElementById('log-output');
   if (!out) return;
+  _logs.forEach(e => { e.el = null; });
+  out.innerHTML = '';
+  _logRenderedDay = '';
+  const frag = document.createDocumentFragment();
+  _logs.forEach(e => { if (logPasses(e)) logAppendRow(frag, e); });
+  out.appendChild(frag);
+  if (!out.children.length) {
+    out.innerHTML = `<div class="log-empty">${_logs.length ? 'No lines match. DETAILS shows requests, connections and start-up particulars.' : 'Nothing logged yet.'}</div>`;
+  }
+  updateLogCounts();
+  logScrollToEnd();
+}
 
-  const line = document.createElement('div');
-  const level = (ev.level || 'INFO').toUpperCase();
-  line.className = `log-line log-${level.toLowerCase()}`;
-  const ts = new Date(ev.timestamp * 1000);
-  const hms = ts.toLocaleTimeString([], {hour12: false}) + '.' + String(ts.getMilliseconds()).padStart(3, '0');
-  line.textContent = `${hms}  ${level.padEnd(8)} ${ev.message}`;
-  out.appendChild(line);
+function logTrim() {
+  if (_logs.length <= LOG_MAX) return false;
+  _logs.splice(0, _logs.length - LOG_MAX);
+  return true;
+}
 
-  while (out.children.length > _MAX_LOG_LINES) out.removeChild(out.firstChild);
+// A line as it comes in: shown at once if the view lets it through, and
+// counted towards the LOGS tab's dot while the tab is not open.
+function addLogLine(ev, page) {
+  const before = _logs.length ? _logs[_logs.length - 1] : null;
+  const e = logIngest(_logs, ev, page);
+  if (!e) return;
+  const out = document.getElementById('log-output');
+  if (logTrim()) { renderLogs(); }
+  else if (out) {
+    const empty = out.querySelector('.log-empty');
+    if (empty) empty.remove();
+    if (e === before && e.el) {
+      e.el.parentNode.replaceChild(logRow(e), e.el);   // a continuation or another setting of the group
+    } else if (logPasses(e)) {
+      logAppendRow(out, e);
+    }
+    updateLogCounts();
+    logScrollToEnd();
+  }
+  noteUnseenLog(e.level);
+}
 
-  document.getElementById('log-count').textContent = `${out.children.length} lines`;
+function noteUnseenLog(level) {
+  const panel = document.getElementById('panel-logs');
+  if (panel && panel.classList.contains('active') && !document.hidden) return;
+  const rank = { '': 0, DEBUG: 0, INFO: 1, WARNING: 2, ERROR: 3 };
+  if (rank[level] > rank[_logUnseen]) _logUnseen = level;
+  paintLogDot();
+}
+
+function paintLogDot() {
   const dot = document.getElementById('log-tab-dot');
-  if (dot && dot.style.background !== 'var(--green)') dot.style.background = 'var(--green)';
+  if (!dot) return;
+  const color = { ERROR: 'var(--red)', WARNING: 'var(--orange)', INFO: 'var(--green)' }[_logUnseen] || 'var(--border-2)';
+  if (dot.style.background !== color) dot.style.background = color;
+}
 
-  const autoscroll = document.getElementById('log-autoscroll');
-  if (autoscroll && autoscroll.checked) out.scrollTop = out.scrollHeight;
+function logTabSeen() {
+  _logUnseen = '';
+  paintLogDot();
+  logScrollToEnd();
+}
+
+// A line from the server, live.
+function onLogEvent(ev) {
+  if (ev.seq != null) {
+    if (ev.seq <= _logMaxSeq) return;   // also in the history this page was sent
+    _logMaxSeq = ev.seq;
+  }
+  addLogLine(ev, false);
+}
+
+// The server's recent lines, sent when the page connects. They replace the
+// server's lines this page holds from that time on (a reconnect resends them);
+// older ones stay, so a restart does not wipe what came before it.
+function onLogHistory(ev) {
+  const lines = ev.lines || [];
+  if (!lines.length) return;
+  const t0 = Number(lines[0].timestamp) || 0;
+  const kept = _logs.filter(e => e.page || e.t < t0);
+  const fresh = [];
+  lines.forEach(l => logIngest(fresh, l, false));
+  const merged = [];
+  let i = 0, j = 0;
+  while (i < kept.length || j < fresh.length) {
+    if (j >= fresh.length || (i < kept.length && kept[i].t <= fresh[j].t)) merged.push(kept[i++]);
+    else merged.push(fresh[j++]);
+  }
+  _logs = merged;
+  logTrim();
+  _logMaxSeq = lines[lines.length - 1].seq || _logMaxSeq;
+  renderLogs();
+}
+
+// A line of the page's own.
+function pageLog(level, source, message) {
+  addLogLine({ level, source, message, timestamp: Date.now() / 1000 }, true);
+}
+
+function toggleLogLevel(btn) {
+  const lv = btn.getAttribute('data-lv');
+  _logLevels[lv] = !_logLevels[lv];
+  btn.classList.toggle('on', _logLevels[lv]);
+  renderLogs();
+}
+
+let _logSearchTimer = null;
+function onLogSearch() {
+  clearTimeout(_logSearchTimer);
+  _logSearchTimer = setTimeout(() => {
+    _logSearch = String(fieldValue('log-search') || '').trim().toLowerCase();
+    renderLogs();
+  }, 150);
 }
 
 function clearLogs() {
-  const out = document.getElementById('log-output');
-  if (out) out.innerHTML = '';
-  document.getElementById('log-count').textContent = '0 lines';
+  _logs = [];
+  _logClearedAt = Date.now() / 1000;
+  renderLogs();
 }
 </script>
 

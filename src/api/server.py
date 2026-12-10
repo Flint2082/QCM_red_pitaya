@@ -6,6 +6,7 @@
 # No business logic — pure transport
 
 import asyncio
+import collections
 import json
 import logging
 import math
@@ -44,6 +45,8 @@ from plc.opc_worker import _READ_KEYS as OPC_READ_KEYS, _CTRL_KEYS as OPC_CTRL_K
 from messaging.api_command import *
 from messaging.api_event import CalibrationPointsEvent, CalibrationStatusEvent, LogEvent
 from messaging.defines import OutputMode
+from messaging.log_text import fmt_duration, fmt_thickness
+from api import log_lines
 from processing.TempCompAlgorithm import absolute_temperature, aim_ratio
 from processing.deposition_rate import (DEFAULT_WINDOW as RATE_WINDOW, MAX_WINDOW as RATE_WINDOW_MAX,
                                         MIN_WINDOW as RATE_WINDOW_MIN)
@@ -96,12 +99,16 @@ def _clean(text: str) -> str:
 
 
 class _StdoutForwarder:
-    """Wraps sys.stdout so that print() lines are also pushed as LogEvents."""
+    """Wraps sys.stdout so that print() lines are also pushed as LogEvents,
+    each with the level and source log_lines reads from it."""
+
+    STREAM = "stdout"
 
     def __init__(self, original, event_queue: queue.Queue):
         self._original = original
         self._queue = event_queue
         self._buf = ""
+        self._prev = None   # (level, source) of the last line, for an indented one after it
 
     def write(self, text: str):
         if not text:
@@ -112,9 +119,10 @@ class _StdoutForwarder:
             line, self._buf = self._buf.split("\n", 1)
             if line.strip():
                 try:
+                    level, source, message = log_lines.classify(_clean(line), self.STREAM, self._prev)
+                    self._prev = (level, source)
                     self._queue.put_nowait(
-                        LogEvent(level="INFO", message=_clean(line), timestamp=time.time())
-                    )
+                        LogEvent(level=level, message=message, timestamp=time.time(), source=source))
                 except Exception:
                     pass
 
@@ -132,23 +140,10 @@ class _StdoutForwarder:
 
 
 class _StderrForwarder(_StdoutForwarder):
-    """Like _StdoutForwarder but emits ERROR-level LogEvents.
-    Captures thread tracebacks and other error output."""
+    """Like _StdoutForwarder for stderr: thread tracebacks and other error
+    output come out as ERROR, Python's warnings as WARNING (log_lines)."""
 
-    def write(self, text: str):
-        if not text:
-            return
-        self._original.write(text)
-        self._buf += text
-        while "\n" in self._buf:
-            line, self._buf = self._buf.split("\n", 1)
-            if line.strip():
-                try:
-                    self._queue.put_nowait(
-                        LogEvent(level="ERROR", message=_clean(line), timestamp=time.time())
-                    )
-                except Exception:
-                    pass
+    STREAM = "stderr"
 
 
 class _LoggingForwarder(logging.Handler):
@@ -160,10 +155,10 @@ class _LoggingForwarder(logging.Handler):
 
     def emit(self, record: logging.LogRecord):
         try:
+            level, source, message = log_lines.from_record(
+                record.name, record.levelname, _clean(record.getMessage()))
             self._queue.put_nowait(
-                LogEvent(level=record.levelname, message=_clean(self.format(record)),
-                         timestamp=record.created)
-            )
+                LogEvent(level=level, message=message, timestamp=record.created, source=source))
         except Exception:
             pass
 
@@ -196,6 +191,11 @@ AUTOSET_START, AUTOSET_STOP, AUTOSET_STEP = 5.0e6, 6.0e6, 1000.0   # Hz
 AUTOSET_SPAN, AUTOSET_B_STEP = 50e3, 100.0                          # Hz
 AUTOSET_SETTLE = 0.02                                               # s per point
 AUTOSET_RATIO = 1.0987
+
+# The LOGS tab: the lines a page is sent when it connects, and how long a lock
+# status must hold before the log tells of it (s).
+LOG_HISTORY = 1500
+LOCK_LOG_HOLD = 2.0
 
 # How the temperature mode's lock start frequency is chosen. "ratio": the mass
 # mode's start frequency times the active calibration's fT/fM at the aim
@@ -398,6 +398,12 @@ class RestServer:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._server: uvicorn.Server | None = None
         self._broadcaster_started = False  # guards against starting two broadcasters
+        # The LOGS tab: every log line gets a number, so a page that is sent the
+        # recent ones on connecting can drop those it is also sent live.
+        self._log_seq = 0
+        self._log_history = collections.deque(maxlen=LOG_HISTORY)
+        self._lock_seen: dict = {}     # mode -> (locked, since): the lock status as it stands
+        self._lock_logged: dict = {}   # mode -> locked: as the log last said it
         self._last_state: str = "IDLE"
         self._last_measuring: bool = False   # thickness being measured, logged or not
         self._last_opc_status: dict | None = None
@@ -484,7 +490,7 @@ class RestServer:
         # LOCK, reporting locks that are not there.
         mass, temp = self._lock_starts()
         self.command_queue.put(StartupPLLCommand(mass, temp))
-        print(f"[Settings] Queued lock at mass {mass:.0f} Hz, temp {temp:.0f} Hz (boot)")
+        print(f"[Settings] DEBUG: Queued lock at mass {mass:.0f} Hz, temp {temp:.0f} Hz (boot)")
         self.app = self._build_app()
         
 
@@ -1046,7 +1052,7 @@ class RestServer:
             else:
                 print(f"[Settings] Active crystal '{self._active_crystal}' not found; skipping")
 
-        print(f"[Settings] Queued settings to apply ({reason})")
+        print(f"[Settings] DEBUG: Queued settings to apply ({reason})")
 
     # --------------------------------------------------
     # System control
@@ -1172,6 +1178,10 @@ class RestServer:
             try:
                 event = self.event_queue.get_nowait()
                 msg = self._serialise_event(event)
+                if msg.get("type") == "LogEvent":
+                    self._log_seq += 1
+                    msg["seq"] = self._log_seq
+                    self._log_history.append(msg)
                 if msg.get("type") in ("TelemetryEvent", "MeasurementEvent"):
                     msg["crystal_temp"] = self._crystal_temp(msg)
                     if self._tec:
@@ -1180,6 +1190,11 @@ class RestServer:
 
                 if msg.get("type") == "StateEvent":
                     new_state = msg.get("state", "IDLE")
+                    if new_state != self._last_state:
+                        self._log_line("DEBUG", "SYSTEM", f"State {self._last_state} → {new_state}")
+                        if self._last_state == "LOCKING":   # the attempt has said how it went
+                            self._lock_logged.clear()
+                            self._lock_seen.clear()
                     self._last_state = new_state
                     self._last_measuring = bool(msg.get("measuring"))
                     # A run spans its re-locks, which go RUNNING -> LOCKING ->
@@ -1195,6 +1210,10 @@ class RestServer:
                     # Flush stats when measurement ends
                     elif in_run and new_state not in ("RUNNING", "LOCKING"):
                         self._recording = False  # the worker closes the log when a run ends
+                        self._log_line("INFO", "RUN", (
+                            f"Logging stopped after {fmt_duration(time.time() - self._measurement_start_time)}, "
+                            f"{fmt_thickness(self._session_thickness)} deposited"
+                            + (f" ({run_base(self._current_run).replace('.csv', '')})" if self._current_run else "")))
                         if self._measurement_start_time is not None and self._active_crystal:
                             elapsed_h = (time.time() - self._measurement_start_time) / 3600
                             with self._crystals.lock:
@@ -1230,7 +1249,12 @@ class RestServer:
                 elif msg.get("type") == "AutoSetResultEvent" and msg.get("ok"):
                     self._autoset_result(msg)
 
+                elif msg.get("type") == "LockStatusEvent":
+                    self._log_lock_changes(msg)
+
                 elif msg.get("type") == "SweepCompleteEvent":
+                    self._log_line("INFO", "SWEEP", "Sweep finished" + (
+                        f": {msg.get('name')}" if msg.get("name") else " (not recorded)"))
                     # None when the sweep could not be recorded — keep it None so
                     # the UI greys the download rather than offering a stale file.
                     self._current_sweep = msg.get("name")
@@ -1257,6 +1281,48 @@ class RestServer:
                 await self.manager.broadcast(msg)
             except queue.Empty:
                 await asyncio.sleep(0.01)
+
+    def _log_line(self, level: str, source: str, message: str, timestamp: float | None = None):
+        """A line of the server's own, to the journal and the LOGS tab, at the
+        time the thing happened (a lock change is told once it has held)."""
+        text = f"[{source}] {'' if level == 'INFO' else level + ': '}{message}"
+        out = getattr(sys.stdout, "_original", sys.stdout)
+        try:
+            out.write(text + "\n")
+            out.flush()
+        except Exception:
+            pass
+        self.event_queue.put_nowait(LogEvent(level=level, message=message,
+                                             timestamp=timestamp or time.time(), source=source))
+
+    def _log_lock_changes(self, msg: dict):
+        """A LOCK line when a mode loses its lock, or finds it again without a
+        lock attempt, once the new state has held for LOCK_LOG_HOLD: a flicker
+        is not news. A lock attempt reports its own outcome (Locked: ..., or
+        the lock-failed line), so the state after one is taken in silently,
+        and so is a parked mode (0 Hz). A loss during a sweep or AUTO-CONFIG is
+        theirs. The temp mode's loss with the temperature held is logged by the
+        worker, with the temperature it holds."""
+        now = time.time()
+        for mode, key, parked in (("Mass", "lock_mass", "parked_mass"),
+                                  ("Temperature", "lock_temp", "parked_temp")):
+            if msg.get(parked):
+                self._lock_seen.pop(mode, None)
+                continue
+            locked = bool(msg.get(key))
+            seen = self._lock_seen.get(mode)
+            if seen is None or seen[0] != locked:
+                self._lock_seen[mode] = (locked, now)
+                continue
+            if now - seen[1] < LOCK_LOG_HOLD or self._lock_logged.get(mode) == locked:
+                continue
+            told = mode in self._lock_logged
+            self._lock_logged[mode] = locked
+            if locked:
+                if told:
+                    self._log_line("INFO", "LOCK", f"{mode} mode locked again", seen[1])
+            elif told and self._last_state in ("IDLE", "RUNNING") and (mode == "Mass" or not self._temp_hold):
+                self._log_line("WARNING", "LOCK", f"{mode} mode lost its lock", seen[1])
 
     def _crystal_temp(self, msg: dict):
         """The crystal's absolute temperature (degC) from this sample's two
@@ -1365,16 +1431,17 @@ class RestServer:
             await ws.send_json({"type": "CalibrationPointsEvent", **self._calibration_contents(),
                                 "added": None})
             await ws.send_json({"type": "CalibrationStatusEvent", "status": self._calibration.status()})
+            await ws.send_json({"type": "LogHistoryEvent", "lines": list(self._log_history)})
             try:
                 while True:
                     await ws.receive_text()   # keep connection alive; we only push, not receive
             except WebSocketDisconnect as e:
                 # Diagnostics for frequent drops: 1000=clean, 1001=going away,
                 # 1006=abnormal (no close frame), 1011=server error.
-                print(f"[WS] {client} disconnected code={e.code} up={time.time()-opened:.1f}s")
+                print(f"[WS] DEBUG: {client} disconnected code={e.code} up={time.time()-opened:.1f}s")
                 self.manager.disconnect(ws)
             except Exception as e:
-                print(f"[WS] {client} error {type(e).__name__}: {e} up={time.time()-opened:.1f}s")
+                print(f"[WS] DEBUG: {client} closed on {type(e).__name__}: {e} up={time.time()-opened:.1f}s")
                 self.manager.disconnect(ws)
 
         # ---- Measurement control ----
@@ -2165,12 +2232,12 @@ class RestServer:
                 except OSError as e:
                     # Keep going: the point of this button is free space, and the
                     # parts that did go are progress. The reply says what stuck.
-                    print(f"[API] Could not delete {part}: {e}")
+                    print(f"[Run] Could not delete {part}: {e}")
                     failed.append(part)
                     continue
                 freed += size
                 deleted.append(part)
-            print(f"[API] Deleted run {base} ({len(deleted)} file(s), "
+            print(f"[Run] Deleted run {base} ({len(deleted)} file(s), "
                   f"{freed / 1024 ** 2:.0f} MB) to free space")
             try:
                 free = shutil.disk_usage(RUNS_DIR).free
@@ -2212,7 +2279,7 @@ class RestServer:
                         # Reclaimed between listing the parts and reading them:
                         # serve the rest rather than breaking the download over a
                         # file that no longer exists.
-                        print(f"[API] {part} vanished mid-download (reclaimed?)")
+                        print(f"[Run] WARNING: {part} vanished mid-download (reclaimed?)")
                         continue
                     with fh:
                         # Keep the header from whichever part is served first —
@@ -2365,7 +2432,7 @@ class RestServer:
             os.remove(path)
             if safe == self._current_sweep:
                 self._current_sweep = None
-            print(f"[API] Deleted sweep {safe} ({size / 1024:.0f} kB)")
+            print(f"[Sweep] Deleted sweep {safe} ({size / 1024:.0f} kB)")
             return {"status": "ok", "deleted": safe, "freed_bytes": size}
 
         @app.get("/state")
@@ -2628,7 +2695,7 @@ class RestServer:
             """
             if self._last_state == "RUNNING" and not force:
                 raise HTTPException(409, "A measurement is running — stop it first, or pass force=true")
-            print("[API] Reboot requested — going down now")
+            print("[System] Reboot requested — going down now")
             threading.Thread(target=self._do_reboot, daemon=True, name="reboot").start()
             return {"status": "rebooting"}
 

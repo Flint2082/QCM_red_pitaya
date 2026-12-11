@@ -927,8 +927,9 @@ published on GitHub. It builds the bundles with `tools/make_update_bundles.py`
 puts them and `latest.json` on GitHub Pages. GitHub Pages is used because a web
 page may read it from another site (CORS); GitHub's own release downloads do not
 allow that. The repository needs Settings → Pages → Source: **GitHub Actions**,
-once. To publish an existing release again, run the workflow by hand
-(Actions → Update bundles → Run workflow).
+once. Only `master` may deploy to Pages, so the run a release starts hands the
+work to a run of the same workflow on `master`. To publish an existing release
+again, run the workflow by hand (Actions → Update bundles → Run workflow).
 
 ### Bitstream
 

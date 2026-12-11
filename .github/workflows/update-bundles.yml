@@ -9,6 +9,11 @@
 #
 # The same bundles are attached to the release, for INSTALL FROM FILE on a PC
 # without internet. Needs Settings -> Pages -> Source: GitHub Actions.
+#
+# Only master may deploy to Pages (the github-pages environment's rule), and a
+# run started by a release runs on its tag. So that run only starts this
+# workflow again on master, for its tag (a workflow_dispatch, the one event the
+# job's own token may start), and that run does the work.
 name: Update bundles
 
 on:
@@ -20,18 +25,32 @@ on:
         description: Release tag to publish (blank = the latest release)
         required: false
 
-permissions:
-  contents: write   # attach the bundles to the release
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
-  build:
+  hand-over:
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write   # start the workflow_dispatch run
+    steps:
+      - name: Publish ${{ github.event.release.tag_name }} from master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh workflow run update-bundles.yml --repo "${{ github.repository }}"
+          --ref "${{ github.event.repository.default_branch }}"
+          -f tag="${{ github.event.release.tag_name }}"
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # attach the bundles to the release
+      pages: read       # configure-pages looks the site up
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,7 +59,7 @@ jobs:
       - name: Build the bundles and latest.json
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          TAG: ${{ inputs.tag }}
         run: |
           if [ -z "$TAG" ]; then
             TAG=$(gh release view --json tagName --jq .tagName)
@@ -63,6 +82,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

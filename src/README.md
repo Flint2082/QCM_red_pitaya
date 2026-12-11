@@ -831,14 +831,21 @@ so a run says which software and bitstream took it.
 ### Software
 
 The software version is the git commit the server started from, as
-`git describe` names it:
+`git describe` names it from the release tags (`vX.Y.Z`; the board tags
+`hw-…` and `holder-…` do not count):
 
 | the Pitaya is running | shown as |
 |---|---|
 | a commit, before any release is tagged | `c29cb07` |
 | a tagged release | `v1.0.0` |
 | 3 commits past that tag | `v1.0.0-3-g1a2b3c4` |
+| commits past that tag that leave the firmware as it was | `v1.0.0` |
 | any of these with uncommitted changes | `…-dirty` |
+
+The fourth row is for the Pitaya's own clone: it has commits of its own
+(crystal profiles), so installing a release merges it, and that merge runs the
+release rather than something past it. The commit itself is always shown
+beside the name.
 
 Day to day nothing changes: commit on the PC, push, and pull on the Pitaya. The
 UI then shows the same hash `git log` shows on the PC. When a commit has proved
@@ -847,10 +854,13 @@ itself on the Pitaya, tag it as a release on the PC and push the tag:
 ```bash
 git tag -a v1.1.0 -m "short description of the release"
 git push --follow-tags
+gh release create v1.1.0 --notes-from-tag   # or publish it on GitHub's Releases page
 ```
 
-The next `git pull` on the Pitaya brings the tag along, and the running commit
-is named by it straight away, without a restart. The numbers follow the commit
+Publishing the release on GitHub makes it installable from the web UI (see
+[From the web UI](#from-the-web-ui) below). The next `git pull` on the Pitaya
+also brings the tag along, and the running commit is named by it straight
+away, without a restart. The numbers follow the commit
 messages: a `fix:` bumps the last digit, a `feat:` the middle one, and the first
 goes up for a change that breaks existing scripts or files (the REST API the
 Python client uses, the run CSV columns, the crystal profile format).
@@ -871,6 +881,54 @@ cd /root/QCM_red_pitaya && git pull && systemctl restart qcm
 
 The UI shows **RESTART NEEDED** when the checkout on disk has moved on from what
 is running.
+
+#### From the web UI
+
+The Pitaya has no internet, but the PC showing its web UI usually does, so the
+page carries the update. When a newer release is out, the header shows
+**UPDATE vX.Y.Z**; Settings → System → UPDATE shows its notes and installs it:
+
+1. The page reads the update channel,
+   `https://flint2082.github.io/QCM_red_pitaya/updates/latest.json`, and asks
+   the Pitaya which of the bundles listed there fits it. A bundle is the
+   release's commits from an earlier release on; the Pitaya takes the newest
+   one it already has.
+2. **INSTALL** downloads that bundle through the PC and posts it to the Pitaya.
+   git checks every object in it, and the server checks its SHA-256 and that its
+   tag is the commit the channel names.
+3. The release is merged into the Pitaya's checkout, as a `git pull` would, and
+   the service restarts onto it. If the new code has not come up within
+   2½ minutes, the Pitaya goes back to the previous commit by itself and
+   restarts again. **ROLL BACK** goes back by hand, as long as nothing else was
+   deployed since.
+
+The page reloads once the new software runs. The restart takes about a minute
+without measurements; the PLLs lock again and the TEC, as after any restart, is
+off. The channel is checked when the page connects, every 6 hours, and on
+**CHECK NOW**.
+
+Nothing is installed while a run is logged or a lock attempt, sweep,
+calibration sequence or TEC autotune is running. It is refused, with the
+reason, over uncommitted changes to the software on the Pitaya, local edits the
+release would overwrite, untracked files in its way, a conflict with the
+Pitaya's own commits, or a release that adds a Python package the Pitaya does
+not have (it cannot fetch one; see [Without internet](#without-internet)). A
+release that changes `deploy/` installs, with a reminder to copy the systemd
+files into place by hand.
+
+**INSTALL FROM FILE** takes a `.bundle` for a PC without internet: those
+attached to each release on GitHub, or one made with
+`python tools/make_update_bundles.py vX.Y.Z` (add `--full` for a box that has
+none of the earlier releases; it holds the whole history, over 200 MB).
+
+Publishing: `.github/workflows/update-bundles.yml` runs when a release is
+published on GitHub. It builds the bundles with `tools/make_update_bundles.py`
+(from each of the three releases before it), attaches them to the release and
+puts them and `latest.json` on GitHub Pages. GitHub Pages is used because a web
+page may read it from another site (CORS); GitHub's own release downloads do not
+allow that. The repository needs Settings → Pages → Source: **GitHub Actions**,
+once. To publish an existing release again, run the workflow by hand
+(Actions → Update bundles → Run workflow).
 
 ### Bitstream
 

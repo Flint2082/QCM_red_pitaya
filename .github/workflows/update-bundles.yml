@@ -1,0 +1,71 @@
+# Publishes what the web UI installs a release from.
+#
+# The Pitaya has no internet, so the browser showing its web UI carries the
+# update. A browser may only read files from a site that allows it (CORS):
+# GitHub's release downloads do not, GitHub Pages does. So each published
+# release is bundled here (tools/make_update_bundles.py) and put on Pages:
+#
+#   https://flint2082.github.io/QCM_red_pitaya/updates/latest.json
+#
+# The same bundles are attached to the release, for INSTALL FROM FILE on a PC
+# without internet. Needs Settings -> Pages -> Source: GitHub Actions.
+name: Update bundles
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (blank = the latest release)
+        required: false
+
+permissions:
+  contents: write   # attach the bundles to the release
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the bundles start from earlier releases
+
+      - name: Build the bundles and latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --json tagName --jq .tagName)
+          fi
+          gh release view "$TAG" --json name,body,publishedAt,url > release.json
+          python3 tools/make_update_bundles.py "$TAG" --out site/updates --release-json release.json
+          gh release upload "$TAG" site/updates/*.bundle --clobber
+          cat > site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en"><head><meta charset="utf-8"><title>QCM Red Pitaya updates</title></head>
+          <body><p>Update channel of <a href="https://github.com/Flint2082/QCM_red_pitaya">QCM_red_pitaya</a>.
+          The instrument's web UI reads <a href="updates/latest.json">updates/latest.json</a>.</p></body></html>
+          EOF
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

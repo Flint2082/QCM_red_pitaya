@@ -27,6 +27,10 @@ model_composer/qcm_rp/*
 # force-adds it and untracks the previous one.
 model_composer/qcm_rp/outputs/*.fpg
 
+# Update bundles made by tools/make_update_bundles.py (published by the release
+# workflow, not committed)
+dist/
+
 # Runtime state written by the server, not source
 data/settings.json
 data/calibration/

@@ -4,10 +4,12 @@ Reported by GET /version, shown in the web UI and recorded in every run's
 SETTINGS row, so a run says which code and which bitstream produced it.
 
 The software version is the git commit of this checkout, named by
-`git describe`: "v1.2.0" on a tagged commit, "v1.2.0-3-g1a2b3c4" three commits
+`git describe` from the release tags: "v1.2.0" on a tagged commit (or past it
+with the firmware unchanged, see describe), "v1.2.0-3-g1a2b3c4" three commits
 past that tag, a bare "1a2b3c4" before there are any tags, with "-dirty"
 appended when the firmware had uncommitted changes. Releases are tagged on the
-development PC and arrive on the Pitaya with the next `git pull`.
+development PC and arrive on the Pitaya with the next `git pull`, or through
+the web UI's update (domain/updater.py).
 
 The commit is taken once, at startup, because that is the code this process
 loaded: a later `git pull` changes the files but not what is running until the
@@ -39,7 +41,7 @@ FIRMWARE_PATHS = ("src", "bitstream", "model_composer/qcm_rp/outputs", "deploy")
 BUILD_TIME_REGISTER = "build_time"
 
 
-def _git(*args) -> str | None:
+def _git(*args, repo_dir: str = REPO_DIR) -> str | None:
     """Output of a git command run in this checkout, or None when git cannot
     answer: not installed, a copy without .git (the scp / USB-stick install),
     or a clone damaged by a power cut. A version is never worth failing over.
@@ -47,11 +49,30 @@ def _git(*args) -> str | None:
     --no-optional-locks keeps `git status` from taking index.lock, so a request
     arriving mid-`git pull` cannot make the pull fail on a lock it holds."""
     try:
-        r = subprocess.run(["git", "--no-optional-locks", "-C", REPO_DIR, *args],
+        r = subprocess.run(["git", "--no-optional-locks", "-C", repo_dir, *args],
                            capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None
     return r.stdout.strip() if r.returncode == 0 else None
+
+
+def describe(commit: str | None, repo_dir: str = REPO_DIR) -> str:
+    """A commit's name, as git describe gives it from the release tags (vX.Y.Z;
+    the board tags hw-… and holder-… are not software releases).
+
+    A commit past a release whose firmware (FIRMWARE_PATHS) is still exactly the
+    release's keeps the release's name: on the Pitaya, installing a release
+    merges it with the box's own commits (crystal profiles), and that merge runs
+    the release, not something three commits past it. The commit itself is
+    reported beside the name wherever it matters (GET /version, the run log)."""
+    if not commit:
+        return "unknown"
+    git = lambda *a: _git(*a, repo_dir=repo_dir)
+    name = git("describe", "--tags", "--match", "v[0-9]*", "--always", "--abbrev=7", commit) or commit[:7]
+    tag = git("describe", "--tags", "--match", "v[0-9]*", "--abbrev=0", commit)
+    if tag and name != tag and git("diff", "--quiet", tag, commit, "--", *FIRMWARE_PATHS) == "":
+        return tag
+    return name
 
 
 def _local_changes() -> str | None:
@@ -71,7 +92,7 @@ class SoftwareVersion:
     def name(self) -> str:
         if not self.commit:
             return "unknown"
-        name = _git("describe", "--tags", "--always", "--abbrev=7", self.commit) or self.commit[:7]
+        name = describe(self.commit)
         return name + "-dirty" if self.dirty else name
 
     def restart_needed(self) -> bool | None:

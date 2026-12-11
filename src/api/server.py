@@ -7,6 +7,7 @@
 
 import asyncio
 import collections
+import hashlib
 import json
 import logging
 import math
@@ -26,7 +27,7 @@ from datetime import datetime, timezone
 
 import app
 import uvicorn
-from fastapi import Body, FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -42,6 +43,7 @@ from domain.qcm_interface import OUTPUT_GAIN_MAX, WINDOW_SIZE, is_parked
 from domain.run_logger import MIN_FREE_BYTES, RUNS_DIR, part_number, run_base
 from domain.sweep_logger import SWEEPS_DIR
 from domain.temperature_sensors import SENSORS
+from domain.updater import MAX_BUNDLE_BYTES, UpdateError, Updater
 from plc.opc_worker import _READ_KEYS as OPC_READ_KEYS, _CTRL_KEYS as OPC_CTRL_KEYS
 from messaging.api_command import *
 from messaging.api_event import CalibrationPointsEvent, CalibrationStatusEvent, LogEvent
@@ -420,6 +422,8 @@ class RestServer:
         # Automatic calibration: TEC setpoints worked through one by one,
         # ticked right after the recorder; see domain/calibration_sequence.py.
         self._sequence = CalibrationSequence()
+        # Installing a release the browser brings along; see domain/updater.py.
+        self._updater = Updater(port=API_PORT)
         # Run log the worker is currently writing (None = not recording). Tracked
         # so the UI downloads the run it just took rather than whichever file in
         # data/runs/ happens to have the newest mtime.
@@ -1123,6 +1127,21 @@ class RestServer:
             return "the TEC loop is on"
         if self._sequence.state == "running":
             return "a calibration sequence is running"
+        return None
+
+    def _update_blocker(self) -> str | None:
+        """Why an update may not be received or installed now, or None. An
+        install restarts the service, and taking in a bundle keeps the CPU busy
+        for tens of seconds, which warms the board and shifts its clock (reads
+        as thickness): neither belongs in the middle of anything."""
+        if self._last_state == "RUNNING":
+            return "a run is being logged; stop it first"
+        if self._last_state != "IDLE":
+            return f"the instrument is busy ({self._last_state.lower().replace('_', ' ')})"
+        if self._sequence.state == "running":
+            return "a calibration sequence is running"
+        if self._tec is not None and self._tec.mode == "autotune":
+            return "the TEC autotune is running"
         return None
 
     def _run(self):
@@ -2703,6 +2722,127 @@ class RestServer:
             if self._version is None:
                 raise HTTPException(503, "Version information is not available")
             return self._version.as_dict()
+
+        # ---- Software update (domain/updater.py) ----
+        # The Pitaya has no internet: the page reads the update channel itself
+        # and posts the bundle here. Each step says in words why it cannot go
+        # ahead (409: not now, 400: not this file).
+
+        @app.get("/update/status")
+        def update_status():
+            """Whether this box can update itself, where the update channel is,
+            what was installed last and whether it can be gone back from; busy
+            says why an update would be refused right now."""
+            out = self._updater.status()
+            out["busy"] = self._update_blocker()
+            tec_on = self._tec is not None and self._tec.mode == "pid"
+            out["tec_setpoint"] = self._tec.settings.setpoint if tec_on else None
+            return out
+
+        @app.post("/update/check")
+        def update_check(manifest: dict = Body(...)):
+            """What the update channel's latest.json means for this box: whether
+            it is up to date, and if not which bundle to fetch."""
+            return self._updater.check(manifest)
+
+        @app.post("/update/upload")
+        async def update_upload(request: Request, sha256: str = "", tag: str = "", commit: str = ""):
+            """Receive a bundle (the request body, application/octet-stream) and
+            check it; installs nothing. sha256, tag and commit are what the
+            update channel promised, sent by the one-click path; a file the
+            operator picked comes without them. Answers what install would do."""
+            blocker = self._update_blocker()
+            if blocker:
+                raise HTTPException(409, f"Not now: {blocker}")
+            if not self._updater.lock.acquire(blocking=False):
+                raise HTTPException(409, "Another update is in progress")
+            path = None
+            try:
+                try:
+                    size = int(request.headers.get("content-length") or 0)
+                    path = self._updater.incoming_path(size)
+                except (UpdateError, ValueError) as e:
+                    raise HTTPException(400, str(e))
+                h, n = hashlib.sha256(), 0
+                with open(path, "wb") as f:
+                    async for chunk in request.stream():
+                        n += len(chunk)
+                        if n > MAX_BUNDLE_BYTES:
+                            raise HTTPException(400, "The file is too large for an update bundle")
+                        h.update(chunk)
+                        f.write(chunk)
+                if n == 0:
+                    raise HTTPException(400, "No file arrived")
+                try:
+                    # git verifies and fetches the bundle: tens of seconds on
+                    # this CPU, off the event loop so the live data keeps going.
+                    result = await asyncio.to_thread(self._updater.stage, path, h.hexdigest(),
+                                                     sha256, tag, commit)
+                except UpdateError as e:
+                    self._log_line("WARNING", "SYSTEM", f"Update file refused: {e}")
+                    raise HTTPException(400, str(e))
+                except Exception as e:
+                    self._log_line("ERROR", "SYSTEM", f"Update file: {type(e).__name__}: {e}")
+                    raise HTTPException(500, f"Unexpected error on the Pitaya: {type(e).__name__}: {e}")
+            finally:
+                if path and os.path.exists(path):   # an upload cut short; stage removes its own
+                    try:
+                        os.remove(path)
+                    except OSError:
+                        pass
+                self._updater.lock.release()
+            size_text = f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} kB"
+            self._log_line("INFO", "SYSTEM", f"Update: received {result['tag']} ({result['commit'][:7]}, {size_text})")
+            return result
+
+        @app.post("/update/install")
+        def update_install(body: dict = Body(...)):
+            """Install the release last received, body {"commit": sha}, and
+            restart onto it. status "restarting": the service goes down in a
+            second and comes back on the new code, or on the old one if the new
+            does not start; "manual": installed, restart the service by hand."""
+            commit = str(body.get("commit") or "")
+            blocker = self._update_blocker()
+            if blocker:
+                raise HTTPException(409, f"Not now: {blocker}")
+            if not self._updater.lock.acquire(blocking=False):
+                raise HTTPException(409, "Another update is in progress")
+            try:
+                state = self._updater.install(commit)
+            except UpdateError as e:
+                self._log_line("WARNING", "SYSTEM", f"Update not installed: {e}")
+                raise HTTPException(400, str(e))
+            except Exception as e:
+                self._log_line("ERROR", "SYSTEM", f"Update not installed: {type(e).__name__}: {e}")
+                raise HTTPException(500, f"Unexpected error on the Pitaya: {type(e).__name__}: {e}")
+            finally:
+                self._updater.lock.release()
+            how = self._updater.restart(state["head"], rollback_to=state["from_commit"])
+            self._log_line("INFO", "SYSTEM", f"Update: installed {state['tag']} over {state['from_version']}"
+                           + ("; restarting" if how == "restarting" else "; restart the service to run it"))
+            return {"status": how, **state}
+
+        @app.post("/update/rollback")
+        def update_rollback():
+            """Go back to what the last install replaced, and restart onto it."""
+            blocker = self._update_blocker()
+            if blocker:
+                raise HTTPException(409, f"Not now: {blocker}")
+            if not self._updater.lock.acquire(blocking=False):
+                raise HTTPException(409, "Another update is in progress")
+            try:
+                state = self._updater.rollback()
+            except UpdateError as e:
+                raise HTTPException(400, str(e))
+            except Exception as e:
+                self._log_line("ERROR", "SYSTEM", f"Rollback: {type(e).__name__}: {e}")
+                raise HTTPException(500, f"Unexpected error on the Pitaya: {type(e).__name__}: {e}")
+            finally:
+                self._updater.lock.release()
+            how = self._updater.restart(state["head"])
+            self._log_line("INFO", "SYSTEM", f"Update: went back from {state['from_version']} to {state['to_version']}"
+                           + ("; restarting" if how == "restarting" else "; restart the service to run it"))
+            return {"status": how, **state}
 
         # ---- Health ----
 

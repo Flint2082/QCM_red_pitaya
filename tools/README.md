@@ -545,6 +545,11 @@ other side of each seam.
 | `reboot(force=False)` | `POST /system/reboot` | reboots the Pitaya; 409 during a run unless `force=True` |
 | `health()` | `GET /health` | liveness check |
 | `version()` | `GET /version` | the software and bitstream the box is running |
+| — | `GET /update/status` | whether the box can update itself, the update channel's URL, the last install, and what would block one now |
+| — | `POST /update/check` | body: the channel's `latest.json`; says whether the box is up to date and which bundle fits it |
+| — | `POST /update/upload` | body: a `.bundle` (`application/octet-stream`); checks it with git and keeps it ready. `?sha256=&tag=&commit=` to have it match the channel |
+| — | `POST /update/install` | `{"commit": …}`: merges the release received and restarts onto it |
+| — | `POST /update/rollback` | goes back to what the last install replaced, and restarts |
 
 A reboot reloads the FPGA bitstream and brings the PLLs up unlocked, so it is
 the way out of a wedged instrument — but it ends any run in progress, keeping
@@ -565,6 +570,12 @@ bitstream it loaded:
 
 Every run records the same thing in its `SETTINGS` row. How the versions are
 numbered is described in [src/README.md](../src/README.md#versions).
+
+The `/update/…` endpoints are what the web UI's UPDATE section uses to install
+a release the browser brought along; see
+[src/README.md](../src/README.md#from-the-web-ui). `upload`, `install` and
+`rollback` answer 409 while a run is logged or the instrument is busy, and 400
+with the reason when a bundle cannot be installed.
 
 ---
 

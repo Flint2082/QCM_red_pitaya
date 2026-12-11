@@ -390,6 +390,9 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
   <div class="status-pill running" id="target-pill" style="display:none;cursor:pointer"
        title="The target thickness has been reached — click for details"
        onclick="showTargetModal()">● TARGET REACHED</div>
+  <div class="status-pill sweeping" id="update-pill" style="display:none;cursor:pointer"
+       title="A new software release is out — click to see it and install it"
+       onclick="openUpdatePanel()">● UPDATE</div>
   <div class="header-spacer"></div>
   <div class="status-pill idle" id="status-pill"><span id="state-label">IDLE</span></div>
   <div class="logo-sep"></div>
@@ -891,13 +894,30 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 
           <div class="settings-section-title">VERSION</div>
           <div class="settings-group">
-            <div class="settings-row"><div><div class="settings-row-label">Software</div><div class="settings-row-desc">The commit the server started from, as <b>git describe</b> names it: a tagged release reads <b>v1.2.0</b>, and <b>v1.2.0-3-g1a2b3c4</b> is three commits past that tag, at commit 1a2b3c4. <b>-dirty</b> means src/, bitstream/, the .fpg or deploy/ had uncommitted changes when the server started</div></div><div></div><span class="version-value" id="ver-software">—</span></div>
+            <div class="settings-row"><div><div class="settings-row-label">Software</div><div class="settings-row-desc">The commit the server started from, as <b>git describe</b> names it: a tagged release reads <b>v1.2.0</b>, and <b>v1.2.0-3-g1a2b3c4</b> is three commits past that tag, at commit 1a2b3c4. Commits that leave the firmware as the release had it (the Pitaya's own crystal-profile commits, the merge an update makes) keep the release's name. <b>-dirty</b> means src/, bitstream/, the .fpg or deploy/ had uncommitted changes when the server started</div></div><div></div><span class="version-value" id="ver-software">—</span></div>
             <div class="settings-row"><div><div class="settings-row-label">Commit Date</div><div class="settings-row-desc">When the running commit was made</div></div><div></div><span class="version-value" id="ver-commit-date">—</span></div>
             <div class="settings-row"><div><div class="settings-row-label">Restart Needed</div><div class="settings-row-desc">The code and the bitstream are loaded when the service starts, so a <b>git pull</b> changes nothing until <b>systemctl restart qcm</b> or a reboot. YES means the checkout on disk has moved on from what is running</div></div><div></div><span class="version-value" id="ver-restart">—</span></div>
             <div class="settings-row"><div><div class="settings-row-label">Bitstream</div><div class="settings-row-desc">The .fpg the register map was read from, and when it was built (the build machine's local time)</div></div><div></div><span class="version-value" id="ver-fpg">—</span></div>
             <div class="settings-row"><div><div class="settings-row-label">Bitstream SHA-256</div><div class="settings-row-desc">Fingerprint of bitstream/top.bit.bin as loaded at startup (hover for all of it)</div></div><div></div><span class="version-value" id="ver-sha">—</span></div>
             <div class="settings-row"><div><div class="settings-row-label">FPGA Build Time</div><div class="settings-row-desc">Read back from the FPGA's own build_time register, which only newer bitstreams have</div></div><div></div><span class="version-value" id="ver-fabric">—</span></div>
           </div>
+
+          <div class="settings-section-title" id="update-section">UPDATE</div>
+          <div class="settings-group" style="margin-bottom:12px">
+            <div class="settings-row"><div><div class="settings-row-label">Latest Release</div><div class="settings-row-desc">Looked up by this browser on GitHub, since the Pitaya has no internet of its own: when the page connects, every 6 hours, and on CHECK NOW. INSTALL downloads it through this PC and hands it to the Pitaya. On a PC without internet, bring the .bundle file attached to the release on GitHub and use INSTALL FROM FILE</div></div><div></div><span class="version-value" id="upd-latest">—</span></div>
+            <div class="settings-row"><div><div class="settings-row-label">Status</div><div class="settings-row-desc" id="upd-desc">—</div></div><div></div><span class="version-value" id="upd-state">—</span></div>
+            <div class="settings-row" id="upd-last-row" style="display:none"><div><div class="settings-row-label">Last Update</div><div class="settings-row-desc" id="upd-last-desc"></div></div><div></div><span class="version-value" id="upd-last">—</span></div>
+          </div>
+          <div id="upd-notes" style="display:none;font-family:'DM Mono',monospace;font-size:10.5px;color:var(--text-mid);line-height:1.6;white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin-bottom:12px"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-green" id="btn-upd-install" style="display:none" onclick="installUpdate()">INSTALL</button>
+            <button class="btn btn-blue" id="btn-upd-check" onclick="checkForUpdate(true)" title="Look for a new release on GitHub now">CHECK NOW</button>
+            <button class="btn btn-blue" id="btn-upd-file" onclick="document.getElementById('upd-file').click()"
+                    title="Install a release from a .bundle file: one attached to a release on GitHub, or made with tools/make_update_bundles.py">INSTALL FROM FILE…</button>
+            <input type="file" id="upd-file" accept=".bundle" style="display:none" onchange="installUpdateFile(this)">
+            <button class="btn btn-orange" id="btn-upd-rollback" style="display:none" onclick="rollbackUpdate()">ROLL BACK</button>
+          </div>
+          <div class="settings-row-desc" id="upd-progress" style="margin:8px 0 28px;min-height:14px"></div>
         </div>
 
         <div class="settings-panel" id="spanel-opc">
@@ -1391,7 +1411,7 @@ function switchSettings(name, el) {
   el.classList.add('active');
   document.querySelectorAll('.settings-panel').forEach(p => p.classList.toggle('active', p.id === 'spanel-' + name));
   if (name === 'crystals') initCoeffChartsIfNeeded();
-  if (name === 'system') refreshVersion();
+  if (name === 'system') { refreshVersion(); checkForUpdate(false); }
   if (name === 'material' || name === 'meas') refreshMaterials(true);
   if (name === 'crystals' && matlogOpen()) refreshMaterialLog();
 }
@@ -3602,6 +3622,7 @@ function connect() {
     if (_wsOpenedAt) pageLog('INFO', 'NETWORK', 'This page is connected to the instrument again');
     setWsStatus('connected'); _prevWsConnected = true; _wsOpenedAt = Date.now();
     refreshVersion();  // a restart or reboot can come back running different code
+    checkForUpdate(false);
     syncPitayaClock(); // a reboot brings the Pitaya's clock back at its last saved time
     // Reconnected: cancel the pending alert; if we already alerted, say it's back.
     if (_wsNotifyTimer) { clearTimeout(_wsNotifyTimer); _wsNotifyTimer = null; }
@@ -4097,6 +4118,9 @@ async function doReboot() {
     showToast('Reboot command failed', true);
     return;
   }
+  document.getElementById('reboot-title').textContent = 'REBOOTING';  // an update may have reworded it
+  document.getElementById('reboot-text').textContent =
+    'The Red Pitaya is restarting. This page reloads by itself as soon as the server answers again.';
   document.getElementById('modal-rebooting').style.display = 'flex';
   waitForReboot();
 }
@@ -4121,6 +4145,389 @@ async function waitForReboot() {
       }
     } catch(e) { /* still down — expected */ }
     await new Promise(r => setTimeout(r, 2000));
+  }
+}
+
+// ---- Software update ----
+// The Pitaya has no internet, but the PC showing this page usually does, so the
+// page carries the update (see src/domain/updater.py). It reads the update
+// channel (latest.json on GitHub Pages, which, unlike GitHub's release
+// downloads, lets a page read it), asks the Pitaya which bundle fits it, and on
+// INSTALL downloads that bundle and posts it to the Pitaya, which checks it,
+// merges it and restarts onto it. INSTALL FROM FILE posts a .bundle the operator
+// brought, for a PC without internet.
+const UPDATE_CHECK_MS = 6 * 3600 * 1000;
+const UPDATE_RECHECK_MS = 10 * 60 * 1000;  // on reconnects, GitHub at most this often
+const _upd = { status: null, manifest: null, check: null, error: '', fetchedAt: 0, busy: false };
+
+function fmtMB(bytes) {
+  if (bytes < 1e6) return Math.max(1, Math.round(bytes / 1e3)) + ' kB';
+  return (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0) + ' MB';
+}
+
+async function updJson(url, opts) {
+  const r = await fetch(url, opts);
+  let body = null;
+  try { body = await r.json(); } catch (e) { /* not JSON */ }
+  if (!r.ok) throw new Error((body && body.detail) || `${r.status} ${r.statusText}`);
+  return body;
+}
+
+// An XMLHttpRequest as a promise, for its progress events (fetch has none for
+// uploads). With a body it posts it to the Pitaya and resolves to the JSON
+// answer; without, it downloads url as a Blob. A download sets no upload
+// listener and no header, so it stays a simple cross-origin request.
+function updXhr(url, body, onProgress, onSent) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open(body ? 'POST' : 'GET', url);
+    x.responseType = body ? 'json' : 'blob';
+    const prog = e => onProgress(e.loaded, e.lengthComputable ? e.total : 0);
+    if (body) {
+      x.setRequestHeader('Content-Type', 'application/octet-stream');
+      x.upload.onprogress = prog;
+      if (onSent) x.upload.onload = onSent;
+    } else {
+      x.onprogress = prog;
+    }
+    x.onload = () => {
+      if (x.status >= 200 && x.status < 300) { resolve(x.response); return; }
+      const detail = body && x.response && x.response.detail;
+      reject(new Error(detail || `${x.status} ${x.statusText}`));
+    };
+    x.onerror = () => reject(new Error(body ? 'the Pitaya did not answer' : 'the download failed'));
+    x.send(body || null);
+  });
+}
+
+function updProgress(text, isError = false) {
+  const el = document.getElementById('upd-progress');
+  el.textContent = text;
+  el.style.color = isError ? 'var(--red)' : '';
+}
+
+function updSetBusy(busy) {
+  _upd.busy = busy;
+  ['btn-upd-install', 'btn-upd-check', 'btn-upd-file', 'btn-upd-rollback'].forEach(id => {
+    document.getElementById(id).disabled = busy;
+  });
+  if (!busy) { renderUpdate(); checkForUpdate(false); }  // what the Pitaya says now
+}
+
+// The Pitaya's side (can it update, is it busy, what came last) every time;
+// GitHub's only on CHECK NOW, every 6 h, or after UPDATE_RECHECK_MS.
+async function checkForUpdate(manual) {
+  if (_upd.busy) return;
+  try {
+    _upd.status = await updJson(`${API_URL}/update/status`, { cache: 'no-store' });
+  } catch (e) {
+    _upd.status = null;   // a server running code from before updates
+    renderUpdate();
+    return;
+  }
+  const st = _upd.status;
+  if (st.supported && (manual || !_upd.manifest || Date.now() - _upd.fetchedAt > UPDATE_RECHECK_MS)) {
+    if (manual) updProgress('Looking for a new release…');
+    try {
+      const r = await fetch(st.manifest_url, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+      _upd.manifest = await r.json();
+      _upd.fetchedAt = Date.now();
+      _upd.error = '';
+    } catch (e) {
+      _upd.manifest = null;
+      _upd.error = 'This PC could not reach the update channel on GitHub (' + e.message + ')';
+    }
+    if (manual) updProgress('');
+  }
+  // Swapped in whole once the answer is there, so an INSTALL clicked meanwhile
+  // still has the previous one to go by.
+  let check = null;
+  if (st.supported && _upd.manifest) {
+    try {
+      check = await updJson(`${API_URL}/update/check`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(_upd.manifest) });
+    } catch (e) {
+      _upd.error = 'The Pitaya could not read the update channel (' + e.message + ')';
+    }
+  }
+  if (_upd.busy) return;   // an install started meanwhile; it re-renders when done
+  _upd.check = check;
+  renderUpdate();
+}
+setInterval(() => { if (ws && ws.readyState === WebSocket.OPEN) checkForUpdate(true); }, UPDATE_CHECK_MS);
+
+function renderUpdate() {
+  const st = _upd.status, chk = _upd.check, m = _upd.manifest;
+  const set = (id, text, warn = false) => {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.classList.toggle('version-warn', warn);
+  };
+  let latest = '—', state = '—', desc = '', warn = false, install = false, available = false;
+  if (!st) {
+    state = 'NOT AVAILABLE';
+    desc = 'The server does not answer /update: it runs code from before updates. Restart the qcm service, or update over SSH';
+  } else if (!st.supported) {
+    state = 'NOT AVAILABLE';
+    desc = st.reason;
+  } else if (chk && chk.tag) {
+    latest = chk.tag + (m && m.published_at ? ` · ${m.published_at.slice(0, 10)}` : '');
+    if (chk.state === 'up_to_date') {
+      state = 'UP TO DATE';
+      desc = `This Pitaya runs ${chk.head_version}, which includes ${chk.tag}`;
+    } else if (chk.state === 'available') {
+      available = true;
+      state = `${chk.tag} AVAILABLE`;
+      const missing = chk.missing_packages || [];
+      if (missing.length) {
+        warn = true;
+        desc = `${chk.tag} needs Python packages this Pitaya does not have (${missing.join(', ')}). ` +
+               'Install them over SSH first (src/README.md, Without internet)';
+      } else if (st.busy) {
+        desc = `It can be installed once the instrument is free: ${st.busy}`;
+      } else {
+        install = true;
+        desc = `This Pitaya runs ${chk.head_version}. INSTALL downloads ${fmtMB(chk.bundle.size)} through this PC, ` +
+               'installs it and restarts the service: about a minute without measurements, then the PLLs lock again';
+      }
+    } else if (chk.state === 'no_base') {
+      available = true;
+      warn = true;
+      state = `${chk.tag} OUT`;
+      desc = `This Pitaya (${chk.head_version}) has none of the releases the published bundles start from. ` +
+             'Make a full bundle on a PC with tools/make_update_bundles.py --full and use INSTALL FROM FILE, or update over SSH';
+    } else {
+      state = 'UNKNOWN';
+      desc = chk.reason || '';
+    }
+  } else if (_upd.error) {
+    state = 'UNKNOWN';
+    desc = _upd.error + '. INSTALL FROM FILE still works';
+  } else {
+    desc = 'Not checked yet';
+  }
+  set('upd-latest', latest);
+  set('upd-state', state, warn);
+  document.getElementById('upd-desc').textContent = desc;
+
+  const notes = document.getElementById('upd-notes');
+  notes.textContent = available && m && m.notes ? `${m.name || m.tag}\n\n${m.notes.slice(0, 6000)}` : '';
+  notes.style.display = notes.textContent ? 'block' : 'none';
+
+  const btn = document.getElementById('btn-upd-install');
+  btn.style.display = available && chk.state === 'available' ? '' : 'none';
+  btn.textContent = chk && chk.tag ? `INSTALL ${chk.tag}` : 'INSTALL';
+  btn.disabled = _upd.busy || !install;
+  document.getElementById('btn-upd-file').disabled = _upd.busy || !st || !st.supported;
+
+  const rb = st && st.rollback;
+  const rbBtn = document.getElementById('btn-upd-rollback');
+  rbBtn.style.display = rb ? '' : 'none';
+  if (rb) {
+    rbBtn.textContent = `ROLL BACK TO ${rb.to_version}`;
+    rbBtn.title = `Go back from ${rb.from_version} to ${rb.to_version}, which it replaced`;
+    rbBtn.disabled = _upd.busy || !!st.busy;
+  }
+
+  // The last install or rollback, and how its restart went.
+  const last = st && st.last;
+  document.getElementById('upd-last-row').style.display = last ? '' : 'none';
+  if (last) {
+    const when = last.time ? new Date(last.time * 1000).toLocaleString() : '';
+    let text, lastWarn = false;
+    const res = last.result;
+    if (last.action === 'rollback') {
+      text = `back to ${last.to_version}`;
+      lastWarn = res === 'rolled_back_not_running' || res === 'not_running';
+    } else if (res === 'rolled_back' || res === 'rolled_back_not_running') {
+      text = `${last.tag} did not start`;
+      lastWarn = true;
+    } else if (res === 'rollback_refused' || res === 'not_running') {
+      text = `${last.tag} is not running`;
+      lastWarn = true;
+    } else {
+      text = `${last.tag} installed`;
+    }
+    set('upd-last', text, lastWarn);
+    const explain = {
+      rolled_back: `It did not come up within a few minutes, so the Pitaya went back to ${last.from_version} by itself. ` +
+                   'The service log (LOGS tab, or journalctl -u qcm) says why',
+      rolled_back_not_running: `It did not come up, and neither did ${last.from_version} after going back to it. Check over SSH: journalctl -u qcm`,
+      rollback_refused: `It did not come up, and going back to ${last.from_version} was refused (${last.detail || 'local changes'}). Check over SSH`,
+      not_running: 'The service did not come back after the restart. Check over SSH: journalctl -u qcm',
+    };
+    document.getElementById('upd-last-desc').textContent = (explain[res] ||
+      (last.action === 'rollback' ? `Went back from ${last.from_version}` : `Over ${last.from_version}`)) +
+      (when ? ` · ${when}` : '');
+  }
+
+  const pill = document.getElementById('update-pill');
+  pill.style.display = available ? '' : 'none';
+  pill.textContent = chk && chk.tag ? `● UPDATE ${chk.tag}` : '● UPDATE';
+}
+
+function openUpdatePanel() {
+  const tab = document.querySelector(".tab[onclick*=\"'settings'\"]");
+  if (tab) switchTab('settings', tab);
+  const nav = document.querySelector(".settings-nav-item[onclick*=\"'system'\"]");
+  if (nav) switchSettings('system', nav);
+  const sec = document.getElementById('update-section');
+  if (sec) setTimeout(() => sec.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
+}
+
+function updRestartNote() {
+  const st = _upd.status || {};
+  let note = '';
+  if (st.tec_setpoint != null) {
+    note += `\n\nThe restart switches the TEC off (it is holding ${st.tec_setpoint} °C): switch it on again afterwards.`;
+  }
+  return note;
+}
+
+function updFail(e) {
+  const msg = e && e.message ? e.message : String(e);
+  updProgress('Not installed: ' + msg, true);
+  pageLog('WARNING', 'SYSTEM', 'Update not installed: ' + msg);
+  alert('The update was not installed.\n\n' + msg);
+}
+
+// Send a bundle to the Pitaya, which checks it with git and keeps it ready.
+function updUpload(blob, query) {
+  return updXhr(`${API_URL}/update/upload` + (query || ''), blob,
+    (done, total) => updProgress(`Sending to the Pitaya… ${total ? Math.round(100 * done / total) + ' %' : fmtMB(done)}`),
+    () => updProgress('Checking it on the Pitaya: git verifies every object, which can take a minute…'));
+}
+
+// Install what the Pitaya has ready, then wait for the service to come back.
+async function updInstall(staged) {
+  updProgress(`Installing ${staged.tag}…`);
+  const r = await updJson(`${API_URL}/update/install`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ commit: staged.commit }) });
+  pageLog('INFO', 'SYSTEM', `Update: ${r.tag} installed over ${r.from_version}`);
+  updAfterRestart(r, `INSTALLING ${r.tag}`,
+    `${r.tag} is installed and the service is restarting onto it. This page reloads by itself once it runs. ` +
+    `If it does not start, the Pitaya goes back to ${r.from_version} by itself within a few minutes.`);
+}
+
+function updAfterRestart(r, title, text) {
+  if (r.status === 'restarting') {
+    document.getElementById('reboot-title').textContent = title;
+    document.getElementById('reboot-text').textContent = text;
+    document.getElementById('modal-rebooting').style.display = 'flex';
+    waitForUpdateRestart(r.head);
+  } else {
+    updProgress('Done. The service cannot be restarted from here: run systemctl restart qcm on the Pitaya to start it');
+    refreshVersion();
+    checkForUpdate(false);
+  }
+}
+
+// Poll /version until the service runs the expected commit, then reload. A
+// service that came back on another one went back by itself; reload for that
+// too once there has been time for it.
+async function waitForUpdateRestart(expect) {
+  const started = Date.now();
+  const statusEl = document.getElementById('reboot-status');
+  await new Promise(r => setTimeout(r, 3000));
+  while (true) {
+    const secs = Math.round((Date.now() - started) / 1000);
+    if (statusEl) statusEl.textContent = `waiting… ${secs} s` + (secs > 240 ? ' (if it stays away, check over SSH: journalctl -u qcm)' : '');
+    try {
+      const r = await fetch(`${API_URL}/version`, { cache: 'no-store' });
+      if (r.ok) {
+        const v = await r.json();
+        const commit = (v.software || {}).commit;
+        if (commit === expect || Date.now() - started > 200000) {
+          if (statusEl) statusEl.textContent = 'back up — reloading';
+          setTimeout(() => window.location.reload(), 800);
+          return;
+        }
+      }
+    } catch (e) { /* down, as expected */ }
+    await new Promise(r => setTimeout(r, 2000));
+  }
+}
+
+// One click: download the bundle the Pitaya asked for, send it, install it.
+async function installUpdate() {
+  const chk = _upd.check, st = _upd.status;
+  if (!chk || !chk.bundle || _upd.busy) return;
+  const b = chk.bundle;
+  if (!confirm(`Install ${chk.tag} on the Pitaya?\n\n` +
+               `This PC downloads ${fmtMB(b.size)} from GitHub and sends it to the Pitaya, which checks it and installs it. ` +
+               'The service then restarts on the new software: about a minute without measurements, after which ' +
+               'the PLLs lock again and the thickness starts from zero.' + updRestartNote() +
+               `\n\nIf the new software does not start, the Pitaya goes back to ${chk.head_version} by itself.`)) return;
+  updSetBusy(true);
+  try {
+    const url = new URL(b.file, st.manifest_url).href;
+    const blob = await updXhr(url, null,
+      (done, total) => updProgress(`Downloading ${b.file}… ${total ? Math.round(100 * done / total) + ' %' : fmtMB(done)}`));
+    const q = `?sha256=${encodeURIComponent(b.sha256)}&tag=${encodeURIComponent(chk.tag)}&commit=${encodeURIComponent(chk.commit)}`;
+    const staged = await updUpload(blob, q);
+    if (staged.already_installed) { updProgress(`${staged.tag} is already installed`); return; }
+    if (staged.problems.length) throw new Error(staged.problems.join('\n\n'));
+    if (staged.warnings.length && !confirm(staged.warnings.join('\n\n') + `\n\nInstall ${staged.tag}?`)) {
+      updProgress(''); return;
+    }
+    await updInstall(staged);
+  } catch (e) {
+    updFail(e);
+  } finally {
+    updSetBusy(false);
+  }
+}
+
+// A .bundle the operator brought: the Pitaya says what is in it before it goes in.
+async function installUpdateFile(input) {
+  const file = input.files && input.files[0];
+  input.value = '';   // the same file can be picked again
+  if (!file || _upd.busy) return;
+  updSetBusy(true);
+  try {
+    const staged = await updUpload(file, '');
+    if (staged.already_installed) {
+      updProgress('');
+      alert(`${file.name} holds ${staged.tag}, which this Pitaya already has: it runs ${staged.head_version}.`);
+      return;
+    }
+    if (staged.problems.length) throw new Error(staged.problems.join('\n\n'));
+    const when = staged.date ? ` of ${staged.date.slice(0, 10)}` : '';
+    if (!confirm(`Install ${staged.tag} from ${file.name}?\n\n` +
+                 `${staged.tag} is commit ${staged.commit.slice(0, 7)}${when}: ${staged.subject}\n` +
+                 `This Pitaya runs ${staged.head_version}.\n\n` +
+                 'The service restarts on the new software: about a minute without measurements.' + updRestartNote() +
+                 (staged.warnings.length ? '\n\n' + staged.warnings.join('\n\n') : '') +
+                 `\n\nIf it does not start, the Pitaya goes back to ${staged.head_version} by itself.`)) {
+      updProgress('');
+      return;
+    }
+    await updInstall(staged);
+  } catch (e) {
+    updFail(e);
+  } finally {
+    updSetBusy(false);
+  }
+}
+
+async function rollbackUpdate() {
+  const rb = _upd.status && _upd.status.rollback;
+  if (!rb || _upd.busy) return;
+  if (!confirm(`Go back from ${rb.from_version} to ${rb.to_version}?\n\n` +
+               'The service restarts on the old software: about a minute without measurements.' + updRestartNote())) return;
+  updSetBusy(true);
+  try {
+    updProgress(`Going back to ${rb.to_version}…`);
+    const r = await updJson(`${API_URL}/update/rollback`, { method: 'POST' });
+    pageLog('INFO', 'SYSTEM', `Update: went back from ${rb.from_version} to ${rb.to_version}`);
+    updAfterRestart(r, `BACK TO ${rb.to_version}`,
+      `The checkout is back on ${rb.to_version} and the service is restarting onto it. This page reloads by itself once it runs.`);
+  } catch (e) {
+    updProgress('Not rolled back: ' + e.message, true);
+    alert('Did not go back.\n\n' + e.message);
+  } finally {
+    updSetBusy(false);
   }
 }
 
@@ -7228,10 +7635,10 @@ function clearLogs() {
 <!-- Reboot in progress -->
 <div id="modal-rebooting" class="modal-overlay" style="display:none">
   <div class="modal">
-    <div class="modal-title">REBOOTING</div>
+    <div class="modal-title" id="reboot-title">REBOOTING</div>
     <div class="modal-body">
-      The Red Pitaya is restarting. This page reloads by itself as soon as the
-      server answers again.
+      <span id="reboot-text">The Red Pitaya is restarting. This page reloads by itself as soon as the
+      server answers again.</span>
       <div style="font-family:'DM Mono',monospace;font-size:12px;margin-top:12px;color:var(--text-mid)"
            id="reboot-status">waiting… 0 s</div>
     </div>

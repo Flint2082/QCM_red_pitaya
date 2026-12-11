@@ -8,6 +8,22 @@ versions and change log in [Hardware/README.md](Hardware/README.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Update from the web UI.** The Pitaya has no internet, so the browser
+  carries the update: the page finds a new release on GitHub, shows **UPDATE**
+  in the header, and on **INSTALL** downloads it through the PC and hands it to
+  the Pitaya, which checks it, merges it and restarts onto it. A release that
+  does not start is rolled back automatically; **ROLL BACK** goes back by hand.
+  **INSTALL FROM FILE** takes a `.bundle` on a PC without internet.
+- `tools/make_update_bundles.py` and the release workflow that publishes the
+  bundles on GitHub Pages and attaches them to each release.
+
+### Changed
+
+- The software version is named from release tags only (`vX.Y.Z`), and a commit
+  that leaves the firmware as the release had it keeps the release's name.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

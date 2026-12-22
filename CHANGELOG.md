@@ -8,6 +8,8 @@ versions and change log in [Hardware/README.md](Hardware/README.md).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
 ### Added
 
 - **Update from the web UI.** The Pitaya has no internet, so the browser
@@ -18,16 +20,34 @@ versions and change log in [Hardware/README.md](Hardware/README.md).
   **INSTALL FROM FILE** takes a `.bundle` on a PC without internet.
 - `tools/make_update_bundles.py` and the release workflow that publishes the
   bundles on GitHub Pages and attaches them to each release.
+- Scroll-back on the MAIN plots: wheel through time, zoom, a time bar, and a
+  crosshair that shows the values at that time. **LIVE** returns to the present.
+- The AUTO-CONFIG and NULL REFERENCE buttons show the step and the percentage
+  done, and abort the run when clicked.
+- When a lock fails, the dialog says why (never pulled in, or too noisy) and
+  suggests what to do.
 
 ### Changed
 
 - The software version is named from release tags only (`vX.Y.Z`), and a commit
   that leaves the firmware as the release had it keeps the release's name.
+- The MAIN tab is redesigned: one to three stacked plots on one time axis, each
+  with its own choice of signal, and the controls in a panel on the right.
+- ZERO leaves a mark in the plots instead of clearing them.
+- Thickness shows in pm below 1 nm. The run CSV and the target field stay in nm.
+- The LOGS tab has levels, sources, filters and search, and shows the last 1500
+  lines on connecting. It now also reports locks lost and found again, and why a
+  lock failed.
+- Tab order: CALIBRATE and TEMP SENSORS after ANALYSIS, SETTINGS and LOGS on
+  the right.
 
 ### Fixed
 
 - The front-panel LEDs light in the documented order: the V2 board swaps LED 1
   with 2 and LED 3 with 4, which the software now corrects.
+- APPLY no longer fails with "Save failed: No such file or directory" when
+  several settings are saved at once, which could also have damaged the settings
+  file.
 
 ## [1.1.0] - 2026-12-10
 
@@ -107,6 +127,7 @@ The instrument as it was in use before the software reported its own version:
 dual-mode PLL on the FPGA, temperature-compensated thickness from the cubic
 crystal model, run logging, web UI, Python client and OPC-UA bridge to the PLC.
 
-[Unreleased]: https://github.com/Flint2082/QCM_red_pitaya/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Flint2082/QCM_red_pitaya/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Flint2082/QCM_red_pitaya/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Flint2082/QCM_red_pitaya/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Flint2082/QCM_red_pitaya/releases/tag/v1.0.0

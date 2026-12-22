@@ -763,7 +763,7 @@ With the TEC under its control, the Pitaya can take a whole calibration by
 itself ([`domain/calibration_sequence.py`](domain/calibration_sequence.py)).
 The steps are set up under **Settings → Calibration Sequence** and saved with
 SAVE SEQUENCE (not APPLY), in `data/calibration/sequence.json`; START and STOP
-are on the **CALIBRATE** tab's SEQUENCE row, which shows the step in progress.
+are on the **CALIBRATE** tab's SEQUENCE section, which shows the step in progress.
 
 Each step goes to a setpoint and is one of:
 

@@ -313,6 +313,9 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 .plot-readout .sub { color: var(--text-dim); margin-left: 10px; }
 .plot-body { flex: 1; min-height: 0; position: relative; padding: 4px 10px 2px 4px; }
 .plot-body canvas { cursor: crosshair; }
+/* MONITOR: six plots in two columns; CALIBRATE: the two cubics under the live plots */
+.mon-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); grid-gap: 6px 10px; gap: 6px 10px; }
+.cal-fits { flex: 2; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-gap: 10px; gap: 10px; padding-bottom: 6px; }
 .time-nav { display: flex; align-items: center; height: 26px; flex-shrink: 0; padding-left: 4px; }
 .time-nav > * + * { margin-left: 10px; }
 .time-nav-range { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-dim); white-space: nowrap; min-width: 170px; }
@@ -323,6 +326,9 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 .live-btn.is-live { border-color: var(--green); color: var(--green); pointer-events: none; }
 .live-btn.is-past { border-color: var(--blue); color: var(--blue); }
 .main-side { width: 300px; flex-shrink: 0; background: var(--surface-2); border-left: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; }
+.main-side::-webkit-scrollbar { width: 10px; }
+.main-side::-webkit-scrollbar-track { background: var(--surface-2); }
+.main-side::-webkit-scrollbar-thumb { background: var(--border-2); border: 2px solid var(--surface-2); border-radius: 5px; }
 .ms-hint { display: flex; align-items: baseline; padding: 9px 14px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.5; color: var(--text-mid); }
 .ms-hint b { color: var(--text); font-weight: 500; font-family: 'DM Mono', monospace; font-size: 11px; }
 .ms-hint-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 5px var(--orange); flex-shrink: 0; position: relative; top: -1px; margin-right: 9px; }
@@ -342,6 +348,13 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 .ms-field { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; }
 .ms-field .setup-input { width: 100%; max-width: none; }
 .ms-field .num-input-wrap input { width: 100%; }
+.ms-field .status-pill, .ms-title .status-pill { justify-self: end; }
+.ms-title { align-items: center; }
+.ms-note { font-family: 'DM Mono', monospace; font-size: 10px; line-height: 1.5; color: var(--text-dim); }
+.ms-note:empty { display: none; }
+.ms-cell .num-input-wrap { grid-column: 1 / -1; min-width: 0; }
+.ms-cell .num-input-wrap input { flex: 1; width: 100%; min-width: 0; }
+.ms-switch { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
 .ms-help { list-style: none; padding: 0; margin-bottom: 0; font-size: 10.5px; line-height: 1.7; color: var(--text-dim); }
 .ms-help li { display: flex; }
 .ms-help b { width: 92px; flex-shrink: 0; color: var(--text-mid); font-weight: 500; }
@@ -361,6 +374,8 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 @media (max-width: 900px) {
   .main-layout { flex-direction: column; overflow-y: auto; }
   .main-plots { flex: none; height: 75vh; min-height: 320px; }
+  #panel-calibrate .main-plots { height: auto; min-height: 720px; }
+  #panel-monitor .main-plots { flex: 1; height: auto; }
   .main-side { width: auto; flex-shrink: 0; overflow: visible; border-left: none; border-top: 1px solid var(--border); }
   .time-nav-range { min-width: 0; }
 }
@@ -434,21 +449,21 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
     <div class="main-layout">
       <div class="main-plots" id="main-plots">
         <div class="plot-slot" id="plot-slot-0">
-          <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" id="plot-bar-0"></div><select class="plot-pick" id="plot-pick-0" onchange="setPlotPick(0, this.value)" title="What this plot shows"></select></div><div class="plot-readout" id="plot-readout-0">—</div></div>
-          <div class="plot-body"><canvas id="plot-canvas-0"></canvas></div>
+          <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" id="plot-bar-0"></div><select class="plot-pick" id="plot-pick-0" onchange="setPlotPick(0, this.value)" title="What this plot shows"></select></div><div class="plot-readout" id="main-readout-0">—</div></div>
+          <div class="plot-body"><canvas id="main-canvas-0"></canvas></div>
         </div>
         <div class="plot-slot" id="plot-slot-1">
-          <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" id="plot-bar-1"></div><select class="plot-pick" id="plot-pick-1" onchange="setPlotPick(1, this.value)" title="What this plot shows"></select></div><div class="plot-readout" id="plot-readout-1">—</div></div>
-          <div class="plot-body"><canvas id="plot-canvas-1"></canvas></div>
+          <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" id="plot-bar-1"></div><select class="plot-pick" id="plot-pick-1" onchange="setPlotPick(1, this.value)" title="What this plot shows"></select></div><div class="plot-readout" id="main-readout-1">—</div></div>
+          <div class="plot-body"><canvas id="main-canvas-1"></canvas></div>
         </div>
         <div class="plot-slot" id="plot-slot-2">
-          <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" id="plot-bar-2"></div><select class="plot-pick" id="plot-pick-2" onchange="setPlotPick(2, this.value)" title="What this plot shows"></select></div><div class="plot-readout" id="plot-readout-2">—</div></div>
-          <div class="plot-body"><canvas id="plot-canvas-2"></canvas></div>
+          <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" id="plot-bar-2"></div><select class="plot-pick" id="plot-pick-2" onchange="setPlotPick(2, this.value)" title="What this plot shows"></select></div><div class="plot-readout" id="main-readout-2">—</div></div>
+          <div class="plot-body"><canvas id="main-canvas-2"></canvas></div>
         </div>
         <div class="time-nav">
-          <span class="time-nav-range" id="time-nav-range">—</span>
-          <div class="time-track" id="time-track" title="Everything this page holds, oldest on the left. Drag the box to move through it, or click to jump"><div class="time-thumb" id="time-thumb"></div></div>
-          <button class="btn live-btn" id="btn-live" onclick="mainGoLive()" title="Back to the newest data, following it">● LIVE</button>
+          <span class="time-nav-range" id="main-nav-range">—</span>
+          <div class="time-track" id="main-track" title="Everything this page holds, oldest on the left. Drag the box to move through it, or click to jump"><div class="time-thumb" id="main-thumb"></div></div>
+          <button class="btn live-btn" id="main-live" onclick="viewGoLive(mainView)" title="Back to the newest data, following it">● LIVE</button>
         </div>
       </div>
 
@@ -502,33 +517,30 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
         </div>
 
         <div class="ms-section">
-          <div class="ms-title"><span>View</span><span id="ms-history" title="How far back the plots go: from when this page was opened, at most 8 hours. The run log on the Pitaya holds the whole run"></span></div>
+          <div class="ms-title"><span>View</span><span id="main-history" title="How far back the plots go: from when this page was opened, at most 8 hours. The run log on the Pitaya holds the whole run"></span></div>
           <div class="ms-field"><span class="toolbar-label">PLOTS</span>
             <div class="seg" id="plot-count">
               <button onclick="setPlotCount(1)" title="One plot">1</button><button onclick="setPlotCount(2)" title="Two plots">2</button><button onclick="setPlotCount(3)" title="Three plots">3</button>
             </div></div>
           <label class="ms-field"><span class="toolbar-label">WINDOW</span>
-            <select class="settings-input setup-input" id="main-window" onchange="setMainWindow(this.value)" title="How much time the plots show while they follow the newest data"></select></label>
+            <select class="settings-input setup-input" id="main-window" onchange="setViewWindow(mainView, this.value)" title="How much time the plots show while they follow the newest data"></select></label>
           <ul class="ms-help">
             <li><b>Wheel</b>move through time</li>
             <li><b>Ctrl + wheel</b>zoom</li>
             <li><b>Drag</b>zoom to a span</li>
             <li><b>Double-click</b>back to live</li>
           </ul>
-          <div class="ms-row"><button class="btn" onclick="clearCharts()" title="Empty the plots here and on the Monitor tab, history included">CLEAR PLOTS</button></div>
+          <div class="ms-row"><button class="btn" onclick="clearCharts()" title="Empty the plots here and on the Monitor and Calibrate tabs, history included">CLEAR PLOTS</button></div>
         </div>
       </aside>
     </div>
   </div>
 
-  <!-- MONITOR — toolbar matches main -->
+  <!-- MONITOR -->
   <div class="tab-panel" id="panel-monitor">
     <div class="toolbar">
       <span class="toolbar-label">WINDOW</span>
-      <div class="num-input-wrap">
-        <input id="input-window-monitor" type="number" value="300" min="50" max="50000" step="50" onchange="setWindowMonitor(this.value); applyChartWindows()">
-        <span class="num-input-unit">pts</span>
-      </div>
+      <select class="settings-input setup-input" id="mon-window" onchange="setViewWindow(monView, this.value)" title="How much time the plots show while they follow the newest data. On the plots: wheel to move through time, Ctrl + wheel or drag to zoom, double-click for live"></select>
       <div class="toolbar-sep"></div>
       <button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button>
       <button class="btn btn-blue btn-autoset" onclick="autoSetClick()" title="Find the mass mode (sweeping up from 5 MHz) and the temperature mode (around fM × the crystal's fT/fM), null the reference arm at the temperature mode and lock on both. The frequencies found are saved into the active crystal. About a minute; the sweeps show on the Analysis tab, and this button aborts it while it runs">AUTO-CONFIG</button>
@@ -547,13 +559,39 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
       <div class="stat" title="Phase-error standard deviation over the lock window. Lower is better; this is what the lock decision is made on."><div class="stat-label">Mass Lock σ</div><div class="stat-value" id="val-q-mass">—</div><div class="stat-unit">mrad</div></div>
       <div class="stat" title="Phase-error standard deviation over the lock window. Lower is better; this is what the lock decision is made on."><div class="stat-label">Temp Lock σ</div><div class="stat-value" id="val-q-temp">—</div><div class="stat-unit">mrad</div></div>
     </div>
-    <div class="chart-grid" style="grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr 1fr; overflow-y:auto;">
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div><span class="comp-label" data-uncomp="THICKNESS (UNCOMP.)">COMP. THICKNESS</span></div><div class="chart-card-meta" id="meta-comp-a">—</div></div><div class="chart-body" style="min-height:110px"><canvas id="chart-comp-a"></canvas></div></div>
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--orange)"></div>TEMPERATURE</div><div class="chart-card-meta" id="meta-temp-a">—</div></div><div class="chart-body" style="min-height:110px"><canvas id="chart-temp-a"></canvas></div></div>
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div>MASS MODE FREQ</div><div class="chart-card-meta" id="meta-fM">—</div></div><div class="chart-body" style="min-height:110px"><canvas id="chart-fM"></canvas></div></div>
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>TEMP MODE FREQ</div><div class="chart-card-meta" id="meta-fT">—</div></div><div class="chart-body" style="min-height:110px"><canvas id="chart-fT"></canvas></div></div>
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div>MASS MODE — AMP &amp; PHASE</div></div><div class="chart-body" style="min-height:110px"><canvas id="chart-lpf1"></canvas></div></div>
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>TEMP MODE — AMP &amp; PHASE</div></div><div class="chart-body" style="min-height:110px"><canvas id="chart-lpf2"></canvas></div></div>
+    <!-- All six on one time axis (monView), drawn from the sample store. -->
+    <div class="main-plots">
+        <div class="mon-grid">
+          <div class="plot-slot">
+            <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div><span class="comp-label" data-uncomp="THICKNESS (UNCOMP.)">COMP. THICKNESS</span></div><div class="plot-readout" id="mon-readout-0">—</div></div>
+            <div class="plot-body"><canvas id="mon-canvas-0"></canvas></div>
+          </div>
+          <div class="plot-slot">
+            <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--orange)"></div>TEMPERATURE</div><div class="plot-readout" id="mon-readout-1">—</div></div>
+            <div class="plot-body"><canvas id="mon-canvas-1"></canvas></div>
+          </div>
+          <div class="plot-slot">
+            <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div>MASS MODE FREQ</div><div class="plot-readout" id="mon-readout-2">—</div></div>
+            <div class="plot-body"><canvas id="mon-canvas-2"></canvas></div>
+          </div>
+          <div class="plot-slot">
+            <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>TEMP MODE FREQ</div><div class="plot-readout" id="mon-readout-3">—</div></div>
+            <div class="plot-body"><canvas id="mon-canvas-3"></canvas></div>
+          </div>
+          <div class="plot-slot">
+            <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div>MASS MODE — AMP &amp; PHASE</div><div class="plot-readout" id="mon-readout-4">—</div></div>
+            <div class="plot-body"><canvas id="mon-canvas-4"></canvas></div>
+          </div>
+          <div class="plot-slot">
+            <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>TEMP MODE — AMP &amp; PHASE</div><div class="plot-readout" id="mon-readout-5">—</div></div>
+            <div class="plot-body"><canvas id="mon-canvas-5"></canvas></div>
+          </div>
+        </div>
+        <div class="time-nav">
+          <span class="time-nav-range" id="mon-nav-range">—</span>
+          <div class="time-track" id="mon-track" title="Everything this page holds, oldest on the left. Drag the box to move through it, or click to jump"><div class="time-thumb" id="mon-thumb"></div></div>
+          <button class="btn live-btn" id="mon-live" onclick="viewGoLive(monView)" title="Back to the newest data, following it">● LIVE</button>
+        </div>
     </div>
   </div>
 
@@ -622,94 +660,116 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
   </div>
 
   <!-- CALIBRATE -->
+  <!-- CALIBRATE: laid out like MAIN. Left: the two live frequencies on one time
+       axis (calView), with their time bar, and the f(T) cubics below them.
+       Right: the controls. -->
   <div class="tab-panel" id="panel-calibrate">
-    <div class="toolbar">
-      <button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button>
-      <button class="btn btn-zero" id="btn-zero-3" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
-      <button class="btn btn-green" id="btn-start-stop-3" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
-      <div class="toolbar-sep"></div>
-      <span class="toolbar-label">TEMP</span>
-      <select id="cal-temp-source" onchange="onCalTempSource()" title="Where ADD POINT takes the temperature from: typed in, or the latest reading of an LTC2986 sensor (TEMP SENSORS tab)" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'DM Mono',monospace;font-size:11px;padding:0 8px;height:26px;outline:none;">
-        <option value="manual">Manual</option>
-        <option value="pt100">PT100</option>
-        <option value="thermocouple">Thermocouple</option>
-        <option value="cold_junction">Cold junction</option>
-      </select>
-      <div class="num-input-wrap" id="cal-temp-wrap">
-        <input id="cal-temp-input" type="number" value="25" step="0.1">
-        <span class="num-input-unit">°C</span>
-      </div>
-      <button class="btn btn-blue" onclick="addCalPoint()" title="Add a point now: the frequencies and temperature averaged over the settle window">
-        <svg viewBox="0 0 12 12"><path d="M5.25 1h1.5v3.75H10.5v1.5H6.75V10h-1.5V6.25H1.5v-1.5h3.75z"/></svg>ADD POINT
-      </button>
-      <label title="Take the point by itself once the crystal has settled (with a sensor as the TEMP source)" style="display:flex;align-items:center;gap:6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);cursor:pointer;user-select:none">
-        <input type="checkbox" id="cal-auto" checked onchange="setCalSetting('auto_capture', this.checked)" style="accent-color:var(--blue)"> AUTO
-      </label>
-      <div class="toolbar-sep"></div>
-      <button class="btn" onclick="clearCalPoints()">CLEAR POINTS</button>
-      <div class="header-spacer"></div>
-      <button class="btn btn-blue" id="btn-cal-transfer" onclick="transferCalCoeffs()" disabled title="Compare against the current crystal calibration, then copy the fitted coefficients into the Crystal settings form">TRANSFER TO CRYSTAL →</button>
-    </div>
-    <!-- Settle detector on the Pitaya: a point is due once fT (and the TEMP sensor)
-         have drifted less than the limits over WINDOW, for HOLD in a row. -->
-    <div class="toolbar">
-      <span class="toolbar-label">SETTLE</span>
-      <div class="status-pill idle" id="cal-settle-pill">—</div>
-      <span id="cal-settle-reason" style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim)"></span>
-      <div class="header-spacer"></div>
-      <span class="toolbar-label" title="Span the drifts are fitted over, and a point is averaged over">WINDOW</span>
-      <div class="num-input-wrap"><input id="cal-window" type="number" min="0.5" max="30" step="0.5" onchange="setCalSetting('window_s', this.value * 60)"><span class="num-input-unit">min</span></div>
-      <span class="toolbar-label" title="Largest temp-mode frequency drift that counts as settled">fT ≤</span>
-      <div class="num-input-wrap"><input id="cal-max-ft" type="number" min="0.01" step="0.1" onchange="setCalSetting('max_ft_drift', this.value)"><span class="num-input-unit">Hz/min</span></div>
-      <span class="toolbar-label" title="Largest drift of the TEMP sensor that counts as settled">T ≤</span>
-      <div class="num-input-wrap"><input id="cal-max-temp" type="number" min="0.0001" step="0.001" onchange="setCalSetting('max_temp_drift', this.value)"><span class="num-input-unit">°C/min</span></div>
-      <span class="toolbar-label" title="How long both have to stay within the limits">HOLD</span>
-      <div class="num-input-wrap"><input id="cal-hold" type="number" min="0" max="60" step="0.5" onchange="setCalSetting('hold_s', this.value * 60)"><span class="num-input-unit">min</span></div>
-    </div>
-    <!-- TEC temperature loop on the Pitaya; its settings are under Settings → TEC Control. -->
-    <div class="toolbar">
-      <span class="toolbar-label">TEC</span>
-      <div class="status-pill idle" id="cal-tec-pill">—</div>
-      <label title="Drive the Peltier to hold the setpoint (Settings → TEC Control)" style="display:flex;align-items:center;gap:6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);cursor:pointer;user-select:none">
-        <input type="checkbox" id="cal-tec-on" onchange="setTecEnabled(this.checked)" style="accent-color:var(--blue)"> ON
-      </label>
-      <span class="toolbar-label" title="Temperature the TEC holds">SETPOINT</span>
-      <div class="num-input-wrap"><input id="cal-tec-setpoint" type="number" step="0.5" onkeydown="if (event.key === 'Enter') setTecSetpoint()"><span class="num-input-unit">°C</span></div>
-      <button class="btn btn-blue" onclick="setTecSetpoint()" title="Send the setpoint to the Pitaya (Enter does the same)">SET</button>
-      <span id="cal-tec-live" style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim)"></span>
-    </div>
-    <!-- Calibration sequence: the steps under Settings → Calibration Sequence, run by the Pitaya. -->
-    <div class="toolbar">
-      <span class="toolbar-label">SEQUENCE</span>
-      <div class="status-pill idle" id="cal-seq-pill">IDLE</div>
-      <button class="btn btn-green" id="btn-seq-start" onclick="toggleCalSequence()" title="Work through the calibration sequence: the TEC goes to each setpoint and a point is taken when it has settled. Starting clears the points (if the sequence says so), zeroes and opens a run log">START</button>
-      <button class="btn" id="btn-seq-skip" onclick="skipCalStep()" disabled title="Give up on this step and go to the next">SKIP STEP</button>
-      <span id="cal-seq-text" style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim)"></span>
-      <div class="header-spacer"></div>
-      <button class="btn" onclick="openSettingsPanel('calseq')" title="Settings → Calibration Sequence">EDIT SEQUENCE</button>
-    </div>
-    <div class="stat-bar">
-      <div class="stat"><div class="stat-label">Mass Mode Freq</div><div class="stat-value" id="val-cal-fM" style="color:var(--green)">—</div><div class="stat-unit">Hz</div></div>
-      <div class="stat"><div class="stat-label">Temp Mode Freq</div><div class="stat-value" id="val-cal-fT" style="color:var(--blue)">—</div><div class="stat-unit">Hz</div></div>
-      <div class="stat"><div class="stat-label">fT Drift</div><div class="stat-value" id="val-cal-ft-drift">—</div><div class="stat-unit">Hz/min over the window</div></div>
-      <div class="stat"><div class="stat-label" id="label-cal-temp-drift">Sensor Drift</div><div class="stat-value" id="val-cal-temp-drift">—</div><div class="stat-unit">°C/min over the window</div></div>
-      <div class="stat"><div class="stat-label">Calibration Points</div><div class="stat-value" id="cal-point-count">0</div><div class="stat-unit">points</div></div>
-      <div class="stat"><div class="stat-label">Lock Status</div><div class="stat-value" id="val-cal-lock" style="font-size:14px;color:var(--red)">UNLOCKED</div><div class="stat-unit"></div></div>
-    </div>
-    <div class="chart-grid" style="grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr auto; overflow-y:auto;">
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div>LIVE — MASS MODE FREQ</div><div class="chart-card-meta" id="meta-cal-fM-live">—</div></div><div class="chart-body" style="min-height:120px"><canvas id="chart-cal-fM-live"></canvas></div></div>
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>LIVE — TEMP MODE FREQ</div><div class="chart-card-meta" id="meta-cal-fT-live">—</div></div><div class="chart-body" style="min-height:120px"><canvas id="chart-cal-fT-live"></canvas></div></div>
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div>MASS MODE — f vs T + CUBIC FIT</div><div class="chart-card-meta" id="meta-cal-fM-fit">0 pts</div></div><div class="chart-body" style="min-height:160px"><canvas id="chart-cal-fM-fit"></canvas></div></div>
-      <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>TEMP MODE — f vs T + CUBIC FIT</div><div class="chart-card-meta" id="meta-cal-fT-fit">0 pts</div></div><div class="chart-body" style="min-height:160px"><canvas id="chart-cal-fT-fit"></canvas></div></div>
-      <!-- Board clock: the points are fitted clock-corrected (Settings → System →
-           Board Clock); this says what they suggest the coefficient should be. -->
-      <div class="chart-card" style="grid-column:1 / -1">
-        <div style="display:flex;align-items:center;gap:10px;padding:8px 16px;font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)">
-          <span style="color:var(--text-mid);letter-spacing:.08em">BOARD CLOCK</span>
-          <span id="cal-clock-info" style="flex:1">—</span>
-          <button class="btn" id="btn-cal-clock-use" onclick="useCalClockEstimate()" disabled title="Set this instrument's board-clock coefficient to the value these points suggest">USE</button>
+    <div class="main-layout">
+      <div class="main-plots">
+        <div class="plot-slot">
+            <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div>LIVE — MASS MODE FREQ</div><div class="plot-readout" id="cal-readout-0">—</div></div>
+            <div class="plot-body"><canvas id="cal-canvas-0"></canvas></div>
+          </div>
+        <div class="plot-slot">
+            <div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>LIVE — TEMP MODE FREQ</div><div class="plot-readout" id="cal-readout-1">—</div></div>
+            <div class="plot-body"><canvas id="cal-canvas-1"></canvas></div>
+          </div>
+        <div class="time-nav">
+          <span class="time-nav-range" id="cal-nav-range">—</span>
+          <div class="time-track" id="cal-track" title="Everything this page holds, oldest on the left. Drag the box to move through it, or click to jump"><div class="time-thumb" id="cal-thumb"></div></div>
+          <button class="btn live-btn" id="cal-live" onclick="viewGoLive(calView)" title="Back to the newest data, following it">● LIVE</button>
+        </div>
+        <div class="cal-fits">
+          <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--green)"></div>MASS MODE — f vs T + CUBIC FIT</div><div class="chart-card-meta" id="meta-cal-fM-fit">0 pts</div></div><div class="chart-body"><canvas id="chart-cal-fM-fit"></canvas></div></div>
+          <div class="chart-card"><div class="chart-card-header"><div class="chart-card-title"><div class="chart-color-bar" style="background:var(--blue)"></div>TEMP MODE — f vs T + CUBIC FIT</div><div class="chart-card-meta" id="meta-cal-fT-fit">0 pts</div></div><div class="chart-body"><canvas id="chart-cal-fT-fit"></canvas></div></div>
         </div>
       </div>
+
+      <aside class="main-side">
+        <div class="ms-section">
+          <div class="ms-title"><span>Lock and log</span><span id="val-cal-lock" style="color:var(--red)">UNLOCKED</span></div>
+          <div class="ms-row"><button class="btn btn-orange btn-get-lock" onclick="sendCommand('lock')"><svg viewBox="0 0 12 12"><path d="M6 1a3 3 0 0 0-3 3v1H2v6h8V5H9V4a3 3 0 0 0-3-3zm0 1.5a1.5 1.5 0 0 1 1.5 1.5v1h-3V4A1.5 1.5 0 0 1 6 2.5z"/></svg>GET LOCK</button></div>
+          <div class="ms-row">
+            <button class="btn btn-zero" id="btn-zero-3" onclick="sendCommand('zero')" disabled title="Zero the thickness here: a new reference, with the film parameters in Settings. The temperature carries on as measured, unless the T Start Source (or the typed-in temperature) has been changed: then it starts from that. Needs the mass mode locked; compensated when the temp mode is locked too"><svg viewBox="0 0 12 12"><path d="M6 1.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z"/></svg>ZERO</button>
+            <button class="btn btn-green" id="btn-start-stop-3" onclick="toggleStartStop()" title="Open the run log; the measurement itself runs whenever the mass mode is locked"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5"/></svg>START LOG</button>
+          </div>
+        </div>
+
+        <!-- TEC temperature loop on the Pitaya; its settings are under Settings → TEC Control. -->
+        <div class="ms-section">
+          <div class="ms-title"><span>TEC</span><div class="status-pill idle" id="cal-tec-pill">—</div></div>
+          <label class="ms-switch" title="Drive the Peltier to hold the setpoint (Settings → TEC Control)"><span class="toolbar-label">HOLD SETPOINT</span>
+            <span class="toggle-switch"><input type="checkbox" id="cal-tec-on" onchange="setTecEnabled(this.checked)"><span class="toggle-slider"></span></span></label>
+          <div class="ms-field"><span class="toolbar-label" title="Temperature the TEC holds">SETPOINT</span>
+            <div class="ms-row">
+              <div class="num-input-wrap" style="flex:1;min-width:0"><input id="cal-tec-setpoint" type="number" step="0.5" onkeydown="if (event.key === 'Enter') setTecSetpoint()"><span class="num-input-unit">°C</span></div>
+              <button class="btn btn-blue" style="flex:none;height:26px" onclick="setTecSetpoint()" title="Send the setpoint to the Pitaya (Enter does the same)">SET</button>
+            </div></div>
+          <div class="ms-note" id="cal-tec-live"></div>
+        </div>
+
+        <!-- Calibration sequence: the steps under Settings → Calibration Sequence, run by the Pitaya. -->
+        <div class="ms-section">
+          <div class="ms-title"><span>Sequence</span><div class="status-pill idle" id="cal-seq-pill">IDLE</div></div>
+          <div class="ms-note" id="cal-seq-text"></div>
+          <div class="ms-row">
+            <button class="btn btn-green" id="btn-seq-start" onclick="toggleCalSequence()" title="Work through the calibration sequence: the TEC goes to each setpoint and a point is taken when it has settled. Starting clears the points (if the sequence says so), zeroes and opens a run log">START</button>
+            <button class="btn" id="btn-seq-skip" onclick="skipCalStep()" disabled title="Give up on this step and go to the next">SKIP STEP</button>
+          </div>
+          <div class="ms-row"><button class="btn" onclick="openSettingsPanel('calseq')" title="Settings → Calibration Sequence">EDIT SEQUENCE</button></div>
+        </div>
+
+        <!-- Settle detector on the Pitaya: a point is due once fT (and the TEMP sensor)
+             have drifted less than the limits over WINDOW, for HOLD in a row. -->
+        <div class="ms-section">
+          <div class="ms-title"><span>Settle</span><div class="status-pill idle" id="cal-settle-pill">—</div></div>
+          <div class="ms-note" id="cal-settle-reason"></div>
+          <div class="ms-grid">
+            <div class="ms-cell" title="Temp-mode frequency drift over the window"><div class="stat-label">fT Drift</div><div class="stat-value" id="val-cal-ft-drift">—</div><div class="stat-unit">Hz/min</div></div>
+            <div class="ms-cell" title="Drift of the TEMP sensor over the window"><div class="stat-label" id="label-cal-temp-drift">Sensor Drift</div><div class="stat-value" id="val-cal-temp-drift">—</div><div class="stat-unit">°C/min</div></div>
+            <label class="ms-cell" title="Largest temp-mode frequency drift that counts as settled"><span class="stat-label">fT limit</span><span class="num-input-wrap"><input id="cal-max-ft" type="number" min="0.01" step="0.1" onchange="setCalSetting('max_ft_drift', this.value)"><span class="num-input-unit">Hz/min</span></span></label>
+            <label class="ms-cell" title="Largest drift of the TEMP sensor that counts as settled"><span class="stat-label">Sensor limit</span><span class="num-input-wrap"><input id="cal-max-temp" type="number" min="0.0001" step="0.001" onchange="setCalSetting('max_temp_drift', this.value)"><span class="num-input-unit">°C/min</span></span></label>
+            <label class="ms-cell" title="Span the drifts are fitted over, and a point is averaged over"><span class="stat-label">Window</span><span class="num-input-wrap"><input id="cal-window" type="number" min="0.5" max="30" step="0.5" onchange="setCalSetting('window_s', this.value * 60)"><span class="num-input-unit">min</span></span></label>
+            <label class="ms-cell" title="How long both have to stay within the limits"><span class="stat-label">Hold</span><span class="num-input-wrap"><input id="cal-hold" type="number" min="0" max="60" step="0.5" onchange="setCalSetting('hold_s', this.value * 60)"><span class="num-input-unit">min</span></span></label>
+          </div>
+        </div>
+
+        <div class="ms-section">
+          <div class="ms-title"><span>Points</span><span><span id="cal-point-count">0</span> taken</span></div>
+          <label class="ms-field"><span class="toolbar-label">TEMP</span>
+            <select class="settings-input setup-input" id="cal-temp-source" onchange="onCalTempSource()" title="Where ADD POINT takes the temperature from: typed in, or the latest reading of an LTC2986 sensor (TEMP SENSORS tab)">
+              <option value="manual">Manual</option>
+              <option value="pt100">PT100</option>
+              <option value="thermocouple">Thermocouple</option>
+              <option value="cold_junction">Cold junction</option>
+            </select></label>
+          <label class="ms-field"><span class="toolbar-label">VALUE</span>
+            <span class="num-input-wrap" id="cal-temp-wrap"><input id="cal-temp-input" type="number" value="25" step="0.1"><span class="num-input-unit">°C</span></span></label>
+          <label class="ms-switch" title="Take the point by itself once the crystal has settled (with a sensor as the TEMP source)"><span class="toolbar-label">AUTO WHEN SETTLED</span>
+            <span class="toggle-switch"><input type="checkbox" id="cal-auto" checked onchange="setCalSetting('auto_capture', this.checked)"><span class="toggle-slider"></span></span></label>
+          <div class="ms-row">
+            <button class="btn btn-blue" onclick="addCalPoint()" title="Add a point now: the frequencies and temperature averaged over the settle window">
+        <svg viewBox="0 0 12 12"><path d="M5.25 1h1.5v3.75H10.5v1.5H6.75V10h-1.5V6.25H1.5v-1.5h3.75z"/></svg>ADD POINT
+      </button>
+            <button class="btn" onclick="clearCalPoints()">CLEAR POINTS</button>
+          </div>
+          <div class="ms-row"><button class="btn btn-blue" id="btn-cal-transfer" onclick="transferCalCoeffs()" disabled title="Compare against the current crystal calibration, then copy the fitted coefficients into the Crystal settings form">TRANSFER TO CRYSTAL →</button></div>
+        </div>
+
+        <!-- Board clock: the points are fitted clock-corrected (Settings → System →
+             Board Clock); this says what they suggest the coefficient should be. -->
+        <div class="ms-section">
+          <div class="ms-title"><span>Board clock</span></div>
+          <div class="ms-note" id="cal-clock-info">—</div>
+          <div class="ms-row"><button class="btn" id="btn-cal-clock-use" onclick="useCalClockEstimate()" disabled title="Set this instrument's board-clock coefficient to the value these points suggest">USE</button></div>
+        </div>
+
+        <div class="ms-section">
+          <div class="ms-title"><span>View</span><span id="cal-history" title="How far back the live plots go: from when this page was opened, at most 8 hours"></span></div>
+          <label class="ms-field"><span class="toolbar-label">WINDOW</span>
+            <select class="settings-input setup-input" id="cal-view-window" onchange="setViewWindow(calView, this.value)" title="How much time the live plots show while they follow the newest data. On the plots: wheel to move through time, Ctrl + wheel or drag to zoom, double-click for live"></select></label>
+        </div>
+      </aside>
     </div>
   </div>
 
@@ -1314,13 +1374,8 @@ const backendHost = onDevHost ? 'rp-f0ea58.local' : location.hostname;
 const backendAddr = onDevHost ? `${backendHost}:8000` : location.host;
 let API_URL = `http://${backendAddr}`;
 let WS_URL  = `ws://${backendAddr}/ws`;
-let MAX_PTS_MONITOR = 300;
 let MAX_PTS_TEMPS = 3600;  // one hour at the temperature worker's 1 s read interval
 
-function setWindowMonitor(v) {
-  MAX_PTS_MONITOR = Math.max(50, parseInt(v) || 300);
-  document.getElementById('input-window-monitor').value = MAX_PTS_MONITOR;
-}
 function setWindowTemps(v) {
   MAX_PTS_TEMPS = Math.max(50, parseInt(v) || 3600);
   document.getElementById('input-window-temps').value = MAX_PTS_TEMPS;
@@ -1332,8 +1387,8 @@ function setWindowTemps(v) {
 // settings.json. Without this every reload silently put back the hard-coded
 // defaults, which is a nuisance when a crystal needs a particular sweep span.
 const UI_STORE_KEY = 'qcm.ui';
-// The Main tab keeps its own (saveMainPrefs).
-const UI_PREF_IDS = ['input-window-monitor', 'input-window-temps',
+// The Main, Monitor and Calibrate plots keep their own (saveMainPrefs).
+const UI_PREF_IDS = ['input-window-temps',
                      'sweep-osc', 'sweep-center', 'sweep-span', 'sweep-step', 'sweep-settle'];
 
 function saveUiPrefs() {
@@ -1357,7 +1412,6 @@ function loadUiPrefs() {
     }
   }
   // The chart windows are held in JS variables, not read from the DOM per point.
-  setWindowMonitor(document.getElementById('input-window-monitor').value);
   setWindowTemps(document.getElementById('input-window-temps').value);
   for (const id of UI_PREF_IDS) {
     const el = document.getElementById(id);
@@ -1393,9 +1447,11 @@ function switchTab(name, el) {
   el.classList.add('active');
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
   setTimeout(() => {
-    [...Object.values(charts), ...Object.values(sweepCharts), ...Object.values(calibCharts),
-     ...Object.values(tempCharts), ...mainSlots.map(s => s.chart)].forEach(c => c && c.resize());
-    if (name === 'main') mainViewChanged();
+    [...Object.values(sweepCharts), ...Object.values(calibCharts), ...Object.values(tempCharts)].forEach(c => c && c.resize());
+    timeViews.forEach(v => {
+      v.slots.forEach(s => s.chart.resize());
+      if (v.panelId === 'panel-' + name) viewChanged(v);
+    });
     if (name === 'logs') logTabSeen();
     const autoscroll = document.getElementById('log-autoscroll');
     if (name === 'logs' && autoscroll && autoscroll.checked) {
@@ -1507,7 +1563,7 @@ function thickReadout(valueId, unitId, metaId) {
 const _thickReadouts = {
   comp:    thickReadout('val-comp',     'val-comp-unit',     null),
   uncomp:  thickReadout('val-uncomp',   'val-uncomp-unit',   null),
-  compA:   thickReadout('val-comp-a',   'val-comp-a-unit',   'meta-comp-a'),
+  compA:   thickReadout('val-comp-a',   'val-comp-a-unit',   null),
   uncompA: thickReadout('val-uncomp-a', 'val-uncomp-a-unit', null),
 };
 // A thickness as text with its unit, for messages: 52.31 pm, 5.012 nm.
@@ -1588,34 +1644,6 @@ function makeChart(id, color, tweakOpts) {
   if (tweakOpts) tweakOpts(opts);
   return liveChart(new Chart(ctx, { type: 'line', data: { datasets: [{ data: [], borderColor: color, borderWidth: 1.5, pointRadius: 0, tension: 0, fill: true, backgroundColor: color + '14' }] }, options: opts }));
 }
-
-function makeDualChart(id, c1, c2) {
-  const ctx = document.getElementById(id); if (!ctx) return null;
-  const opts = liveOpts();
-  opts.plugins.legend = { display: true, labels: { color: TC, font: { family: 'DM Mono', size: 9 }, boxWidth: 14, padding: 8 } };
-  opts.scales = { x: TAXIS, y: { ...YAXIS, position: 'left' }, y2: { ...YAXIS, position: 'right', grid: { drawOnChartArea: false } } };
-  return liveChart(new Chart(ctx, {
-    type: 'line',
-    data: { datasets: [
-      { data: [], borderColor: c1, borderWidth: 1.5, pointRadius: 0, tension: 0, fill: false, yAxisID: 'y', label: 'AMP' },
-      { data: [], borderColor: c2, borderWidth: 1.5, pointRadius: 0, tension: 0, fill: false, yAxisID: 'y2', borderDash: [4,2], label: 'PHASE' },
-    ]},
-    options: opts
-  }));
-}
-
-// The Main tab's plots are not among these: they draw from the sample store
-// (mainSlots, mainStore).
-const charts = {
-  fM:      makeChart('chart-fM',        '#2ecc8a'),
-  fT:       makeChart('chart-fT',        '#4a9eff'),
-  compA:    makeChart('chart-comp-a',    '#2ecc8a', o => unitAxis(o.scales.y, thickUnitFor, THICK_PM)),
-  tempA:    makeChart('chart-temp-a',    '#f5a623'),
-  lpf1:     makeDualChart('chart-lpf1',   '#2ecc8a', '#a78bfa'),
-  lpf2:     makeDualChart('chart-lpf2',   '#4a9eff', '#a78bfa'),
-  calFmLive: makeChart('chart-cal-fM-live', '#2ecc8a'),
-  calFtLive: makeChart('chart-cal-fT-live', '#4a9eff'),
-};
 
 // ---- Sweep charts (x-axis = frequency) ----
 const XAXIS = { display: true, ticks: { color: TC, font: { family: 'DM Mono', size: 9 }, maxTicksLimit: 8, callback: function(v) { return (this.getLabelForValue(v)/1e6).toFixed(3) + 'M'; } }, grid: { color: 'rgba(255,255,255,0.03)' }, border: { color: 'transparent' } };
@@ -1858,9 +1886,7 @@ function setupZoomGroup(chartList) {
     });
   });
 }
-setupZoomGroup([charts.fM, charts.fT, charts.compA, charts.tempA, charts.lpf1, charts.lpf2]);
 setupZoomGroup([sweepCharts.amp, sweepCharts.phase]);
-setupZoomGroup([charts.calFmLive, charts.calFtLive]);
 
 let _sweepTotal = 0;
 let _sweepName = null;   // server-side CSV of the sweep just finished
@@ -2429,7 +2455,7 @@ setInterval(() => {
     drawLive(c);
     _dirtyCharts.delete(c);
   }
-  mainTick(performance.now());   // the Main plots, from the sample store
+  viewsTick(performance.now());   // the Main, Monitor and Calibrate plots, from the sample store
 }, CHART_REDRAW_MS);
 
 // A sample's time in ms for the live charts' x axis: the Pitaya's timestamp
@@ -2476,7 +2502,7 @@ function clearLive(chart) {
 
 // x: the sample's time in ms (sampleTime). Every dataset of a chart gets its own
 // x, so the two of a dual chart need not stay in step.
-function push(chart, value, dsIdx = 0, max = MAX_PTS_MONITOR, x = Date.now()) {
+function push(chart, value, dsIdx, max, x) {
   if (!chart) return;
   chart._pts[dsIdx].push({ x, y: value });
   trimToWindow(chart, max);
@@ -2505,11 +2531,8 @@ function trimToWindow(chart, max) {
   _dirtyCharts.add(chart);
 }
 
-// A changed WINDOW field applies at once, rather than with the next point (which
-// on Main only comes during a run).
+// A changed WINDOW field applies at once, rather than with the next point.
 function applyChartWindows() {
-  [charts.fM, charts.fT, charts.compA, charts.tempA, charts.lpf1, charts.lpf2,
-   charts.calFmLive, charts.calFtLive].forEach(c => trimToWindow(c, MAX_PTS_MONITOR));
   Object.values(tempCharts).forEach(c => trimToWindow(c, MAX_PTS_TEMPS));
 }
 
@@ -2533,14 +2556,15 @@ function setCompensatedView(compensated) {
     el.textContent = compensated ? el.dataset.comp : el.dataset.uncomp;
   });
   fillPlotPickers();
-  updateSlotReadouts();
+  timeViews.forEach(updateSlotReadouts);
 }
 
 // ==== MAIN tab ====
 // ---- The sample store ----
 // Every sample the page receives (a MeasurementEvent while measuring, else a
 // TelemetryEvent) goes into one store: a time column and a column per
-// quantity, typed arrays used as a ring. The Main plots are views of a span of
+// quantity, typed arrays used as a ring. The plots on Main, Monitor and
+// Calibrate (timeViews) are views of a span of
 // it, so the quantity a plot shows can change at any time, and the plots can
 // go back over all the store holds (scroll-back). A sample costs ~80 bytes
 // here, where the {x, y} objects the four Main charts used to keep cost ~170
@@ -2563,6 +2587,8 @@ const STORE_COLS = [
   ['fMc',     Float64Array, 'compensated_freq'],
   ['ampM',    Float32Array, 'amp_mass'],
   ['ampT',    Float32Array, 'amp_temp'],
+  ['phM',     Float32Array, 'phase_mass'],
+  ['phT',     Float32Array, 'phase_temp'],
   ['qM',      Float32Array, 'quality_mass'],
   ['qT',      Float32Array, 'quality_temp'],
 ];
@@ -2706,6 +2732,9 @@ const PLOT_SERIES = [
   { id: 'fMc',        group: 'Crystal',    label: 'COMPENSATED fM',               cols: ['fMc'],               colors: ['#a78bfa'], kind: 'Hz' },
   { id: 'amp',        group: 'Lock',       label: 'AMPLITUDE — MASS + TEMP.',     cols: ['ampM', 'ampT'],      colors: ['#2ecc8a', '#4a9eff'], names: ['mass', 'temp.'], kind: 'amp' },
   { id: 'sigma',      group: 'Lock',       label: 'LOCK σ — MASS + TEMP.',        cols: ['qM', 'qT'],          colors: ['#2ecc8a', '#4a9eff'], names: ['mass', 'temp.'], kind: 'mrad' },
+  // Monitor only, whose plots have a right-hand axis: the second line is in kind2 on it.
+  { id: 'osc_M', label: 'MASS MODE — AMP & PHASE',  cols: ['ampM', 'phM'], colors: ['#2ecc8a', '#a78bfa'], names: ['amp', 'phase'], kind: 'amp', kind2: 'rad' },
+  { id: 'osc_T', label: 'TEMP. MODE — AMP & PHASE', cols: ['ampT', 'phT'], colors: ['#4a9eff', '#a78bfa'], names: ['amp', 'phase'], kind: 'amp', kind2: 'rad' },
 ];
 const SERIES_BY_ID = {};
 PLOT_SERIES.forEach(d => { SERIES_BY_ID[d.id] = d; });
@@ -2726,10 +2755,11 @@ function fmtKind(kind, v, u) {
     case 'Hz':   return v.toFixed(2);
     case 'amp':  return v.toFixed(1);
     case 'mrad': return (v * 1000).toFixed(1);
+    case 'rad':  return v.toFixed(3);
   }
   return String(v);
 }
-const KIND_UNIT = { degC: '°C', Hz: 'Hz', amp: '', mrad: 'mrad' };   // nm and rate: their unit objects
+const KIND_UNIT = { degC: '°C', Hz: 'Hz', amp: '', mrad: 'mrad', rad: 'rad' };   // nm and rate: their unit objects
 
 // Grouped digits for an axis base: 5983000 -> "5 983 000".
 function groupDigits(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
@@ -2750,34 +2780,48 @@ function fmtDuration(ms) {
   return m % 60 ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${h} h`;
 }
 
-// ---- The view ----
+// ---- The views ----
+// Each tab with live plots has one view: the span of time all its plots show.
 // live: the plots follow the newest sample, showing liveSpan back from it, or
 // everything from anchor on when a drag-zoom ended at the right edge; a ZERO
 // inside that span starts it (the thickness drops to 0 there, and the old
 // thickness would squash the scale), unless the WINDOW is All. Otherwise the
 // plots hold still on
 // [end - span, end].
-const MAIN_WINDOWS = [[30e3, '30 s'], [60e3, '1 min'], [120e3, '2 min'], [300e3, '5 min'], [600e3, '10 min'],
+const VIEW_WINDOWS = [[30e3, '30 s'], [60e3, '1 min'], [120e3, '2 min'], [300e3, '5 min'], [600e3, '10 min'],
                       [1800e3, '30 min'], [3600e3, '1 h'], [7200e3, '2 h'], [14400e3, '4 h'], [28800e3, '8 h'], [0, 'All']];
-const MAIN_MIN_SPAN = 2000;
-let _mainWindowMs = 300e3;   // the WINDOW choice; Infinity = all
-// zeroClamp: following the newest data, start at the last ZERO. Only in the
-// view LIVE / WINDOW / a ZERO set up; a zoom or pan by hand drops it, or a
+const VIEW_MIN_SPAN = 2000;
+// name: the prefix of its elements' ids (main-canvas-0, main-track, ...).
+// windowMs: the WINDOW choice; Infinity = all.
+// startAtZero: following the newest data, start at the last ZERO. Not on
+// Calibrate, whose frequencies carry on through one. zeroClamp: that, only in
+// the view LIVE / WINDOW / a ZERO set up; a zoom or pan by hand drops it, or a
 // zoom out could never pass the mark.
-const mainView = { live: true, liveSpan: 300e3, anchor: null, span: 300e3, end: 0, zeroClamp: true };
+// hoverT: the time under the pointer, for the crosshair and the readouts.
+const timeViews = [];
+function makeView(name, panelId, windowId, windowMs, startAtZero) {
+  const v = { name, panelId, windowId, windowMs, defaultMs: windowMs, startAtZero, slots: [], count: 0, bottomRow: 1,
+              live: true, liveSpan: windowMs, anchor: null, span: windowMs, end: 0, zeroClamp: startAtZero,
+              hoverT: null, dirty: true, drawnVersion: -1, nextDraw: 0 };
+  timeViews.push(v);
+  return v;
+}
+const mainView = makeView('main', 'panel-main',      'main-window',     300e3,  true);
+const monView  = makeView('mon',  'panel-monitor',   'mon-window',      300e3,  true);
+const calView  = makeView('cal',  'panel-calibrate', 'cal-view-window', 1800e3, false);   // a plateau takes ~30 min
 
-function mainRange() {
+function viewRange(v) {
   const s = mainStore, first = storeFirstT();
   let t0, t1;
-  if (mainView.live) {
+  if (v.live) {
     t1 = s.n ? storeLastT() : Date.now();
-    t0 = mainView.anchor != null ? mainView.anchor : t1 - mainView.liveSpan;
+    t0 = v.anchor != null ? v.anchor : t1 - v.liveSpan;
     if (first != null && t0 < first) t0 = first;
     const z = s.zeros.length ? s.zeros[s.zeros.length - 1] : null;
-    if (mainView.zeroClamp && z != null && z > t0 && z <= t1 && isFinite(mainView.liveSpan)) t0 = z;   // not with WINDOW = All
+    if (v.zeroClamp && z != null && z > t0 && z <= t1 && isFinite(v.liveSpan)) t0 = z;   // not with WINDOW = All
   } else {
-    t1 = mainView.end;
-    t0 = t1 - mainView.span;
+    t1 = v.end;
+    t0 = t1 - v.span;
   }
   if (!isFinite(t0) || t1 - t0 < 1000) t0 = t1 - 1000;
   return [t0, t1];
@@ -2785,86 +2829,84 @@ function mainRange() {
 
 // Hold still with the right edge at `end` and `w` wide. Reaching the newest
 // sample goes back to following it, at the window it had.
-function setMainEnd(end, w) {
+function setViewEnd(v, end, w) {
   const first = storeFirstT(), last = storeLastT();
   if (last == null) return;
   end = Math.max(end, Math.min(first + w, last));   // the oldest sample stays in view
   if (end >= last) {
     // Back at the newest data: follow it at the width the view has now, not
     // the one it had when it left (that jumped a zoom out reaching live).
-    if (!mainView.live) {
-      mainView.live = true;
-      mainView.anchor = null;
-      mainView.liveSpan = w;
-      mainView.zeroClamp = false;
+    if (!v.live) {
+      v.live = true;
+      v.anchor = null;
+      v.liveSpan = w;
+      v.zeroClamp = false;
     }
   } else {
-    mainView.live = false;
-    mainView.span = w;
-    mainView.end = end;
+    v.live = false;
+    v.span = w;
+    v.end = end;
   }
-  mainViewChanged();
+  viewChanged(v);
 }
 
 // Move by frac of the view's width (negative: back in time).
-function panMain(frac) {
-  const r = mainRange(), w = r[1] - r[0];
-  setMainEnd(r[1] + frac * w, w);
+function panView(v, frac) {
+  const r = viewRange(v), w = r[1] - r[0];
+  setViewEnd(v, r[1] + frac * w, w);
 }
 
 // Zoom by factor f (> 1: out) about the time tc.
-function zoomMainAt(tc, f) {
-  const r = mainRange(), w0 = r[1] - r[0];
+function zoomViewAt(v, tc, f) {
+  const r = viewRange(v), w0 = r[1] - r[0];
   const first = storeFirstT(), last = storeLastT();
-  const most = Math.max(last != null ? last - first : 0, isFinite(_mainWindowMs) ? _mainWindowMs : 0, 60e3);
-  const w = Math.min(Math.max(w0 * f, MAIN_MIN_SPAN), most);
-  if (mainView.live) {
-    mainView.anchor = null;
-    mainView.liveSpan = w;
-    mainView.zeroClamp = false;
-    mainViewChanged();
+  const most = Math.max(last != null ? last - first : 0, isFinite(v.windowMs) ? v.windowMs : 0, 60e3);
+  const w = Math.min(Math.max(w0 * f, VIEW_MIN_SPAN), most);
+  if (v.live) {
+    v.anchor = null;
+    v.liveSpan = w;
+    v.zeroClamp = false;
+    viewChanged(v);
   } else {
-    setMainEnd(tc + (r[1] - tc) * (w / w0), w);
+    setViewEnd(v, tc + (r[1] - tc) * (w / w0), w);
   }
 }
 
 // Back to the newest data at the WINDOW chosen (double-click, BACK TO LIVE).
-function mainGoLive() {
-  mainView.live = true;
-  mainView.anchor = null;
-  mainView.liveSpan = _mainWindowMs;
-  mainView.zeroClamp = true;
-  mainViewChanged();
+function viewGoLive(v) {
+  v.live = true;
+  v.anchor = null;
+  v.liveSpan = v.windowMs;
+  v.zeroClamp = v.startAtZero;
+  viewChanged(v);
 }
 
-function setMainWindow(v) {
-  const ms = Number(v);
-  _mainWindowMs = ms > 0 ? ms : Infinity;
+function setViewWindow(v, value) {
+  const ms = Number(value);
+  v.windowMs = ms > 0 ? ms : Infinity;
   saveMainPrefs();
-  mainGoLive();
+  viewGoLive(v);
 }
 
-// A drag-zoom on one plot sets the span of all of them (chartjs-plugin-zoom
+// A drag-zoom on one plot sets the span of all of its view (chartjs-plugin-zoom
 // draws the rectangle; the store and the view do the rest).
 function onSlotZoom(ctx) {
-  const x = ctx.chart.scales.x;
+  const x = ctx.chart.scales.x, v = ctx.chart._view;
   if (_zoomDragToEdge) {
-    mainView.live = true;
-    mainView.anchor = x.min;
-    mainView.zeroClamp = false;
+    v.live = true;
+    v.anchor = x.min;
+    v.zeroClamp = false;
   } else {
-    setMainEnd(x.max, Math.max(x.max - x.min, MAIN_MIN_SPAN));
+    setViewEnd(v, x.max, Math.max(x.max - x.min, VIEW_MIN_SPAN));
     return;
   }
-  mainViewChanged();
+  viewChanged(v);
 }
 
 // ---- The plots ----
-let _mainHoverT = null;   // the time under the pointer, for the crosshair and the readouts
-
 // Zero marks and the crosshair, drawn over the lines of each plot.
-const mainOverlay = {
-  id: 'mainOverlay',
+const viewOverlay = {
+  id: 'viewOverlay',
   afterDatasetsDraw(chart) {
     const a = chart.chartArea, xs = chart.scales.x;
     if (!a || !xs) return;
@@ -2884,7 +2926,7 @@ const mainOverlay = {
       ctx.fillStyle = 'rgba(245,166,35,0.85)';
       ctx.fillText('ZERO', x + 4, a.top + 10);
     });
-    const t = _mainHoverT;
+    const t = chart._view ? chart._view.hoverT : null;
     if (t != null && t >= xs.min && t <= xs.max) {
       const x = Math.round(xs.getPixelForValue(t)) + 0.5;
       ctx.setLineDash([]);
@@ -2897,6 +2939,7 @@ const mainOverlay = {
 
 // The y axis of a plot of this kind. A fixed width keeps the plot areas of the
 // stacked plots, and so their time axes, lined up.
+const RIGHT_AXIS_W = 46;
 function slotYAxis(kind) {
   const y = Object.assign({}, YAXIS, { ticks: Object.assign({}, YAXIS.ticks), grid: Object.assign({}, YAXIS.grid) });
   y.afterFit = scale => { scale.width = 68; };
@@ -2911,7 +2954,9 @@ function slotYAxis(kind) {
   return y;
 }
 
-function slotOpts() {
+// rightAxis: with a second y axis on the right (kind2). Hidden, it still takes
+// its width (afterFit), so the time axes of the plots above line up too.
+function slotOpts(rightAxis) {
   const o = deepCopy(BASE_OPTS);
   o.parsing = false;
   o.normalized = true;
@@ -2923,6 +2968,10 @@ function slotOpts() {
     grid: { display: true, color: 'rgba(255,255,255,0.035)', drawTicks: false },
   });
   o.scales.y = slotYAxis('nm');
+  if (rightAxis) {
+    o.scales.y2 = Object.assign({}, YAXIS, { position: 'right', display: false, grid: { drawOnChartArea: false },
+                                             afterFit: scale => { scale.width = RIGHT_AXIS_W; } });
+  }
   return o;
 }
 
@@ -2930,37 +2979,44 @@ function slotDataset() {
   return { data: [], borderWidth: 1.5, pointRadius: 0, tension: 0, fill: false, borderColor: '#2ecc8a', backgroundColor: 'transparent' };
 }
 
-const mainSlots = [0, 1, 2].map(i => {
-  const canvas = document.getElementById(`plot-canvas-${i}`);
-  const chart = new Chart(canvas, { type: 'line', data: { datasets: [slotDataset(), slotDataset()] }, options: slotOpts(), plugins: [mainOverlay] });
-  chart._mainSlot = i;
-  canvas.addEventListener('mousemove', e => {
-    const a = chart.chartArea;
-    if (!a || e.offsetX < a.left || e.offsetX > a.right) { setMainHover(null); return; }
-    setMainHover(chart.scales.x.getValueForPixel(e.offsetX));
-  });
-  canvas.addEventListener('mouseleave', () => setMainHover(null));
-  // The wheel moves through time: up goes back, as in a log; sideways too.
-  // Ctrl + wheel (and a touchpad pinch, which arrives as one) zooms about the
-  // time under the pointer.
-  canvas.addEventListener('wheel', e => {
-    e.preventDefault();
-    const unit = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? 400 : 1);
-    const dx = e.deltaX * unit, dy = e.deltaY * unit;
-    if (e.ctrlKey) {
+// Give a view its plots, one per pick (a PLOT_SERIES id), on the canvases
+// <name>-canvas-0 and up. columns: how many stand side by side; the bottom one
+// of each column carries the times.
+function addSlots(v, picks, columns, rightAxis) {
+  v.bottomRow = columns;
+  v.count = picks.length;
+  picks.forEach((pick, i) => {
+    const canvas = document.getElementById(`${v.name}-canvas-${i}`);
+    const chart = new Chart(canvas, { type: 'line', data: { datasets: [slotDataset(), slotDataset()] }, options: slotOpts(rightAxis), plugins: [viewOverlay] });
+    chart._view = v;
+    canvas.addEventListener('mousemove', e => {
       const a = chart.chartArea;
-      const px = a ? Math.min(Math.max(e.offsetX, a.left), a.right) : e.offsetX;
-      zoomMainAt(chart.scales.x.getValueForPixel(px), Math.exp(dy * 0.0015));
-    } else {
-      panMain((Math.abs(dx) > Math.abs(dy) ? dx : dy) / 1000);   // a notch of 100 moves a tenth of the view
-    }
-  }, { passive: false });
-  canvas.addEventListener('dblclick', mainGoLive);
-  return { chart, pick: 'thick' };
-});
+      if (!a || e.offsetX < a.left || e.offsetX > a.right) { setViewHover(v, null); return; }
+      setViewHover(v, chart.scales.x.getValueForPixel(e.offsetX));
+    });
+    canvas.addEventListener('mouseleave', () => setViewHover(v, null));
+    // The wheel moves through time: up goes back, as in a log; sideways too.
+    // Ctrl + wheel (and a touchpad pinch, which arrives as one) zooms about the
+    // time under the pointer.
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? 400 : 1);
+      const dx = e.deltaX * unit, dy = e.deltaY * unit;
+      if (e.ctrlKey) {
+        const a = chart.chartArea;
+        const px = a ? Math.min(Math.max(e.offsetX, a.left), a.right) : e.offsetX;
+        zoomViewAt(v, chart.scales.x.getValueForPixel(px), Math.exp(dy * 0.0015));
+      } else {
+        panView(v, (Math.abs(dx) > Math.abs(dy) ? dx : dy) / 1000);   // a notch of 100 moves a tenth of the view
+      }
+    }, { passive: false });
+    canvas.addEventListener('dblclick', () => viewGoLive(v));
+    v.slots.push({ chart, pick });
+    applySlotPick(v, i);
+  });
+}
 
-let _mainPlotCount = 3;
-function visibleSlots() { return mainSlots.slice(0, _mainPlotCount); }
+function visibleSlots(v) { return v.slots.slice(0, v.count); }
 
 // fn at the next frame, once however often asked for meanwhile (key: the
 // name it is pending under). A page the browser counts as in the background
@@ -2974,18 +3030,18 @@ function onNextFrame(key, fn) {
   setTimeout(go, 50);
 }
 
-function setMainHover(t) {
-  if (t === _mainHoverT) return;
-  _mainHoverT = t;
-  onNextFrame('hover', () => {
-    visibleSlots().forEach(s => s.chart.draw());
-    updateSlotReadouts();
+function setViewHover(v, t) {
+  if (t === v.hoverT) return;
+  v.hoverT = t;
+  onNextFrame('hover-' + v.name, () => {
+    visibleSlots(v).forEach(s => s.chart.draw());
+    updateSlotReadouts(v);
   });
 }
 
 // What a slot shows: its lines, the colour bar in its header, its axis.
-function applySlotPick(i) {
-  const slot = mainSlots[i], d = SERIES_BY_ID[slot.pick] || PLOT_SERIES[0];
+function applySlotPick(v, i) {
+  const slot = v.slots[i], d = SERIES_BY_ID[slot.pick] || PLOT_SERIES[0];
   slot.pick = d.id;
   const c = slot.chart;
   c.data.datasets.forEach((ds, k) => {
@@ -3000,8 +3056,14 @@ function applySlotPick(i) {
   });
   c._unit = null;
   c._kind = d.kind;
-  c.config.options.scales.y = slotYAxis(d.kind);
+  const o = c.config.options;
+  o.scales.y = slotYAxis(d.kind);
+  if (o.scales.y2) {
+    o.scales.y2.display = !!d.kind2;
+    c.data.datasets[1].yAxisID = d.kind2 ? 'y2' : 'y';
+  }
   c.update('none');
+  if (v !== mainView) return;   // the others have fixed plots, titled in the page
   const bar = document.getElementById(`plot-bar-${i}`);
   if (bar) bar.style.background = d.cols.length > 1
     ? `linear-gradient(to right, ${d.colors[0]} 50%, ${d.colors[1]} 50%)` : d.colors[0];
@@ -3010,28 +3072,29 @@ function applySlotPick(i) {
 }
 
 function setPlotPick(i, id) {
-  mainSlots[i].pick = id;
-  applySlotPick(i);
+  mainView.slots[i].pick = id;
+  applySlotPick(mainView, i);
   saveMainPrefs();
-  mainViewChanged();
+  viewChanged(mainView);
 }
 
 function setPlotCount(n) {
-  _mainPlotCount = Math.min(3, Math.max(1, n | 0));
-  mainSlots.forEach((s, i) => document.getElementById(`plot-slot-${i}`).classList.toggle('off', i >= _mainPlotCount));
-  document.querySelectorAll('#plot-count button').forEach((b, i) => b.classList.toggle('on', i + 1 === _mainPlotCount));
+  mainView.count = Math.min(3, Math.max(1, n | 0));
+  mainView.slots.forEach((s, i) => document.getElementById(`plot-slot-${i}`).classList.toggle('off', i >= mainView.count));
+  document.querySelectorAll('#plot-count button').forEach((b, i) => b.classList.toggle('on', i + 1 === mainView.count));
   saveMainPrefs();
-  mainViewChanged();
+  viewChanged(mainView);
 }
 
 // The picker options, grouped, with the thickness and rate titles following an
 // uncompensated run (setCompensatedView).
 function fillPlotPickers() {
-  mainSlots.forEach((slot, i) => {
+  mainView.slots.forEach((slot, i) => {
     const sel = document.getElementById(`plot-pick-${i}`);
     if (!sel) return;
     let html = '', group = null;
     PLOT_SERIES.forEach(d => {
+      if (d.kind2) return;
       if (d.group !== group) {
         if (group !== null) html += '</optgroup>';
         group = d.group;
@@ -3050,35 +3113,38 @@ function fillPlotPickers() {
 // one over hours of history takes longer: the next waits four times as long as
 // the last one took, which keeps the plots below ~20 % of a core whatever the
 // span (see the redraw timer, CHART_REDRAW_MS).
-let _mainViewDirty = true, _mainDrawnVersion = -1, _mainNextDraw = 0;
-
-function mainVisible() {
-  const p = document.getElementById('panel-main');
+function viewVisible(v) {
+  const p = document.getElementById(v.panelId);
   return !!p && p.classList.contains('active') && !document.hidden;
 }
-function mainHeldByDrag() { return !!(_zoomDragCanvas && Chart.getChart(_zoomDragCanvas) && Chart.getChart(_zoomDragCanvas)._mainSlot != null); }
+function viewHeldByDrag(v) {
+  const c = _zoomDragCanvas && Chart.getChart(_zoomDragCanvas);
+  return !!c && c._view === v;
+}
 
 // The view was moved by the user: redraw at the next frame, not the next tick.
-function mainViewChanged() {
-  _mainViewDirty = true;
-  if (mainVisible()) onNextFrame('main', drawMain);
+function viewChanged(v) {
+  v.dirty = true;
+  if (viewVisible(v)) onNextFrame(v.name, () => drawView(v));
 }
 
 // From the redraw timer.
-function mainTick(now) {
-  if (!mainVisible()) return;
-  updateMainHint();
-  if (mainHeldByDrag()) return;
-  const fresh = mainStore.version !== _mainDrawnVersion;
-  if ((_mainViewDirty || (mainView.live && fresh)) && now >= _mainNextDraw) drawMain();
-  else if (fresh) { updateTimeNav(mainRange()); if (_mainHoverT == null) updateSlotReadouts(); }
+function viewsTick(now) {
+  timeViews.forEach(v => {
+    if (!viewVisible(v)) return;
+    if (v === mainView) updateMainHint();
+    if (viewHeldByDrag(v)) return;
+    const fresh = mainStore.version !== v.drawnVersion;
+    if ((v.dirty || (v.live && fresh)) && now >= v.nextDraw) drawView(v);
+    else if (fresh) { updateTimeNav(v, viewRange(v)); if (v.hoverT == null) updateSlotReadouts(v); }
+  });
 }
 
-function drawMain() {
-  if (mainHeldByDrag()) return;
+function drawView(v) {
+  if (viewHeldByDrag(v)) return;
   const started = performance.now();
-  const r = mainRange(), t0 = r[0], t1 = r[1];
-  const shown = visibleSlots();
+  const r = viewRange(v), t0 = r[0], t1 = r[1];
+  const shown = visibleSlots(v);
   shown.forEach((slot, k) => {
     const c = slot.chart, d = SERIES_BY_ID[slot.pick];
     const a = c.chartArea;
@@ -3107,22 +3173,22 @@ function drawMain() {
     const xo = c.options.scales.x;
     xo.min = t0;
     xo.max = t1;
-    xo.ticks.display = k === shown.length - 1;   // one row of times, under the bottom plot
+    xo.ticks.display = k >= shown.length - v.bottomRow;   // one row of times, under the bottom plot(s)
     c.update('none');
   });
-  _mainViewDirty = false;
-  _mainDrawnVersion = mainStore.version;
-  updateTimeNav(r);
-  updateSlotReadouts();
+  v.dirty = false;
+  v.drawnVersion = mainStore.version;
+  updateTimeNav(v, r);
+  updateSlotReadouts(v);
   const took = performance.now() - started;
-  _mainNextDraw = performance.now() + Math.max(0, 4 * took - CHART_REDRAW_MS);
+  v.nextDraw = performance.now() + Math.max(0, 4 * took - CHART_REDRAW_MS);
 }
 
 // The header of each plot: the newest value, or the one under the pointer and its time.
-function updateSlotReadouts() {
-  const t = _mainHoverT;
-  visibleSlots().forEach((slot, i) => {
-    const el = document.getElementById(`plot-readout-${i}`);
+function updateSlotReadouts(view) {
+  const t = view.hoverT;
+  visibleSlots(view).forEach((slot, i) => {
+    const el = document.getElementById(`${view.name}-readout-${i}`);
     if (!el) return;
     const d = SERIES_BY_ID[slot.pick];
     const vals = d.cols.map(k => (t != null ? storeValueAt(k, t) : storeLatest(k)));
@@ -3132,9 +3198,9 @@ function updateSlotReadouts() {
     let u = null;
     if (d.kind === 'rate') u = rateUnitFor(big, slot.chart._unit);
     if (d.kind === 'nm') u = thickUnitFor(big, slot.chart._unit);
-    const unit = u ? u.unit : KIND_UNIT[d.kind];
+    const unit = u ? u.unit : KIND_UNIT[d.kind2 || d.kind];
     let html = t != null ? `<span class="when">${fmtClock(t, true)}</span>` : '';
-    html += vals.map((v, k) => (d.names ? `<span class="sub" style="color:${d.colors[k]}">${d.names[k]}</span> ` : '') + fmtKind(d.kind, v, u)).join(' ');
+    html += vals.map((v, k) => (d.names ? `<span class="sub" style="color:${d.colors[k]}">${d.names[k]}</span> ` : '') + fmtKind(k === 1 && d.kind2 ? d.kind2 : d.kind, v, u)).join(' ');
     if (unit) html += `<span class="unit">${unit}</span>`;
     if (el.innerHTML !== html) el.innerHTML = html;
   });
@@ -3142,8 +3208,8 @@ function updateSlotReadouts() {
 
 // ---- The time bar ----
 // The track is all the store holds; the box, what the plots show.
-function updateTimeNav(r) {
-  const thumb = document.getElementById('time-thumb');
+function updateTimeNav(v, r) {
+  const thumb = document.getElementById(`${v.name}-thumb`);
   if (!thumb) return;
   const first = storeFirstT(), last = storeLastT();
   const ext = first == null ? 1 : Math.max(last - first, 1);
@@ -3151,20 +3217,20 @@ function updateTimeNav(r) {
   const rr = first == null ? 1 : Math.min(1, Math.max(0, (r[1] - first) / ext));
   thumb.style.left = `${(100 * l).toFixed(2)}%`;
   thumb.style.width = `${(100 * Math.max(rr - l, 0)).toFixed(2)}%`;
-  thumb.classList.toggle('live', mainView.live);
-  setText('time-nav-range', first == null ? 'no data yet' : `${fmtClock(r[0])} – ${fmtClock(r[1])} · ${fmtDuration(r[1] - r[0])}`);
-  setText('ms-history', first == null ? '' : `history ${fmtDuration(last - first)}`);
-  const b = document.getElementById('btn-live');
+  thumb.classList.toggle('live', v.live);
+  setText(`${v.name}-nav-range`, first == null ? 'no data yet' : `${fmtClock(r[0])} – ${fmtClock(r[1])} · ${fmtDuration(r[1] - r[0])}`);
+  setText(`${v.name}-history`, first == null ? '' : `history ${fmtDuration(last - first)}`);
+  const b = document.getElementById(`${v.name}-live`);
   if (b) {
-    const text = mainView.live ? (mainView.anchor != null ? '● LIVE · FROM MARK' : '● LIVE') : '▶ BACK TO LIVE';
+    const text = v.live ? (v.anchor != null ? '● LIVE · FROM MARK' : '● LIVE') : '▶ BACK TO LIVE';
     if (b.textContent !== text) b.textContent = text;
-    b.classList.toggle('is-live', mainView.live && mainView.anchor == null);
-    b.classList.toggle('is-past', !mainView.live || mainView.anchor != null);
+    b.classList.toggle('is-live', v.live && v.anchor == null);
+    b.classList.toggle('is-past', !v.live || v.anchor != null);
   }
 }
 
-(function initTimeTrack() {
-  const track = document.getElementById('time-track'), thumb = document.getElementById('time-thumb');
+timeViews.forEach(v => {
+  const track = document.getElementById(`${v.name}-track`), thumb = document.getElementById(`${v.name}-thumb`);
   if (!track) return;
   let drag = null;
   const extent = () => {
@@ -3175,13 +3241,13 @@ function updateTimeNav(r) {
     const x = extent();
     if (!x || e.button !== 0) return;
     e.stopPropagation();
-    const r = mainRange();
+    const r = viewRange(v);
     drag = { x0: e.clientX, end0: r[1], w: r[1] - r[0], ext: x.ext, width: track.clientWidth };
     try { thumb.setPointerCapture(e.pointerId); } catch (err) { /* moves still arrive over the thumb */ }
   });
   thumb.addEventListener('pointermove', e => {
     if (!drag) return;
-    setMainEnd(drag.end0 + (e.clientX - drag.x0) / Math.max(drag.width, 1) * drag.ext, drag.w);
+    setViewEnd(v, drag.end0 + (e.clientX - drag.x0) / Math.max(drag.width, 1) * drag.ext, drag.w);
   });
   const stop = () => { drag = null; };
   thumb.addEventListener('pointerup', stop);
@@ -3190,12 +3256,12 @@ function updateTimeNav(r) {
   track.addEventListener('pointerdown', e => {
     const x = extent();
     if (!x || e.button !== 0 || e.target === thumb) return;
-    const r = mainRange(), w = r[1] - r[0];
+    const r = viewRange(v), w = r[1] - r[0];
     const box = track.getBoundingClientRect();
     const t = x.first + (e.clientX - box.left) / Math.max(box.width, 1) * x.ext;
-    setMainEnd(t + w / 2, w);
+    setViewEnd(v, t + w / 2, w);
   });
-})();
+});
 
 // ---- The right-hand panel ----
 // The line at its top shows only when something needs the user: no
@@ -3251,8 +3317,10 @@ const MAIN_PREFS_KEY = 'qcm.main';
 function saveMainPrefs() {
   try {
     localStorage.setItem(MAIN_PREFS_KEY, JSON.stringify({
-      count: _mainPlotCount, picks: mainSlots.map(s => s.pick),
-      window: isFinite(_mainWindowMs) ? _mainWindowMs : 0,
+      count: mainView.count, picks: mainView.slots.map(s => s.pick),
+      window: isFinite(mainView.windowMs) ? mainView.windowMs : 0,
+      monWindow: isFinite(monView.windowMs) ? monView.windowMs : 0,
+      calWindow: isFinite(calView.windowMs) ? calView.windowMs : 0,
     }));
   } catch (e) { /* private mode / storage disabled: defaults still work */ }
 }
@@ -3261,15 +3329,18 @@ function saveMainPrefs() {
   let p = null;
   try { p = JSON.parse(localStorage.getItem(MAIN_PREFS_KEY) || 'null'); } catch (e) {}
   const picks = p && Array.isArray(p.picks) ? p.picks : ['thick', 'rate', 'temp'];
-  mainSlots.forEach((s, i) => { s.pick = SERIES_BY_ID[picks[i]] ? picks[i] : ['thick', 'rate', 'temp'][i]; });
-  const sel = document.getElementById('main-window');
-  sel.innerHTML = MAIN_WINDOWS.map(([ms, label]) => `<option value="${ms}">${label}</option>`).join('');
-  const w = p && MAIN_WINDOWS.some(x => x[0] === p.window) ? p.window : 300e3;
-  sel.value = String(w);
-  _mainWindowMs = w > 0 ? w : Infinity;
-  mainView.liveSpan = _mainWindowMs;
+  const usable = id => SERIES_BY_ID[id] && !SERIES_BY_ID[id].kind2;
+  [[mainView, 'window'], [monView, 'monWindow'], [calView, 'calWindow']].forEach(([v, key]) => {
+    const sel = document.getElementById(v.windowId);
+    sel.innerHTML = VIEW_WINDOWS.map(([ms, label]) => `<option value="${ms}">${label}</option>`).join('');
+    const w = p && VIEW_WINDOWS.some(x => x[0] === p[key]) ? p[key] : v.defaultMs;
+    sel.value = String(w);
+    v.windowMs = v.liveSpan = w > 0 ? w : Infinity;
+  });
+  addSlots(mainView, ['thick', 'rate', 'temp'].map((d, i) => (usable(picks[i]) ? picks[i] : d)), 1, false);
+  addSlots(monView, ['thick', 'temp', 'fM', 'fT', 'osc_M', 'osc_T'], 2, true);
+  addSlots(calView, ['fM', 'fT'], 1, false);
   fillPlotPickers();
-  mainSlots.forEach((s, i) => applySlotPick(i));
   setPlotCount(p && p.count ? p.count : 3);
 })();
 
@@ -3363,25 +3434,11 @@ function setTempHeld(held) {
 // and TelemetryEvent so the monitor behaves identically whether or not a run is
 // in progress — the only difference is that the compensated values are absent
 // outside a run, and those are handled by onMeasurement alone.
-function applyTelemetry(e, t) {
+function applyTelemetry(e) {
   noteCrystalTemp(e.crystal_temp);
   setText('val-fM', fmt(e.freq_mass_mode, 2));
   setText('val-fT', fmt(e.freq_temp_mode, 2));
   if (e.lock_mass) updateCrystalUsage(e.freq_mass_mode);
-
-  // Calibration tab: mirror them into the calibrate stat bar + live charts.
-  setText('val-cal-fM', fmt(e.freq_mass_mode, 2));
-  setText('val-cal-fT', fmt(e.freq_temp_mode, 2));
-  setMeta('meta-cal-fM-live', e.freq_mass_mode, 'Hz');
-  setMeta('meta-cal-fT-live', e.freq_temp_mode, 'Hz');
-  push(charts.calFmLive, e.freq_mass_mode, 0, MAX_PTS_MONITOR, t);
-  push(charts.calFtLive, e.freq_temp_mode, 0, MAX_PTS_MONITOR, t);
-
-  push(charts.fM, e.freq_mass_mode, 0, MAX_PTS_MONITOR, t);
-  push(charts.fT, e.freq_temp_mode, 0, MAX_PTS_MONITOR, t);
-
-  if (e.amp_mass != null) { push(charts.lpf1, e.amp_mass, 0, MAX_PTS_MONITOR, t); push(charts.lpf1, e.phase_mass, 1, MAX_PTS_MONITOR, t); }
-  if (e.amp_temp != null) { push(charts.lpf2, e.amp_temp, 0, MAX_PTS_MONITOR, t); push(charts.lpf2, e.phase_temp, 1, MAX_PTS_MONITOR, t); }
 
   setLockQuality('mass', e.quality_mass);
   setLockQuality('temp', e.quality_temp);
@@ -3389,9 +3446,6 @@ function applyTelemetry(e, t) {
   setLock('mass', e.lock_mass);
   setLock('temp', e.lock_temp);
   checkLockLost(e.lock_mass, e.lock_temp);
-
-  setMeta('meta-fM', e.freq_mass_mode, 'Hz');
-  setMeta('meta-fT', e.freq_temp_mode, 'Hz');
 }
 
 // Raw readings pushed while no run is in progress. Deliberately does not touch
@@ -3404,7 +3458,7 @@ function onTelemetry(e) {
   _shownTemp = null;
   const t = sampleTime(e);
   storePush(t, e);
-  applyTelemetry(e, t);
+  applyTelemetry(e);
 }
 
 function onMeasurement(e) {
@@ -3412,7 +3466,7 @@ function onMeasurement(e) {
   _shownTemp = e.calculated_temp != null && !e.temp_held && e.lock_temp ? e.calculated_temp : null;
 
   storePush(t, e);
-  applyTelemetry(e, t);
+  applyTelemetry(e);
   setCompensatedView(e.compensated !== false);
   updateClockLive(e);
 
@@ -3432,13 +3486,9 @@ function onMeasurement(e) {
   showThick(_thickReadouts.uncompA, e.uncompensated_thickness);
   setText('val-T-a',     fmt(e.calculated_temp, 6));
 
-  push(charts.compA,    e.calculated_thickness,  0, MAX_PTS_MONITOR, t);
-  push(charts.tempA,    e.calculated_temp,       0, MAX_PTS_MONITOR, t);
   _lastThick = e.calculated_thickness != null ? e.calculated_thickness : null;
   _lastRate = e.calculated_rate != null ? e.calculated_rate : null;
   updateTargetBar();
-
-  setMeta('meta-temp-a', e.calculated_temp,  '°C');
 
   if (_isRunning && e.timestamp != null) {
     _runPoints++;
@@ -3450,7 +3500,7 @@ function onMeasurement(e) {
   setText('footer-right', new Date().toISOString().replace('T','  ').slice(0,22) + ' UTC');
 }
 
-// CLEAR PLOTS: the Main plots' history and the Monitor tab's charts.
+// CLEAR PLOTS: the history behind the Main, Monitor and Calibrate plots.
 function clearCharts() {
   const first = storeFirstT(), last = storeLastT();
   if (first != null && last - first > 10 * 60e3
@@ -3458,12 +3508,11 @@ function clearCharts() {
                   + '(the run log on the instrument keeps the run).')) return;
   sampleCount = 0; setText('footer-left','n = 0');
   storeClear();
-  mainGoLive();
-  Object.values(charts).forEach(clearLive);
+  timeViews.forEach(viewGoLive);
 }
 
 // ---- Temperature sensors (LTC2986) — the temporary TEMP SENSORS tab ----
-// Kept out of `charts` so CLEAR on Main/Monitor leaves them alone. Keyed by the
+// Kept out of the sample store, so CLEAR on Main/Monitor leaves them alone. Keyed by the
 // backend's sensor keys (domain/temperature_sensors.py); the element ids follow.
 // zynq_die is not an LTC2986 sensor: it comes in the event's zynq_die_c field.
 // Their window is MAX_PTS_TEMPS, set from the tab's WINDOW field.
@@ -5004,14 +5053,12 @@ function toggleStartStop() {
 // lock (before any ZERO). The thickness charts start again with it, so the
 // drop to 0 does not squash their scale.
 function onZero(ev) {
-  [charts.compA, charts.tempA].forEach(clearLive);
-  // The Main plots keep what went before, marked with the ZERO; following
-  // the newest data they start at the mark (mainRange).
+  // The plots keep what went before, marked with the ZERO; following the
+  // newest data, those of Main and Monitor start at the mark (viewRange).
   const last = storeLastT();
   mainStore.zeros.push(last != null ? last + 1 : Date.now());
-  if (mainView.live) mainView.zeroClamp = true;
   mainStore.version++;
-  mainViewChanged();
+  timeViews.forEach(v => { if (v.live) v.zeroClamp = v.startAtZero; viewChanged(v); });
   _runStartFm = null;
   const how = ev.compensated ? 'compensated' : 'UNCOMPENSATED: the temp mode was not locked';
   if (ev.auto) showToast(`Thickness reference taken after the lock (${how}) — ZERO sets your own`, false, !ev.compensated);

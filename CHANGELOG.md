@@ -8,6 +8,15 @@ versions and change log in [Hardware/README.md](Hardware/README.md).
 
 ## [Unreleased]
 
+### Changed
+
+- The CALIBRATE tab is laid out like MAIN: the two live frequencies above each
+  other on one time axis, the two cubics side by side below them, and all the
+  controls in a panel on the right.
+- The plots on MONITOR share one time axis, and so do the live ones on
+  CALIBRATE, with the scroll-back, zoom, time bar and crosshair of MAIN. Their
+  window is set in time instead of in points.
+
 ## [1.2.0] - 2026-12-22
 
 ### Added

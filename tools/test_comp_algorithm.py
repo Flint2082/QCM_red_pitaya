@@ -38,10 +38,10 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import CheckButtons, TextBox
 
 path_root = Path(__file__).parent.parent
-sys.path.append(str(path_root))
+sys.path.insert(0, str(path_root / "src"))
 
-import src.processing.TempCompAlgorithm as tca
-from src.domain.crystal import CrystalManager
+import processing.TempCompAlgorithm as tca
+from domain.crystal import CrystalManager
 
 # Channels shown when the window first opens (intersected with what's available).
 DEFAULT_ON = {"recorded_temp", "calc_temp", "comp_thickness"}

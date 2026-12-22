@@ -24,6 +24,11 @@ versions and change log in [Hardware/README.md](Hardware/README.md).
 - The software version is named from release tags only (`vX.Y.Z`), and a commit
   that leaves the firmware as the release had it keeps the release's name.
 
+### Fixed
+
+- The front-panel LEDs light in the documented order: the V2 board swaps LED 1
+  with 2 and LED 3 with 4, which the software now corrects.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

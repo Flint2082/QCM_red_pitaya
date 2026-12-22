@@ -2,14 +2,17 @@
 
 The bitstream exposes a 4-bit software register whose bits drive the Red
 Pitaya's GPIO pins directly, so the LEDs are whatever the control software last
-wrote there. Counting the LEDs 1-4 from the least significant bit:
+wrote there. LEDs 1-4 are D2-D5 on the V2 board:
 
 | LED | bit | meaning |
 |---|---|---|
-| 1 | 0 | lit once the bitstream is loaded; flashes while a measurement has a problem |
-| 2 | 1 | mass-mode PLL locked |
-| 3 | 2 | temp-mode PLL locked |
-| 4 | 3 | yellow, unassigned (set_aux) |
+| 1 | 1 | lit once the bitstream is loaded; flashes while a measurement has a problem |
+| 2 | 0 | mass-mode PLL locked |
+| 3 | 3 | temp-mode PLL locked |
+| 4 | 2 | yellow, unassigned (set_aux) |
+
+The bits are not in LED order because the V2 board swaps the P and N pin of
+each DIO pair; LED_BITS corrects for that.
 
 A "problem" is the worker's call, made once per acquisition cycle; see
 QCMWorker._refresh_leds. The flashing is done here, from the time of each call,
@@ -29,12 +32,17 @@ import time
 # looks like it.
 LED_REGISTER = "led_control"
 
+# Register bit that lights LED 1, 2, 3, 4. Bits 0-3 leave the FPGA on DIO6_P,
+# DIO6_N, DIO7_P, DIO7_N, but the V2 board has LED 1-4 on DIO6_N, DIO6_P,
+# DIO7_N, DIO7_P. A board wired in order needs (0, 1, 2, 3).
+LED_BITS = (1, 0, 3, 2)
+
 
 class StatusLEDs:
-    READY     = 1 << 0   # LED 1: bitstream loaded / flashing on a measurement problem
-    LOCK_MASS = 1 << 1   # LED 2
-    LOCK_TEMP = 1 << 2   # LED 3
-    AUX       = 1 << 3   # LED 4, yellow — not assigned to anything yet
+    READY     = 1 << LED_BITS[0]   # LED 1: bitstream loaded / flashing on a measurement problem
+    LOCK_MASS = 1 << LED_BITS[1]   # LED 2
+    LOCK_TEMP = 1 << LED_BITS[2]   # LED 3
+    AUX       = 1 << LED_BITS[3]   # LED 4, yellow — not assigned to anything yet
 
     FLASH_PERIOD = 0.5   # s, one on/off cycle of LED 1 while flashing (2 Hz)
 

@@ -323,7 +323,7 @@ to empty it (a cleaned crystal).
 
 ## Front-panel LEDs
 
-The bitstream wires the 4-bit `led_control` register straight to the LEDs, and
+The bitstream wires the 4-bit `led_control` register to the LED pins, and
 the control software drives it ([`domain/status_leds.py`](domain/status_leds.py)):
 
 | LED | meaning |
@@ -332,6 +332,9 @@ the control software drives it ([`domain/status_leds.py`](domain/status_leds.py)
 | 2 | mass-mode PLL locked |
 | 3 | temp-mode PLL locked (dark while parked) |
 | 4 | yellow, not assigned yet |
+
+The V2 board swaps the LED pins in pairs (1 with 2, 3 with 4); `LED_BITS` in
+that file puts them back in order.
 
 The lock LEDs stay dark through a sweep and a capacitor adjustment, which open
 the loops. All four go dark when the service stops.

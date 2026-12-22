@@ -299,7 +299,8 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
    margins, not flex gap, which the lab PC's Chromium 72-79 predates (v84). */
 .setup-input { width: auto; max-width: 230px; text-align: left; height: 26px; padding: 0 8px; }
 .main-layout { flex: 1; display: flex; min-height: 0; overflow: hidden; }
-.main-plots { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px 10px 4px 12px; }
+/* min-height 0: or the canvases, once drawn tall, keep it from shrinking again */
+.main-plots { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 10px 10px 4px 12px; }
 .main-plots > * + * { margin-top: 6px; }
 .plot-slot { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .plot-slot.off { display: none; }
@@ -374,7 +375,7 @@ body.basic .tab.adv-item:hover, body.basic .settings-nav-item.adv-item:hover { c
 @media (max-width: 900px) {
   .main-layout { flex-direction: column; overflow-y: auto; }
   .main-plots { flex: none; height: 75vh; min-height: 320px; }
-  #panel-calibrate .main-plots { height: auto; min-height: 720px; }
+  #panel-calibrate .main-plots { height: 720px; }
   #panel-monitor .main-plots { flex: 1; height: auto; }
   .main-side { width: auto; flex-shrink: 0; overflow: visible; border-left: none; border-top: 1px solid var(--border); }
   .time-nav-range { min-width: 0; }
